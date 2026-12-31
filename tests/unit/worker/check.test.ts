@@ -55,6 +55,23 @@ test('only a web address passes as one, and only a day as a day', () => {
   expect(['2018-01-25', '2018-13-01', '2018-1-25', '1516838400', '2018-01-25T00:00:00Z'].map(kept)).toEqual(['2018-01-25', undefined, undefined, undefined, undefined])
 })
 
+test('only the address of a store program passes as one', () => {
+  const launcher = (launcher: string) => left({ listing: { url: 'https://a.test', launcher } }).listing?.launcher
+  const good = ['steam://run/413150', 'itch://games/1', 'goggalaxy://openGameView/1207658924']
+  expect(good.map(launcher)).toEqual(good)
+  expect(['https://a.test', 'file:///etc/passwd', 'steam://run/1/?args="x y"', 'javascript:alert(1)', ' steam://run/1', 'steam:run/1'].map(launcher)).toEqual(Array(6).fill(undefined))
+})
+
+test('a title loses its trade marks', () => {
+  const titles = (title: string) => {
+    const row = check({ title, listing: { url: 'https://a.test', title } }).row!
+    return [row.title, row.listing!.title]
+  }
+  expect(titles('DARK SOULS™ III')).toEqual(['DARK SOULS III', 'DARK SOULS III'])
+  expect(titles('Tom Clancy’s Rainbow Six® Siege ©')).toEqual(['Tom Clancy’s Rainbow Six Siege', 'Tom Clancy’s Rainbow Six Siege'])
+  expect(check({ title: '™' })).toEqual({ row: undefined, faults: ['gog:1 has no title'] })
+})
+
 test('a row without a title, or under the name of another source, is no row, and a listing needs an address', () => {
   expect(check({ title: '' })).toEqual({ row: undefined, faults: ['gog:1 has no title'] })
   expect(check({ uri: 'itch:a.b' })).toEqual({ row: undefined, faults: ['itch:a.b is no uri of gog'] })

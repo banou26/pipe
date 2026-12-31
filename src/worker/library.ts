@@ -30,7 +30,7 @@ export const deviceCopies: LibraryCopies = {
 }
 
 /**
- * What the person owns at the stores they linked, and what they follow. A store is read once for each sign-in, however many
+ * What the person owns at the stores they linked, follows or has hidden. A store is read once for each sign-in, however many
  * pages look, and until it answers its last library stands in, also when its session has ended.
  */
 export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
@@ -97,7 +97,7 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
       return () => { for (const stop of stops) stop() }
     }, { signal, batchMs: BATCH_MS })
     return liveAnswers(wakes, () => ({
-      games: store.games().filter(({ isOwned, isFollowed }) => isOwned || isFollowed),
+      games: store.games().filter(({ isOwned, isFollowed, isHidden }) => isOwned || isFollowed || isHidden),
       sources: libraries.map(source => ({ origin: source.origin.id, state: stateOf(source) })),
     }), () => {})
   }

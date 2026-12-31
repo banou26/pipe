@@ -11,7 +11,7 @@ import { createWakes, liveAnswers, withBackoff, withDirectFetch, withMemory } fr
 import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
 import { GENRES } from '../sources/genres.ts'
 import { createAccounts } from './accounts.ts'
-import { choicesOf, follow, hide, join, link, mergeKept, parseKept, serializeKept, split } from './choices.ts'
+import { choicesOf, join, link, mark, mergeKept, parseKept, serializeKept, split } from './choices.ts'
 import { viewerCountry } from './country.ts'
 import { readKnownIds } from './known-ids.ts'
 import { createLibrary, deviceCopies } from './library.ts'
@@ -96,10 +96,10 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
       accounts: live((_args, signal) => liveAnswers(createWakes(accounts.onChange, { signal }), accounts.all, () => {})),
     },
     Mutation: {
-      follow: (_parent, { uri, on }) => choose(follow(kept, store.entries(uri), on)),
-      hide: (_parent, { uri, on }) => choose(hide(kept, urisOf(uri), on)),
+      follow: (_parent, { uri, on }) => choose(mark(kept, 'follow', store.entries(uri), on)),
+      hide: (_parent, { uri, on }) => choose(mark(kept, 'hide', store.entries(uri), on)),
       join: (_parent, { uris }) => choose(join(kept, [...new Set(uris.flatMap(urisOf))])),
-      split: (_parent, { uri }) => choose(split(kept, uri, urisOf(uri).filter(other => other !== uri))),
+      split: (_parent, { uris }) => choose(split(kept, uris, uris.flatMap(urisOf).filter(other => !uris.includes(other)))),
       download: async (_parent, { file, part }, { request }: Context) => {
         const source = sourceOf(file)
         return await source?.download?.(file, part, contextOf(source, request.signal)) ?? null

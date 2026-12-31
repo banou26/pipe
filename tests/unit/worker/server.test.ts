@@ -158,7 +158,7 @@ test('two games become one by hand and two again, as often as one likes', async 
   for (const _round of [1, 2]) {
     await change('join(uris: ["gog:1", "itch:a.b"])')
     await once(() => expect(listings()).toEqual(['gog:1', 'itch:a.b']))
-    await change('split(uri: "itch:a.b")')
+    await change('split(uris: ["itch:a.b"])')
     await once(() => expect(listings()).toEqual(['gog:1']))
   }
   expect(itch.answers.at(-1)!.game!.game!.listings.map(({ uri }) => uri)).toEqual(['itch:a.b'])
@@ -170,7 +170,7 @@ test('a game split from several entries joins all of them again, named by any on
   const { answers } = watch(`subscription { game(uri: "gog:1") ${ANSWER} }`)
   const listings = () => answers.at(-1)?.game?.game?.listings.map(({ uri }) => uri)
   await once(() => expect(listings()).toEqual(['gog:1', 'epic:1', 'itch:1']))
-  await change('split(uri: "itch:1")')
+  await change('split(uris: ["itch:1"])')
   await once(() => expect(listings()).toEqual(['gog:1', 'epic:1']))
   await change('join(uris: ["gog:1", "itch:1"])')
   await once(() => expect(listings()).toEqual(['gog:1', 'epic:1', 'itch:1']))

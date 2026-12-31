@@ -1,7 +1,7 @@
 import type { GameRow } from '../sources/types.ts'
 import type { Choices } from './store.ts'
 
-/** What was said last, `at` when. A followed game keeps its entry as it was, so that the library shows it at once. */
+/** What was said last, `at` when. A followed or hidden game keeps its entry as it was, so that the library shows it at once. */
 type Said = { on: boolean, at: number, row?: GameRow }
 
 /**
@@ -47,12 +47,9 @@ const say = (kept: Kept, said: Record<string, Omit<Said, 'at'>>, now: number): K
   return { ...kept, ...Object.fromEntries(Object.entries(said).map(([key, what]) => [key, { ...what, at }])) }
 }
 
-/** `entries` are those of one game: a follow or its end holds for all of them. */
-export const follow = (kept: Kept, entries: readonly GameRow[], on: boolean, now = Date.now()) =>
-  say(kept, Object.fromEntries(entries.map(row => [`follow ${row.uri}`, on ? { on, row } : { on }])), now)
-
-export const hide = (kept: Kept, uris: readonly string[], on: boolean, now = Date.now()) =>
-  say(kept, Object.fromEntries(uris.map(uri => [`hide ${uri}`, { on }])), now)
+/** `entries` are those of one game: what is said holds for all of them. */
+export const mark = (kept: Kept, what: 'follow' | 'hide', entries: readonly GameRow[], on: boolean, now = Date.now()) =>
+  say(kept, Object.fromEntries(entries.map(row => [`${what} ${row.uri}`, on ? { on, row } : { on }])), now)
 
 /** Whether what the person owns at this store belongs in their library. */
 export const link = (kept: Kept, origin: string, on: boolean, now = Date.now()) => say(kept, { [`link ${origin}`]: { on } }, now)
@@ -64,12 +61,12 @@ export const join = (kept: Kept, uris: readonly string[], now = Date.now()) =>
     ...kept[pairKey('apart', one, other)] ? [[pairKey('apart', one, other), { on: false }]] : [],
   ]))), now)
 
-/** The entry `uri` is another game than `others`. */
-export const split = (kept: Kept, uri: string, others: readonly string[], now = Date.now()) =>
-  say(kept, Object.fromEntries(others.flatMap(other => [
+/** The entries `uris` are another game than `others`. */
+export const split = (kept: Kept, uris: readonly string[], others: readonly string[], now = Date.now()) =>
+  say(kept, Object.fromEntries(uris.flatMap(uri => others.flatMap(other => [
     [pairKey('apart', uri, other), { on: true }],
     ...kept[pairKey('same', uri, other)] ? [[pairKey('same', uri, other), { on: false }]] : [],
-  ])), now)
+  ]))), now)
 
 export const choicesOf = (kept: Kept): Choices & { rows: GameRow[], links: ReadonlySet<string> } => {
   const on = Object.entries(kept).filter(([, said]) => said.on).map(([key, { row }]) => ({ words: key.split(' '), row }))
@@ -79,7 +76,7 @@ export const choicesOf = (kept: Kept): Choices & { rows: GameRow[], links: Reado
     hides: new Set(about('hide').map(({ words }) => words[1]!)),
     joined: about('same').map(({ words }) => words.slice(1)),
     apart: about('apart').map(({ words }) => [words[1]!, words[2]!] as const),
-    rows: about('follow').flatMap(({ row }) => row ?? []),
+    rows: on.flatMap(({ row }) => row ?? []),
     links: new Set(about('link').map(({ words }) => words[1]!)),
   }
 }

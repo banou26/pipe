@@ -4,6 +4,9 @@ scalar Date
 """An address on the web, `https:` or `http:` and nothing else, so that it can be opened as it is."""
 scalar Url
 
+"""An address that a store's own program on this computer opens, `steam://run/413150`."""
+scalar AppUrl
+
 enum System {
   WINDOWS
   MACOS
@@ -152,6 +155,8 @@ type Listing {
   updatedAt: Date
   files: [GameFile!]!
   webPlayer: WebPlayer
+  """Starts the game, or first installs it, where the store leaves that to its own program."""
+  launcher: AppUrl
   isOwned: Boolean!
 }
 
@@ -259,7 +264,7 @@ type GamePage {
   sources: [SourceAnswer!]!
 }
 
-"""The games the person owns or follows."""
+"""The games the person owns, follows or has hidden."""
 type Library {
   games: [Game!]!
   sources: [SourceAnswer!]!
@@ -313,8 +318,8 @@ type Mutation {
   hide(uri: String!, on: Boolean!): Boolean!
   """These are the same game."""
   join(uris: [String!]!): Boolean!
-  """The entry `uri` is another game than the rest of its game."""
-  split(uri: String!): Boolean!
+  """The entries `uris`, all of one game, are another game than the rest of it."""
+  split(uris: [String!]!): Boolean!
   """A fresh address for one part of a file. Null when the store gives none to this person."""
   download(file: String!, part: String!): Download
   """Asks the store who is signed in, and links the account when somebody is. Null for a place without accounts."""

@@ -17,6 +17,7 @@ const fits: Record<string, (value: unknown) => boolean> = {
   Float: Number.isFinite,
   Date: value => isText(value) && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value)),
   Url: value => isText(value) && /^https?:\/\//.test(value) && URL.canParse(value),
+  AppUrl: value => isText(value) && /^(steam|itch|goggalaxy):\/\/[\w./-]+$/.test(value),
 }
 
 /** What of `value` fits its type: a list without the items that do not, and undefined for an object that misses a part. */
@@ -44,6 +45,9 @@ const givenFields = (type: GraphQLNamedType | undefined, given: object, path: st
     return part === undefined ? [] : [[name, part]]
   }))
 
+/** A title without the signs that only lawyers read. */
+const plain = (title: string) => title.replace(/\s?[™®©]/g, '').trim()
+
 /**
  * A row as the schema has it. What does not fit is reported and left out alone, as if its source had not said it: a store
  * that changes one field costs that field, never the game. Undefined for a row without a title or an own uri.
@@ -52,11 +56,16 @@ export const checkRow = (row: GameRow, { origin }: Pick<Source, 'origin'>, repor
   const path = String(row.uri)
   const { title, ...rest } = givenFields(schema.getType('Game'), row, path, report)
   const isOwn = path.startsWith(`${origin.id}:`)
-  if (!isOwn || !isText(title) || !title) {
+  if (!isOwn || !isText(title) || !plain(title)) {
     report(isOwn ? `${path} has no title` : `${path} is no uri of ${origin.id}`)
     return undefined
   }
   const listing = row.listing && givenFields(schema.getType('Listing'), row.listing, `${path}.listing`, report)
   if (row.listing && !listing?.url) report(`${path}.listing has no url`)
-  return { ...rest, uri: row.uri, title, ...isText(listing?.url) && { listing: { ...listing, url: listing.url } } }
+  return {
+    ...rest,
+    uri: row.uri,
+    title: plain(title),
+    ...isText(listing?.url) && { listing: { ...listing, url: listing.url, ...isText(listing.title) && { title: plain(listing.title) } } },
+  }
 }
