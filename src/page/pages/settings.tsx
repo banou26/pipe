@@ -46,7 +46,7 @@ export const Settings = () => {
                 <StoreMark origin={origin} size={24} />
                 <b>{nameOf(origin)}</b>
                 <span>{name ?? WORDS[state]}</span>
-                {!(isLinked && state === 'SIGNED_IN') && <ConnectButton account={account} />}
+                {!(isLinked && (state === 'SIGNED_IN' || state === 'CHECKING')) && <ConnectButton account={account} />}
                 {isLinked && <DisconnectButton origin={origin} />}
               </li>
             )

@@ -367,6 +367,20 @@ test('whoever follows a game before a store is connected still finds the stores 
   await expect(connect).toHaveCount(0)
 })
 
+test('Settings offers no Connect for a connected store while it is looked at', async ({ page }) => {
+  await openStores(page, { library: [1] })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await expect(page.locator('main').getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+  const held = Promise.withResolvers<void>()
+  await page.route(url => url.pathname === '/account', async route => { await held.promise; return route.fallback() })
+  await page.goto('/settings')
+  const store = page.getByRole('listitem').filter({ hasText: 'GOG' })
+  await expect(store).toHaveText('GOGDisconnect')
+  held.resolve()
+  await expect(store).toHaveText('GOGanaDisconnect')
+})
+
 test('the library shows the games of one store alone, and a page the needs of one system', async ({ page }) => {
   await openStores(page)
   for (const game of ['gog:2', 'steam:9003']) {
