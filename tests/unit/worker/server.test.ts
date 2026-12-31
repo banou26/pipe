@@ -93,7 +93,8 @@ test('a followed game stands in the library at once, on this device and wherever
 
   const text = here.page.keepChoices.mock.calls.at(-1)![0]
   const there = setup(shop('gog'))
-  there.server.learnChoices(text)
+  await there.server.learnChoices(text)
+  expect(there.page.keepChoices).not.toHaveBeenCalled()
   const library = there.watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
   await once(() => expect(library.answers.at(-1)?.library?.games).toMatchObject([{ uri: 'gog:1', isFollowed: true, listings: [{ uri: 'gog:1' }] }]))
   await there.change('follow(uri: "gog:1", on: false)')
@@ -104,7 +105,7 @@ test('choices that arrive later never put back what a store has said since', asy
   const { server, watch, change, page } = setup(shop('gog', { game: async function* (id) { yield row(id, { title: 'New title' }) } }))
   const { answers } = watch(`subscription { game(uri: "gog:1") ${ANSWER} }`)
   await once(() => expect(answers.at(-1)?.game?.game?.title).toBe('New title'))
-  server.learnChoices(JSON.stringify({ version: 1, choices: { 'follow gog:1': { on: true, at: 1, row: row('gog:1', { title: 'Old title' }) } } }))
+  void server.learnChoices(JSON.stringify({ version: 1, choices: { 'follow gog:1': { on: true, at: 1, row: row('gog:1', { title: 'Old title' }) } } }))
   await once(() => expect(answers.at(-1)?.game?.game).toMatchObject({ title: 'New title', isFollowed: true }))
   await change('hide(uri: "gog:1", on: true)')
   expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('hide gog:1')
@@ -119,10 +120,33 @@ test('an old copy of the choices undoes nothing that was chosen since', async ()
   const old = page.keepChoices.mock.calls.at(-1)![0]
   await change('hide(uri: "gog:1", on: true)')
   await change('follow(uri: "gog:1", on: false)')
-  server.learnChoices(old)
-  server.learnChoices('')
+  await server.learnChoices(old)
+  expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('hide gog:1')
+  await server.learnChoices('')
   await change('hide(uri: "gog:1", on: true)')
   await once(() => expect(answers.at(-1)?.game?.game).toMatchObject({ isFollowed: false, isHidden: true }))
+})
+
+test('two tabs that choose at the same moment end with both choices, and then stop writing', async () => {
+  const tabs = [setup(shop('gog')), setup(shop('gog'))] as const
+  let stored = ''
+  let writes = 0
+  tabs.forEach(({ page }, index) => page.keepChoices.mockImplementation(async text => {
+    writes++
+    if (text === stored) return
+    stored = text
+    // As a browser tells another tab of a write: a little later.
+    setTimeout(() => { void tabs[1 - index]!.server.learnChoices(text) }, 5)
+  }))
+  const seen = tabs.map(({ watch }) => ['gog:1', 'gog:2'].map(uri => watch(`subscription { game(uri: "${uri}") ${ANSWER} }`)))
+  await once(() => expect(seen.flat().every(({ answers }) => isSettled(answers.at(-1)))).toBe(true))
+  await Promise.all([tabs[0].change('hide(uri: "gog:1", on: true)'), tabs[1].change('hide(uri: "gog:2", on: true)')])
+  await once(() => expect(seen.flat().map(({ answers }) => answers.at(-1)!.game!.game!.isHidden)).toEqual([true, true, true, true]))
+  await new Promise(resolve => setTimeout(resolve, 100))
+  const before = writes
+  await new Promise(resolve => setTimeout(resolve, 100))
+  expect(writes).toBe(before)
+  expect(Object.keys((JSON.parse(stored) as { choices: object }).choices)).toEqual(['hide gog:1', 'hide gog:2'])
 })
 
 test('two games become one by hand and two again, as often as one likes', async () => {

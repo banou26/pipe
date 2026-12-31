@@ -53,12 +53,13 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
   const questions = createQuestions({ store, accounts, sources: () => sources, contextOf })
   accounts.onChange(({ origin, state }) => state === 'SIGNED_OUT' ? store.disown(origin) : store.changed())
 
-  /** Takes in choices from the page's storage, or from another tab or device. */
-  const learnChoices = (text: string) => {
+  /** Takes in choices from the page's storage, or from another tab or device, and gives back what that copy lacks. */
+  const learnChoices = async (text: string) => {
     kept = mergeKept(kept, parseKept(text))
     choices = choicesOf(kept)
     for (const source of sources) store.put(source, choices.rows.filter(({ uri }) => sourceOf(uri) === source && !store.has(uri)))
     store.changed()
+    if (Object.keys(kept).length && serializeKept(kept) !== text) await page.keepChoices(serializeKept(kept))
   }
   /** Takes in the table of ids, which need not be there for the first page. */
   const learnIds = (table: string) => {

@@ -27,7 +27,9 @@ export const parseKept = (text: string): Kept => {
   }
 }
 
-export const serializeKept = (kept: Kept) => JSON.stringify({ version: 1, choices: kept })
+/** The same text for the same choices, whatever order they came in, so that two tabs can tell when they agree. */
+export const serializeKept = (kept: Kept) =>
+  JSON.stringify({ version: 1, choices: Object.fromEntries(Object.entries(kept).sort(([one], [other]) => one < other ? -1 : 1)) })
 
 export const mergeKept = (one: Kept, other: Kept): Kept => {
   const merged = { ...one }

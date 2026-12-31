@@ -1,19 +1,26 @@
-import type { PageFunctions } from '../worker.ts'
+import type { Source } from '../sources/types.ts'
+import type { PageFunctions } from './server.ts'
 
-import { createSchema, createYoga } from 'graphql-yoga'
 import { expose } from 'osra'
 
-import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
+import knownIds from './known-ids.tsv?url'
+import { createServer } from './server.ts'
 
-const yoga = createYoga({
-  schema: createSchema({ typeDefs, resolvers: { Query: { origins: () => [{ id: 'itch', name: 'itch.io', url: 'https://itch.io' }] } } }),
-  maskedErrors: false,
+const sources: Source[] = []
+
+const server = createServer({
+  sources,
+  page: {
+    relayFetch: async (...request) => (await page).relayFetch(...request),
+    ownFetch: async (...request) => (await page).ownFetch(...request),
+    accountFetch: async (...request) => (await page).accountFetch(...request),
+    keepChoices: async text => (await page).keepChoices(text),
+  },
 })
 
-const functions = {
-  handleRequest: async (input: RequestInfo | URL, init?: RequestInit) => yoga.handleRequest(new Request(input, init), {}),
-}
-
+const functions = { handleRequest: server.handleRequest, learnChoices: server.learnChoices }
 export type WorkerFunctions = typeof functions
 
-void expose<PageFunctions>(functions, { transport: globalThis, key: 'pipe' })
+const page = expose<PageFunctions>(functions, { transport: globalThis, key: 'pipe' })
+
+void fetch(knownIds).then(response => response.text()).then(server.learnIds)
