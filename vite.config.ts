@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { defineConfig, lazyPlugins } from 'vite-plus'
@@ -39,6 +40,14 @@ export default defineConfig({
   plugins: lazyPlugins(() => [
     nodePolyfills({ include: ['buffer', 'stream', 'events', 'process'] }),
     preact(),
+    {
+      // `vp build --mode fake`: the app the browser tests drive, with a stand-in for FKN alone.
+      name: 'pipe-fake-fkn',
+      config: (_config, { mode }) => mode === 'fake' ? {
+        resolve: { alias: [{ find: /^.*\/page\/fkn\.ts$/, replacement: fileURLToPath(new URL('./tests/fakes/fkn.ts', import.meta.url)) }] },
+        build: { outDir: 'build-fake' },
+      } : undefined,
+    },
     {
       name: 'pipe-commit',
       transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'pipe-commit', content: commit() }, injectTo: 'head' as const }],

@@ -1,0 +1,37 @@
+import type { Price } from '../generated/graphql.ts'
+
+// Everything is written in English, with the digits 0 to 9 and without marks between thousands.
+const LOCALE = 'en'
+
+/** `Free`, `$4.99` or `¥1480`: a whole amount loses its empty cents. */
+export const moneyText = (amount: number, currency: string) => amount === 0 ? 'Free' : new Intl.NumberFormat(LOCALE, {
+  style: 'currency', currency, useGrouping: false, trailingZeroDisplay: 'stripIfInteger',
+}).format(amount)
+
+/** `-60%`, or undefined without a sale. */
+export const saleText = ({ amount, fullAmount }: Pick<Price, 'amount' | 'fullAmount'>) =>
+  amount < fullAmount ? `-${Math.round((1 - amount / fullAmount) * 100)}%` : undefined
+
+const days = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeZone: 'UTC' })
+/** `Jan 25, 2018` out of `2018-01-25`. */
+export const dayText = (day: string) => days.format(new Date(day))
+
+const UNITS = ['KB', 'MB', 'GB', 'TB']
+/** `616 MB`, in units of 1024 as the stores count. Three digits are enough to tell files apart. */
+export const sizeText = (bytes: number) => {
+  const power = Math.min(Math.max(Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)), 1), UNITS.length)
+  const size = bytes / 1024 ** power
+  return `${size < 10 ? Math.round(size * 10) / 10 : Math.round(size)} ${UNITS[power - 1]}`
+}
+
+const languages = new Intl.DisplayNames(LOCALE, { type: 'language', fallback: 'code' })
+/** `Brazilian Portuguese` out of `pt-BR`. */
+export const languageText = (tag: string) => {
+  try {
+    return languages.of(tag) ?? tag
+  } catch {
+    return tag
+  }
+}
+
+export const SYSTEM_NAMES = { WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', ANDROID: 'Android', WEB: 'Browser' } as const

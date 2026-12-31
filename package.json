@@ -19,9 +19,9 @@
     "lint": "vp lint",
     "test": "vitest run",
     "build": "npm run gql-generate && vp build",
-    "test:browser": "npm run build && playwright test",
+    "test:browser": "npm run gql-generate && vp build --mode fake && playwright test",
     "check": "npm run gql-generate && npm run type-check && npm run lint && npm test && vp build",
-    "gate": "npm run check && playwright test"
+    "gate": "npm run check && vp build --mode fake && playwright test"
   },
   "devDependencies": {
     "@banou/fkn-3p-auth": "0.2.1",

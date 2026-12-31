@@ -15,5 +15,5 @@ export default defineConfig({
     // No page of a test reaches past this computer: every other host fails to resolve, whatever a test's routes miss.
     launchOptions: { args: ['--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'] },
   },
-  webServer: { command: 'vp preview --port 4631 --strictPort', url: 'http://localhost:4631', stdout: 'ignore', stderr: 'pipe' },
+  webServer: { command: 'vp preview --mode fake --outDir build-fake --port 4631 --strictPort', url: 'http://localhost:4631', stdout: 'ignore', stderr: 'pipe' },
 })
