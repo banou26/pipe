@@ -1209,7 +1209,6 @@
 		dr_livingstone_i_presume	1237510
 		dracula_love_kills	252890
 		dracula_origin	11050
-		dracula_trilogy	289800
 		dragon_age_origins	47810
 		dragon_fin_soup	299600
 		dragon_ruins	2929540
@@ -1623,6 +1622,7 @@
 		fragile_allegiance	383100
 		fragile_existence	1672320
 		fragment_a_story_in_growing	2573670
+		fragments_of_him	428540
 		frail_hearts_versicorae_domlion	1412890
 		free_stars_children_of_infinity	2853290
 		freedom_fighters	1347780
@@ -3353,7 +3353,6 @@
 		red_faction_guerrilla_remarstered	667720
 		redestiny	1426120
 		redline	328460
-		redneck_rampage_collection	565550
 		redout_solar_challenge_edition	517710
 		redout_space_assault	886060
 		redshirt	247870
@@ -4263,7 +4262,6 @@
 		tested_on_humans_escape_room	1483780
 		testimony_of_help	2595440
 		tetrobot_and_co	235980
-		tex_murphy_1_2	302330
 		tex_murphy_overseer	302370
 		tex_murphy_the_pandora_directive	302360
 		tex_murphy_under_a_killing_moon	302350
@@ -5828,7 +5826,7 @@
 1012703	matty77.knights-of-grumthorr-2		1577410
 1012776	kanakstudio.square-keeper		1944730
 1012910	papieog.kula		1690400
-1014011	codapill.fragments	fragments_of_him	428540
+1014011	codapill.fragments		1479940
 1014222	zeekerss.the-upturned		1717770
 1014249	airem.asmr-lightness-light-painting		1594810
 1014455	deepnight.nuclear-blaze		1662480
@@ -6477,7 +6475,6 @@
 1390925	whalitf.darkweb-streamer		2151810
 1391389	twotinydice.forward-escape-the-fold		1766390
 139325	creativecog.jelly-blocks		1048850
-1393449	huanggaole.gobangtetris		1907430
 1393884	cowleyforniastudios.paris		1520310
 1396753	alexdjenkov.dwarfenstein		1964690
 139696	enso-entertainment.wfds		865810
@@ -6575,7 +6572,6 @@
 1446794	manuelschenkgames.nelson-and-the-magic-cauldron-the-journey		1816650
 1446807	melvintang-games.protect-my-cheese		2027130
 1447678	dopeminearena.dopemine-arena		1913530
-1448379	el-kazue.room-64		1361320
 1448533	carvalholo.star-dust-3d		2111770
 144873	brokenrules.old-mans-journey		581270
 144936	teamamorous.amorous		778700
@@ -6681,7 +6677,7 @@
 150327	ycjy.seasalt	sea_salt	983350
 1503511	alien299.thebackroomproject		1980980
 1503732	nick-ryz.grandmasters-revenge		2115530
-1504228	haiderlawend.eclipse		406710
+1504228	haiderlawend.eclipse		2222420
 150522	shinyvacation.hand-of-horzasha		1002690
 1505556	timeberwell.almost-home-now		1994230
 1507775	arirav.will-die-alone		1879820
@@ -7330,7 +7326,6 @@
 20979	gambreng.goblocks-impossible-medley		619220
 209880	captaingames.desert-golfing		757040
 209959	dawntrailgames.yet-another		777650
-2101342	stacksengine.stacks-village		2302160
 210151	bluishgreenpro.orbit-satellite-defense		486320
 210200	thekillergin.killer-gin		1164480
 2105225	mslivo.sandtrix		2546310

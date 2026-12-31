@@ -4,9 +4,10 @@ import { sameById, sameByName, titleKey } from './identity.ts'
 
 /**
  * What one source said about one game, and whether that source is a store. Of its `ids` those in `known` are sure to be of
- * the same product. `makers` are all it ever named, since a store's list and its page may name another.
+ * the same product. `makers` are all it ever named, since a store's list and its page may name another. `wasFree` is what the
+ * person's choices know while no price has come.
  */
-export type Row = GameRow & { origin: string, isStore: boolean, known?: ReadonlySet<string>, makers?: readonly string[] }
+export type Row = GameRow & { origin: string, isStore: boolean, known?: ReadonlySet<string>, makers?: readonly string[], wasFree?: boolean | undefined }
 
 /** What the person said against the grouping: pairs of entries that are one game, and pairs that are not. */
 export type Corrections = { joined: readonly (readonly string[])[], apart: readonly (readonly string[])[] }

@@ -2,10 +2,13 @@ import type { GameRow } from '../sources/types.ts'
 import type { Row } from './clusters.ts'
 import type { Choices } from './store.ts'
 
-import { isOwn } from './identity.ts'
+import { isFree, isOwn } from './identity.ts'
 
-/** What was said last, `at` when. A followed or hidden game keeps its card, so that the library shows it at once. */
-type Said = { on: boolean, at: number, row?: GameRow }
+/**
+ * What was said last, `at` when. A followed or hidden game keeps its card, so that the library shows it at once, and whether
+ * each entry was free, which tells what is one game before the prices come.
+ */
+type Said = { on: boolean, at: number, row?: GameRow, isFree?: boolean | undefined }
 
 /**
  * The person's choices as kept in their storage, each under what it is about: `follow gog:1`, `hide gog:1`,
@@ -67,7 +70,7 @@ const cardOf = (row: Row): GameRow => {
 
 /** `entries` are those of one game: what is said holds for all of them. */
 export const mark = (kept: Kept, what: 'follow' | 'hide', entries: readonly Row[], on: boolean, now = Date.now()) =>
-  say(kept, Object.fromEntries(entries.map(row => [`${what} ${row.uri}`, on ? { on, row: cardOf(row) } : { on }])), now)
+  say(kept, Object.fromEntries(entries.map(row => [`${what} ${row.uri}`, on ? { on, row: cardOf(row), isFree: isFree(row) } : { on }])), now)
 
 /** Whether what the person owns at this store belongs in their library. */
 export const link = (kept: Kept, origin: string, on: boolean, now = Date.now()) => say(kept, { [`link ${origin}`]: { on } }, now)
@@ -87,7 +90,7 @@ export const split = (kept: Kept, uris: readonly string[], others: readonly stri
   ]))), now)
 
 export const choicesOf = (kept: Kept): Choices & { rows: GameRow[], links: ReadonlySet<string> } => {
-  const on = Object.entries(kept).filter(([, said]) => said.on).map(([key, { row }]) => ({ words: key.split(' '), row }))
+  const on = Object.entries(kept).filter(([, said]) => said.on).map(([key, { row, isFree }]) => ({ words: key.split(' '), row, isFree }))
   const about = (what: string) => on.filter(({ words }) => words[0] === what)
   return {
     follows: new Set(about('follow').map(({ words }) => words[1]!)),
@@ -95,6 +98,7 @@ export const choicesOf = (kept: Kept): Choices & { rows: GameRow[], links: Reado
     joined: about('same').map(({ words }) => words.slice(1)),
     apart: about('apart').map(({ words }) => [words[1]!, words[2]!] as const),
     rows: on.flatMap(({ row }) => row ?? []),
+    wereFree: new Map(on.map(({ words, isFree }) => [words[1]!, isFree])),
     links: new Set(about('link').map(({ words }) => words[1]!)),
   }
 }

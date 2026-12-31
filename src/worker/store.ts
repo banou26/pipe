@@ -10,7 +10,7 @@ import { withKnownIds } from './known-ids.ts'
 import { mergeRows, unique } from './merge.ts'
 
 /** The person's own choices about games, by entry uri. */
-export type Choices = Corrections & { follows: ReadonlySet<string>, hides: ReadonlySet<string> }
+export type Choices = Corrections & { follows: ReadonlySet<string>, hides: ReadonlySet<string>, wereFree?: ReadonlyMap<string, boolean | undefined> }
 
 /**
  * Every entry the sources gave, in memory, and the games they make up. `knownIds` adds to the ids a source tells, and so does
@@ -35,7 +35,7 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
       clusters = new Map()
       games = new WeakMap()
       const joined = Map.groupBy(choices().joined.flatMap(uris => uris.map(uri => ({ uri, uris }))), ({ uri }) => uri)
-      const withIds = (row: Row) => withKnownIds({ ...row, ids: [...row.ids ?? [], ...joined.get(row.uri)?.flatMap(({ uris }) => uris) ?? []] }, knownIds)
+      const withIds = (row: Row) => withKnownIds({ ...row, wasFree: choices().wereFree?.get(row.uri), ids: [...row.ids ?? [], ...joined.get(row.uri)?.flatMap(({ uris }) => uris) ?? []] }, knownIds)
       const found = clusterRows([...rows.values()].map(withIds), choices())
       for (const cluster of found) for (const row of cluster) clusters.set(row.uri, cluster)
       for (const cluster of found) {

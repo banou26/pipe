@@ -81,9 +81,21 @@ test('an id known of both joins whatever the titles are, but no other product of
     ['Thief 3: Deadly Shadows', 'Thief: Deadly Shadows'], ['Tomb Raider GOTY', 'Tomb Raider Game of the Year'], ['Backbone', 'Tails Noir'],
   ]
   for (const [one, other] of same) expect(sameById(row(one!), row(other!), 'gog:1'), other).toBe(true)
-  for (const title of ['Moon Demo', 'Moon (Original Soundtrack)', 'Moon DLC', 'Moon: Fleet Pack']) expect(sameById(row('Moon'), row(title), 'gog:1'), title).toBe(false)
+  for (const word of ['Demo', 'Prologue', 'Prototype', 'Alpha', 'Beta', 'Jam', 'Original Soundtrack', 'OST', 'Artbook', 'DLC', 'Mod', 'Patch', 'Fleet Pack', 'Bundle']) {
+    expect(sameById(row('Moon'), row(`Moon (${word})`), 'gog:1'), word).toBe(false)
+  }
   expect(sameById(row('Moon Demo'), row('Moon - Demo'), 'gog:1')).toBe(true)
   expect(sameById(row('Moon'), row('Sun', { origin: 'gamesdb', isStore: false }), 'gog:1')).toBe(true)
+})
+
+// Of 108 pages at itch.io that call themselves by another title than Steam does, the rule above would have joined 10 that this
+// one leaves apart, and half of them were another game: Room 64 went under the name of The Room 4: Old Sins.
+test('a page at itch.io needs a title that begins with the other as well', () => {
+  const joins = (one: string, other: string) => sameById(row(one, { uri: 'itch:a.page', origin: 'itch', known: new Set(['gog:1']) }), row(other), 'gog:1')
+  const same = [['Rota', 'ROTA: Bend Gravity'], ['Dead Finger Dice: A Billionaire Killing Game', 'Dead Finger Dice'], ['Cosmi-Cave', 'CosmiCave'], ['Riven', 'Riven (1997)']]
+  for (const [one, other] of same) expect(joins(one!, other!), other).toBe(true)
+  const different = [['Room 64', 'The Room 4: Old Sins'], ['The Curse of Eclipse', 'Eclipse Edge of Light'], ['Stacks:Village!', 'Stacks:Space!'], ['Moon', 'Moon 2'], ['Moon', 'Moon Demo']]
+  for (const [one, other] of different) expect(joins(one!, other!), other).toBe(false)
 })
 
 // The four wrong merges of 38 on games the rules had never seen, all by the link to Steam on the page at itch.io.

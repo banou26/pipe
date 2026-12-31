@@ -31,11 +31,18 @@ export const titleKey = (title: string) => words(title).join('') || title.trim()
 const PRODUCT = /^(demo|prologue|prototype|alpha|beta|jam|soundtrack|ost|artbook|dlc|mod|patch|pack|bundle)$/
 const productOf = (title: string) => words(title).filter(word => PRODUCT.test(word)).join(' ')
 
+/** Whether one title begins with the other and goes on without a number. Four digits are a year, told to keep a title's two games apart. */
+const isLonger = (title: string, other: string) => {
+  const [short, long] = [words(title), words(other)].sort((one, two) => one.length - two.length) as [string[], string[]]
+  return short.every((word, index) => word === long[index]) && !long.slice(short.length).some(word => /^\d{1,3}$/.test(word))
+}
+
 const isGame = ({ kind }: Row) => !kind || kind === 'GAME' || kind === 'PACK'
 
 /** Undefined while the store has told no price. A sale never makes a game free. */
-const isFree = ({ origin, listing }: Row) => {
+export const isFree = ({ origin, listing, wasFree }: Row) => {
   if (listing?.price) return listing.price.fullAmount === 0
+  if (wasFree !== undefined) return wasFree
   // Lists of what a person owns leave the price out.
   if (listing?.isOwned) return false
   // And so does a search at itch.io for what is free.
@@ -58,14 +65,17 @@ export const isOwn = ({ origin }: Pick<Row, 'origin'>, id: string) => id.split(/
 /**
  * Whether two entries that share `id` are one game. A place that only knows games speaks of the one entry whose own id that
  * is. An id that is sure to be of both joins them under any two titles: stores add the edition or the year, and some keep the
- * old name of a renamed game. Another id joins equal titles alone: pages for a port or an old machine link to the same game on
- * Steam as the game's own page, and call themselves by a longer title.
+ * old name of a renamed game. At itch.io, where anybody puts up a page, the table took some for a game of a similar name, so one
+ * title has to begin with the other. Another id joins equal titles alone: pages for a port or an old machine link to the same
+ * game on Steam as the game's own page, and call themselves by a longer title.
  */
 export const sameById = (one: Row, other: Row, id: string) => {
   if (!one.isStore || !other.isStore) return isOwn(one, id) || isOwn(other, id)
   const isSure = [one, other].every(row => isOwn(row, id) || row.known?.has(id))
-  const inCommon = isSure ? productOf : titleKey
-  return mayBeOne(one, other, isSure) && inCommon(one.title) === inCommon(other.title)
+  if (!mayBeOne(one, other, isSure)) return false
+  if (titleKey(one.title) === titleKey(other.title)) return true
+  if (!isSure || productOf(one.title) !== productOf(other.title)) return false
+  return ![one, other].some(({ origin }) => origin === 'itch') || isLonger(one.title, other.title)
 }
 
 /** Equal, or the shorter stands inside the longer: "Slug Disco", "Slug Disco Studios". */
