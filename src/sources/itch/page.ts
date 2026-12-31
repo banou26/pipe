@@ -44,7 +44,7 @@ export const readPage = (html: string, address: string): GameRow | undefined => 
   const isOnlyDemo = isFree && (isDemo(title) || files.length > 0 && files.every(({ name }) => isDemo(name)) && !webPlayer)
   const [newest] = files.filter(({ name, version }) => version && !isDemo(name))
     .toSorted((one, other) => (other.updatedAt ?? '').localeCompare(one.updatedAt ?? ''))
-  // Their makers write them by hand, and some lead nowhere: `http:// https://discord.gg/...`.
+  // Their makers write them by hand, and some lead nowhere: `http:// https://...`.
   const links = (inRow('Links', 'a') ?? [])
     .map(link => ({ name: textOf(link) ?? '', url: attribute(link, 'href')! }))
     .filter(({ url }) => URL.canParse(url))

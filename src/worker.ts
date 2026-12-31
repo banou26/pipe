@@ -13,10 +13,11 @@ const functions: PageFunctions = {
   relayFetch,
   ownFetch,
   accountFetch: (...request) => accountFetch(...request),
+  keepSession: origin => keepSession(origin),
   keepChoices,
 }
 const { handleRequest, learnChoices, places, isSignedIn } = await expose<WorkerFunctions>(functions, { transport: worker, key: 'pipe' })
-const { accountFetch, signIn, signOut } = createSessions(places, isSignedIn)
+const { accountFetch, keepSession, signIn, signOut } = createSessions(places, isSignedIn)
 
 await learnChoices(readChoices())
 watchChoices(text => { void learnChoices(text) })

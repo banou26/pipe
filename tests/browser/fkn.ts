@@ -1,0 +1,83 @@
+// FKN and the stores around the real build: the real @fkn/lib talks to the stand-ins in tests/fakes/fkn.app.
+import type { BrowserContext, Page } from '@playwright/test'
+
+import { answerOf } from './stores.ts'
+
+const file = (path: string) => new URL(`../${path}`, import.meta.url).pathname
+
+/** A store's page runs what it is told by FKN, in its own origin, as FKN would have it run. */
+const RUNNER = `<script>addEventListener('message', async event => {
+  if (event.origin !== 'https://fkn.app' || !event.ports[0]) return
+  const { source, arg } = event.data
+  try { event.ports[0].postMessage({ value: await (0, eval)('(' + source + ')')(arg) }) }
+  catch ({ name, message }) { event.ports[0].postMessage({ error: { name, message } }) }
+}); parent.postMessage({ loaded: true }, 'https://fkn.app')</script>`
+/** The head of itch.io's own pages, as it stood on January 1, 2027 for a visitor. */
+const itchHead = (isSignedIn: boolean) => `<div class="user_panel_widget base_widget">${isSignedIn ? '<a href="/my-feed">ana</a>' : '<a class="panel_button" href="/login" data-label="log_in">Log in</a>'}</div>`
+
+export type Card = { isWindow: boolean, hosts: string[] }
+
+export const openFkn = async (context: BrowserContext) => {
+  const state = {
+    /** Whether the person says yes to FKN's cards. */
+    allows: true,
+    /** Whether Cloudflare wants to look at whoever comes from FKN's address. */
+    isChecked: false,
+    isSignedIn: false,
+    cards: [] as Card[],
+    /** The sites whose sign-in FKN was told to keep. */
+    kept: [] as string[],
+    /** What the stores' own pages asked. */
+    asked: [] as string[],
+  }
+  const allowed = new Set<string>()
+  const answers: Record<string, (args: { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }) => unknown> = {
+    // A yes counts for the host from then on, without a further card.
+    consent: ({ isWindow = false, rows = [] }) => rows.map(({ hosts }) => {
+      if (hosts.every(host => allowed.has(host))) return 'session'
+      state.cards.push({ isWindow, hosts })
+      if (!state.allows) return false
+      for (const host of hosts) allowed.add(host)
+      return 'session'
+    }),
+    flush: ({ site }) => { state.kept.push(site!) },
+    clear: () => { state.isSignedIn = false },
+  }
+  await context.route(url => url.hostname !== 'localhost', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const html = (body: string) => route.fulfill({ contentType: 'text/html', body })
+    const store = (address: string, library: readonly number[]) => {
+      const answer = answerOf(address, { library })
+      return route.fulfill(answer === undefined ? { status: 404, json: {} } : typeof answer === 'string' ? { contentType: 'text/html', body: answer } : { json: answer })
+    }
+    if (url.hostname === 'fkn.app') {
+      if (url.pathname === '/osra.js') return route.fulfill({ path: file('../node_modules/osra/build/index.js') })
+      if (/^\/(broker|frame)\.js$/.test(url.pathname)) return route.fulfill({ path: file(`fakes/fkn.app${url.pathname}`) })
+      if (url.pathname === '/state') return route.fulfill({ json: { value: answers[request.postDataJSON().name]!(request.postDataJSON()) ?? null } })
+      if (url.pathname === '/relay') return store(request.postDataJSON().url, [])
+      if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
+      return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')
+    }
+    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${url.hostname === 'itch.io' ? itchHead(state.isSignedIn) : ''}${RUNNER}`)
+    // What the browser asks itself: pictures, and what itch.io lets every site read.
+    if (request.frame().parentFrame()?.url().startsWith('https://fkn.app/') !== true) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })
+
+    state.asked.push(url.hostname + url.pathname)
+    if (state.isChecked) return route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
+    if (url.pathname === '/userData.json') return route.fulfill({ json: state.isSignedIn ? { isLoggedIn: true, username: 'ana' } : { isLoggedIn: false } })
+    if (url.pathname === '/my-purchases') return route.fulfill(state.isSignedIn ? { json: { num_items: 0, content: '' } } : { status: 403, json: { errors: ['Please log in to continue'], login_url: 'https://itch.io/login' } })
+    return state.isSignedIn ? store(url.href, [1, 100]) : route.fulfill({ status: 403, json: {} })
+  })
+  return {
+    state,
+    /** The person signs in: the store's form sends its window on, to `to`. */
+    fillIn: async (window: Page, from: string, to: string) => {
+      await window.waitForLoadState()
+      let form: ReturnType<Page['frames']>[number] | undefined
+      while (!(form = window.frames().find(frame => frame.url().startsWith(from)))) await new Promise(resolve => setTimeout(resolve, 50))
+      state.isSignedIn = true
+      await form.evaluate(to => { location.href = to }, to)
+    },
+  }
+}

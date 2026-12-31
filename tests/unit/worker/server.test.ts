@@ -25,6 +25,7 @@ const setup = (...sources: Source[]) => {
     relayFetch: vi.fn(async () => new Response('relay')),
     ownFetch: vi.fn(async () => new Response('own')),
     accountFetch: vi.fn(async (origin: string) => new Response(`account of ${origin}`)),
+    keepSession: vi.fn(async (_origin: string) => {}),
     keepChoices: vi.fn(async (_text: string) => {}),
   }
   const browserFetch = vi.fn(async () => new Response('browser'))
@@ -184,20 +185,22 @@ test('whoever signs in sees what they own, and nothing of it stays when they lea
   }))
   const library = watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
   const accounts = watch('subscription { accounts { origin state name isLinked } }')
-  await once(() => expect(library.answers.at(-1)?.library?.sources).toMatchObject([{ state: 'SIGNED_OUT' }]))
+  await once(() => expect(library.answers.at(-1)?.library?.sources).toEqual([]))
   expect(server.places).toEqual({ gog: { signInUrl: 'https://gog.test/login', sessionUrl: 'https://gog.test/light', domains: ['gog.test'] } })
   const connect = async () => (await change('connect(origin: "gog") { state name isLinked }')).data!.connect
   expect(await connect()).toMatchObject({ state: 'SIGNED_OUT', isLinked: false })
   expect(page.keepChoices).not.toHaveBeenCalled()
+  expect(page.keepSession).not.toHaveBeenCalled()
   expect(await server.isSignedIn('gog')).toBe(false)
   person = { name: 'Ada' }
   expect(await server.isSignedIn('gog')).toBe(true)
   expect(await connect()).toMatchObject({ state: 'SIGNED_IN', name: 'Ada', isLinked: true })
   expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('"link gog":{"on":true')
+  expect(page.keepSession.mock.calls).toEqual([['gog']])
   await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [{ uri: 'gog:1', isOwned: true }], sources: [{ state: 'ANSWERED' }] }))
   await change('disconnect(origin: "gog")')
   expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('"link gog":{"on":false')
-  await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [], sources: [{ state: 'SIGNED_OUT' }] }))
+  await once(() => expect(library.answers.at(-1)?.library).toEqual({ games: [], sources: [] }))
   await once(() => expect(accounts.answers.at(-1)?.accounts).toMatchObject([{ origin: 'gog', state: 'SIGNED_OUT', isLinked: false }]))
   expect((await change('connect(origin: "nowhere") { state }')).data!.connect).toBeNull()
 })
@@ -212,7 +215,7 @@ test('a store that was linked is read again at the next start, and one that anot
   const library = watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
   await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [{ uri: 'gog:1', isOwned: true }], sources: [{ state: 'ANSWERED' }] }))
   await server.learnChoices(kept(false, 2))
-  await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [], sources: [{ state: 'SIGNED_OUT' }] }))
+  await once(() => expect(library.answers.at(-1)?.library).toEqual({ games: [], sources: [] }))
 })
 
 test('a file is asked of the store it is from', async () => {

@@ -98,7 +98,7 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
     }, { signal, batchMs: BATCH_MS })
     return liveAnswers(wakes, () => ({
       games: store.games().filter(({ isOwned, isFollowed, isHidden }) => isOwned || isFollowed || isHidden),
-      sources: libraries.map(source => ({ origin: source.origin.id, state: stateOf(source) })),
+      sources: libraries.filter(({ origin }) => accounts.of(origin.id)?.isLinked).map(source => ({ origin: source.origin.id, state: stateOf(source) })),
     }), () => {})
   }
 }

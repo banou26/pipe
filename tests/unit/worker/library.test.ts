@@ -56,7 +56,7 @@ test('the library is what the person owns anywhere or follows, as it is read', a
   const given = watch()
   await vi.advanceTimersByTimeAsync(0)
   expect(uris(given.at(-1))).toEqual(['itch:followed'])
-  expect(states(given.at(-1))).toEqual(['gog SIGNED_OUT', 'itch SIGNED_OUT'])
+  expect(states(given.at(-1))).toEqual([])
   accounts.link('gog', true)
   accounts.link('itch', true)
   const late = watch()

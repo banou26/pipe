@@ -1,0 +1,84 @@
+import type { BrowserContext, Page } from '@playwright/test'
+
+import { expect, test } from '@playwright/test'
+
+import { openFkn } from './fkn.ts'
+
+// The real build with the real FKN library, whose other end is played by tests/fakes/fkn.app.
+test.use({ baseURL: 'http://localhost:4635' })
+
+const GOG = ['https://auth.gog.com/', 'https://www.gog.com/on_login_success'] as const
+const ITCH = ['https://itch.io/login', 'https://itch.io/my-feed'] as const
+
+const start = async (page: Page, context: BrowserContext) => {
+  page.on('pageerror', error => { throw error })
+  const fkn = await openFkn(context)
+  await page.goto('/library')
+  return {
+    ...fkn,
+    press: async (name: string) => {
+      const window = context.waitForEvent('page')
+      await page.getByRole('button', { name }).click()
+      return window
+    },
+  }
+}
+const owned = (page: Page) => page.locator('main').getByRole('link')
+
+test('signing in at GOG takes one card, on Pipe itself and for GOG alone, and is kept', async ({ page, context }) => {
+  const { state, press, fillIn } = await start(page, context)
+  const window = await press('Connect GOG')
+  await fillIn(window, ...GOG)
+  await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/])
+  expect(window.isClosed()).toBe(true)
+  expect(state.cards).toEqual([{ isWindow: false, hosts: ['www.gog.com'] }])
+  await expect.poll(() => state.kept).toEqual(['www.gog.com'])
+
+  // At a later start nobody has to do anything.
+  await page.reload()
+  await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/])
+  await expect.poll(() => state.kept).toEqual(['www.gog.com', 'www.gog.com'])
+
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Disconnect' }).click()
+  await expect.poll(() => state.isSignedIn).toBe(false)
+})
+
+test('itch.io, whose form stands beside its library, is done when its head shows somebody', async ({ page, context }) => {
+  const { state, press, fillIn } = await start(page, context)
+  const window = await press('Connect itch.io')
+  await page.waitForTimeout(2_500)
+  expect(window.isClosed()).toBe(false)
+  expect(state.asked).toEqual([])
+  await fillIn(window, ...ITCH)
+  await expect.poll(() => window.isClosed()).toBe(true)
+  await expect.poll(() => state.kept).toEqual(['itch.io'])
+  expect(state.cards).toEqual([{ isWindow: false, hosts: ['itch.io'] }])
+})
+
+test('a no to the card ends it, and one can try again', async ({ page, context }) => {
+  const { state, press, fillIn } = await start(page, context)
+  state.allows = false
+  const window = await press('Connect GOG')
+  await fillIn(window, ...GOG)
+  await expect(page.getByRole('button', { name: 'Sign in to GOG' })).toBeEnabled()
+  expect(window.isClosed()).toBe(true)
+  expect(state.asked).toEqual([])
+})
+
+test('somebody who closes the window is asked nothing more', async ({ page, context }) => {
+  const { state, press } = await start(page, context)
+  const window = await press('Connect GOG')
+  await window.waitForLoadState()
+  await window.close()
+  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
+  await page.waitForTimeout(500)
+  expect(state).toMatchObject({ cards: [], asked: [] })
+})
+
+test('a store that wants to look at its visitor first asks for the extension', async ({ page, context }) => {
+  const { state, press, fillIn } = await start(page, context)
+  state.isChecked = true
+  await fillIn(await press('Connect itch.io'), ...ITCH)
+  await expect(page.locator('main').getByRole('button', { name: 'Get the extension' })).toBeVisible()
+})

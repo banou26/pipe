@@ -22,8 +22,19 @@ export const getExtension = async () => {
 }
 
 /**
+ * Opens the store's sign-in and links the account of whoever comes back signed in. Nothing is awaited before the window,
+ * which a browser opens for a press alone. Somebody who closed it is asked nothing more: only with the extension Pipe sees
+ * without a further question whether they were done.
+ */
+export const enter = async (origin: string) => {
+  const status = await signIn(origin)
+  if (status === 'blocked') say('Your browser blocked the window')
+  return status === 'authed' || isExtensionHere() ? (await ask(CONNECT, { origin })).connect : undefined
+}
+
+/**
  * Links a store's account. With FKN's extension the browser's own session is asked first, and only somebody who has none
- * there needs the store's sign-in. A browser opens that window for a press alone, so nothing is awaited before it.
+ * there needs the store's sign-in.
  */
 export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = false }: { account: Account, isBig?: boolean }) => {
   const { nameOf } = usePlaces()
@@ -33,11 +44,7 @@ export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = fa
   const connect = async () => {
     setBusy(true)
     try {
-      if (needsSignIn || !isExtensionHere()) {
-        const status = await signIn(origin)
-        if (status === 'blocked') return say('Your browser blocked the window')
-      }
-      const { connect: found } = await ask(CONNECT, { origin })
+      const found = needsSignIn || !isExtensionHere() ? await enter(origin) : (await ask(CONNECT, { origin })).connect
       setNobody(found?.state === 'SIGNED_OUT')
       if (found?.state === 'FAILED') say(`No answer from ${nameOf(origin)}`)
     } finally { setBusy(false) }

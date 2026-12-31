@@ -9,11 +9,15 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4631',
     locale: 'en-US',
+    timezoneId: 'America/New_York',
     channel: 'chromium',
     headless: true,
     screenshot: 'only-on-failure',
     // No page of a test reaches past this computer: every other host fails to resolve, whatever a test's routes miss.
     launchOptions: { args: ['--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'] },
   },
-  webServer: { command: 'vp preview --mode fake --outDir build-fake --port 4631 --strictPort', url: 'http://localhost:4631', stdout: 'ignore', stderr: 'pipe' },
+  // The build with a stand-in for FKN, and the real one.
+  webServer: [['build-fake', 4631], ['build', 4635]].map(([folder, port]) => (
+    { command: `vp preview --outDir ${folder} --port ${port} --strictPort`, url: `http://localhost:${port}`, stdout: 'ignore', stderr: 'pipe' }
+  )),
 })

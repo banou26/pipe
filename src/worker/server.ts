@@ -23,6 +23,8 @@ export type PageFunctions = {
   relayFetch: Fetch
   ownFetch: Fetch
   accountFetch: (origin: string, ...request: Parameters<Fetch>) => Promise<Response>
+  /** Somebody was found signed in there. */
+  keepSession: (origin: string) => Promise<void>
   keepChoices: (text: string) => Promise<void>
 }
 
@@ -52,7 +54,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
   let choices = choicesOf(kept)
   let knownIds: KnownIds = () => []
   const store = createStore(sources, () => choices, id => knownIds(id))
-  const accounts = createAccounts(sources, contextOf)
+  const accounts = createAccounts(sources, contextOf, page.keepSession)
   const questions = createQuestions({ store, sources: () => sources, contextOf })
   const library = createLibrary({ sources, accounts, store, contextOf, copies })
 
@@ -126,8 +128,8 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     /** Where a person signs in at each store that has accounts. */
     places: Object.fromEntries(sources.flatMap(({ origin, account }): [string, SignIn][] => {
       if (!account) return []
-      const { signInUrl, sessionUrl, domains } = account
-      return [[origin.id, { signInUrl, sessionUrl, domains }]]
+      const { check: _check, ...signIn } = account
+      return [[origin.id, signIn]]
     })),
     isSignedIn: async (origin: string) => (await accounts.look(origin, AbortSignal.timeout(20_000))).state === 'SIGNED_IN',
   }

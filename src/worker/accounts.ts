@@ -8,8 +8,15 @@ const REFUSALS = { NeedsExtension: 'NEEDS_EXTENSION', SignedOut: 'SIGNED_OUT' } 
 /** What the page is told of an ask that threw. */
 export const failureOf = (error: unknown) => REFUSALS[(error as Error | undefined)?.name as keyof typeof REFUSALS] ?? 'FAILED'
 
-/** Who is signed in at each source that has accounts. A source is asked only when `check` or `link` is called for it. */
-export const createAccounts = (sources: readonly Source[], contextOf: (source: Source, signal: AbortSignal) => SourceContext) => {
+/**
+ * Who is signed in at each source that has accounts. A source is asked only when `check` or `link` is called for it, and
+ * `keepSession` hears of everybody found there.
+ */
+export const createAccounts = (
+  sources: readonly Source[],
+  contextOf: (source: Source, signal: AbortSignal) => SourceContext,
+  keepSession: (origin: string) => Promise<void> = async () => {},
+) => {
   const bus = createBus<{ changed: Account }>()
   const accounts = new Map<string, Account>(sources.filter(source => source.account)
     .map(({ origin }) => [origin.id, { origin: origin.id, state: 'SIGNED_OUT', isLinked: false }]))
@@ -35,7 +42,9 @@ export const createAccounts = (sources: readonly Source[], contextOf: (source: S
     const { signal } = checks.set(origin, new AbortController()).get(origin)!
     become(origin, { state: 'CHECKING' })
     const found = await look(origin, signal)
-    return signal.aborted ? accounts.get(origin)! : become(origin, found)
+    if (signal.aborted) return accounts.get(origin)!
+    if (found.state === 'SIGNED_IN') keepSession(origin).catch(console.error)
+    return become(origin, found)
   }
 
   return {

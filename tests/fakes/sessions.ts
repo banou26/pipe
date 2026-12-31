@@ -15,5 +15,6 @@ export const createSessions: typeof real = () => ({
     localStorage.setItem(session(origin), 'yes')
     return 'authed'
   },
+  keepSession: async () => {},
   signOut: async origin => { localStorage.removeItem(session(origin)) },
 })
