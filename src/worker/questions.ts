@@ -12,6 +12,8 @@ import { unique } from './merge.ts'
 const BATCH_MS = 60
 /** How long a search waits for all of its stores before it shows what it has, the closest title first. */
 export const HOLD_MS = 1_500
+/** For how long whoever comes back to a search finds its games where they stood. */
+const PLACES_MS = 10 * 60_000
 /** The most games a store gives for one page. */
 export const PAGE_SIZE = 36
 
@@ -61,8 +63,8 @@ export const createQuestions = ({ store, sources, contextOf }: {
     return { game: found, sources: sourcesOf(fanout) }
   })
 
-  /** What each search has shown, in that order. */
-  const searches = new Map<string, (string | undefined)[]>()
+  /** What each search has shown last, in that order. */
+  const searches = new Map<string, { at: number, uris: (string | undefined)[] }>()
 
   const gamePage = ({ pages, origins, ...question }: GamePageInput, signal: AbortSignal) => live<GamePage>(signal, (fanout, wake) => {
     const { search } = question
@@ -71,6 +73,8 @@ export const createQuestions = ({ store, sources, contextOf }: {
     const found = new Map<string, { uris: string[], hasMore: boolean }>()
     const key = (source: Source, page: number) => `${source.origin.id} ${page}`
     const searchKey = JSON.stringify([search, origins])
+    const before = searches.get(searchKey)
+    if (before && before.at < Date.now() - PLACES_MS) searches.delete(searchKey)
     // One page more is a question of its own. What the pages before it said is at hand, but not yet at its first answer.
     let held = Boolean(search) || numbers.length > 1
     setTimeout(() => { held = false; wake() }, HOLD_MS)
@@ -96,8 +100,8 @@ export const createQuestions = ({ store, sources, contextOf }: {
         return search ? uris.sort((one, other) => distance(one) - distance(other)) : uris
       })
       // What a search has shown keeps its place, and what comes late goes behind it.
-      const shown = search ? [...new Set([...searches.get(searchKey) ?? [], ...places])] : places
-      if (search) searches.set(searchKey, shown)
+      const shown = search ? [...new Set([...searches.get(searchKey)?.uris ?? [], ...places])] : places
+      if (search) searches.set(searchKey, { at: Date.now(), uris: shown })
       const games = shown.flatMap(uri => uri ? store.game(uri) ?? [] : [null])
       return {
         games: unique(games, game => game?.uri ?? Symbol()).filter(game => !game?.isHidden),

@@ -167,6 +167,20 @@ test('what a search has shown keeps its place on a further page', async () => {
   expect(await ask(2)).toEqual(['Moonlight', 'Under the Moon', 'Moon', 'Moonrise', 'Moon Hunters'])
 })
 
+test('a search keeps its places for whoever comes back soon, and later the closest title is first again', async () => {
+  let ms = HOLD_MS + 500
+  const { questions, abort } = setup([shop('gog', [['Moonlight', 'Sun']]), source('itch', { gamePage: question => shop('itch', [['Moon']], ms).gamePage!(question, {} as never) })])
+  const ask = async (question = {}) => titles((await within(5_000, questions.gamePage({ search: 'moon', ...question }, abort.signal))).at(-1)!)
+  expect(await ask()).toEqual(['Moonlight', 'Sun', 'Moon'])
+  ms = 10
+  expect(await ask()).toEqual(['Moonlight', 'Sun', 'Moon'])
+  // Each question has places of its own.
+  expect(await ask({ search: 'sun' })).toEqual(['Sun', 'Moonlight', 'Moon'])
+  expect(await ask({ origins: ['itch'] })).toEqual(['Moon'])
+  await vi.advanceTimersByTimeAsync(10 * 60_000)
+  expect(await ask()).toEqual(['Moon', 'Moonlight', 'Sun'])
+})
+
 test('a store that fails, refuses or cannot take the question says which, and the others still show', async () => {
   const refuses = (id: string, error: Error) => source(id, { gamePage: async () => { throw error } })
   const { questions, abort } = setup([
