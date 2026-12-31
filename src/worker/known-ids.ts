@@ -18,12 +18,12 @@ export const withKnownIds = (row: Row, knownIds: KnownIds): Row => {
   return { ...row, ids: [...new Set([...own, ...foreign, ...known, ...foreign.flatMap(knownIds).filter(id => !isOwn(row, id))])], known }
 }
 
-/** Reads the table scripts/known-ids.ts writes: a game a line, by itch.io's number and address, GOG's slug and Steam's number. */
+/** Reads the table scripts/known-ids.ts writes: a game a line, by itch.io's number and address, GOG's number or name, and Steam's number. */
 export const readKnownIds = (table: string): KnownIds => {
   const games = new Map<string, string[]>()
   for (const line of table.split('\n')) {
     const values = line.split('\t')
-    const ids = ['itch-id', 'itch', 'gog-slug', 'steam'].flatMap((name, index) => values[index] ? [`${name}:${values[index]}`] : [])
+    const ids = ['itch-id', 'itch', /^\d+$/.test(values[2] ?? '') ? 'gog' : 'gog-slug', 'steam'].flatMap((name, index) => values[index] ? [`${name}:${values[index]}`] : [])
     for (const id of ids) games.set(id, ids)
   }
   return id => games.get(id) ?? []

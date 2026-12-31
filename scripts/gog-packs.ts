@@ -3,28 +3,12 @@
 import { writeFileSync } from 'node:fs'
 
 import { titleKey } from '../src/worker/identity.ts'
+import { ask, askCatalogue, askProducts } from './gog-catalogue.ts'
 
-type Page = { pages: number, products: { id: string, title: string }[] }
 type Pack = { _links: { includesGames?: { href: string }[] } }
 type Product = { id: number, title: string, game_type: string }
 
-const ask = async <Answer>(url: string): Promise<Answer | undefined> => {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const response = await fetch(url).catch(() => undefined)
-    if (response?.ok) return await response.json() as Answer
-    if (response?.status === 404) return undefined
-    await new Promise(resolve => setTimeout(resolve, 5_000 * (attempt + 1)))
-  }
-  throw Error(`No answer from ${url}`)
-}
-
-const askCatalogue = async (question: Record<string, string>) => (await ask<Page>(`https://catalog.gog.com/v1/catalog?${new URLSearchParams({
-  limit: '100', countryCode: 'US', currencyCode: 'USD', locale: 'en-US', ...question,
-})}`))!
-const askPacks = (page: number) => askCatalogue({ productType: 'in:pack', order: 'asc:title', page: String(page) })
-const first = await askPacks(1)
-const packs = [...first.products]
-for (let page = 2; page <= first.pages; page++) packs.push(...(await askPacks(page)).products)
+const packs = await askProducts('pack')
 
 /** Every pack with what is inside, by three askers of one question a second each. */
 const inside = new Map<string, string[]>()

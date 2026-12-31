@@ -2,6 +2,8 @@
 // in the public domain (CC0), and from known-ids-fixes.tsv: `npm run known-ids`.
 import { readFileSync, writeFileSync } from 'node:fs'
 
+import { askProducts } from './gog-catalogue.ts'
+
 const PROPERTIES = { P12813: 'itchId', P7294: 'itchUrl', P2725: 'gogSlug', P1733: 'steam' } as const
 type Field = (typeof PROPERTIES)[keyof typeof PROPERTIES]
 
@@ -49,7 +51,12 @@ if (lines.length < 9_000) throw Error(`Only ${lines.length} games, so something 
 const fixes = readFileSync(new URL('known-ids-fixes.tsv', import.meta.url), 'utf8').trimEnd().split('\n')
 const idsOf = (line: string) => line.split('\t').flatMap((id, column) => id ? [`${column} ${id}`] : [])
 const fixed = new Set(fixes.flatMap(idsOf))
-const table = [...lines.filter(line => !idsOf(line).some(id => fixed.has(id))), ...fixes.filter(line => idsOf(line).length > 1)]
+const named = [...lines.filter(line => !idsOf(line).some(id => fixed.has(id))), ...fixes.filter(line => idsOf(line).length > 1)]
+
+/** GOG is asked by number, and Wikidata has the name in its address. That name stays for a game which GOG sells no more. */
+const numbers = new Map((await askProducts('game,pack')).map(({ id, slug }) => [slug, id]))
+if (numbers.size < 5_000) throw Error(`Only ${numbers.size} products at GOG, so something is missing`)
+const table = named.map(line => line.split('\t').map((id, column) => column === 2 ? numbers.get(id) ?? id : id).join('\t'))
 
 writeFileSync(new URL('../src/worker/known-ids.tsv', import.meta.url), `${table.sort().join('\n')}\n`)
 console.log(`${table.length} games, ${table.map(line => line.split('\t')).filter(([itchId, itchUrl, gogSlug]) => (itchId || itchUrl) && gogSlug).length} of them at itch.io and GOG`)

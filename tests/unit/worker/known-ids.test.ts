@@ -13,12 +13,22 @@ test('any id of a line names all of its game', () => {
   expect(knownIds('steam:1')).toEqual([])
 })
 
+test('a game at GOG goes by its number, and by its name where GOG sells it no more', () => {
+  const knownIds = readKnownIds('\t\t1207659102\t212680\n\t\t9_monkeys\t7\n')
+  expect(knownIds('steam:212680')).toEqual(['gog:1207659102', 'steam:212680'])
+  expect(knownIds('gog:1207659102')).toEqual(['gog:1207659102', 'steam:212680'])
+  expect(knownIds('gog-slug:9_monkeys')).toEqual(['gog-slug:9_monkeys', 'steam:7'])
+})
+
 test('the table has every correction, and no other line about its ids', () => {
-  const [lines, corrections] = ['src/worker/known-ids.tsv', 'scripts/known-ids-fixes.tsv'].map(path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').trimEnd().split('\n')) as [string[], string[]]
-  const idsOf = (line: string) => line.split('\t').flatMap((id, column) => id ? [`${column} ${id}`] : [])
-  const linesOf = Map.groupBy(lines.flatMap(line => idsOf(line).map(id => ({ id, line }))), ({ id }) => id)
+  const [table, corrections] = ['src/worker/known-ids.tsv', 'scripts/known-ids-fixes.tsv']
+    .map(path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').trimEnd().split('\n').map(line => line.split('\t'))) as [string[][], string[][]]
+  // The corrections call a game at GOG by its name, and the table by its number.
+  const GOG = 2
   for (const correction of corrections) {
-    const ids = idsOf(correction)
-    for (const id of ids) expect(linesOf.get(id)?.map(({ line }) => line) ?? [], id).toEqual(ids.length > 1 ? [correction] : [])
+    const about = table.filter(line => correction.some((id, column) => id && column !== GOG && line[column] === id))
+    const isWhole = correction.filter(Boolean).length > 1
+    expect(about.map(line => line.map((id, column) => column === GOG ? Boolean(id) : id)), correction.join(' '))
+      .toEqual(isWhole ? [correction.map((id, column) => column === GOG ? Boolean(id) : id)] : [])
   }
 })
