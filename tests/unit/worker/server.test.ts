@@ -177,6 +177,26 @@ test('a game split from several entries joins all of them again, named by any on
   await once(() => expect(listings()).toEqual(['gog:1', 'epic:1', 'itch:1']))
 })
 
+test('a followed game that is separated is two games, and what a place says of one entry stays with it', async () => {
+  const price = { amount: 5, fullAmount: 5, currency: 'USD' }
+  const found = (id: string, uri: string, ids: string[]) => {
+    const entry = () => ({ uri, ids, title: 'Moon', developers: ['Maker'], listing: { url: 'https://store.test', price } })
+    return shop(id, { game: async function* () { yield entry() }, gamePage: async () => ({ games: [entry()], hasMore: false }) })
+  }
+  const about: Source = {
+    origin: { id: 'gamesdb', name: 'GamesDB', url: 'https://gamesdb.test', isStore: false },
+    asksFor: ids => ids.filter(id => /^itch-id:/.test(id)),
+    game: async function* (id) { yield { uri: 'gamesdb:itch.5', title: 'Moon', ids: [id], summary: 'Told.' } },
+  }
+  const { watch, change } = setup(found('gog', 'gog:1', []), found('itch', 'itch:a.moon', ['itch-id:5']), about)
+  const page = watch(`subscription { game(uri: "itch:a.moon") ${ANSWER} }`)
+  await once(() => { expect(isSettled(page.answers.at(-1))).toBe(true); expect(page.answers.at(-1)!.game!.game!.listings).toHaveLength(2) })
+  await change('follow(uri: "itch:a.moon", on: true)')
+  await change('split(uris: ["itch:a.moon"])')
+  const { answers } = watch('subscription { library { games { uri summary listings { uri } } sources { origin } } }')
+  await once(() => expect(answers.at(-1)?.library?.games).toMatchObject([{ uri: 'itch:a.moon', summary: 'Told.' }, { uri: 'gog:1', summary: null }]))
+})
+
 test('whoever signs in sees what they own, and nothing of it stays when they leave', async () => {
   let person: { name: string } | null = null
   const { watch, change, page, server } = setup(shop('gog', {

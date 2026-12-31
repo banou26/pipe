@@ -85,7 +85,8 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     subscribe: (_parent: unknown, args: unknown, { request }: Context) => answers(args as never, request.signal),
     resolve: (answer: Answer) => answer,
   })
-  const urisOf = (uri: string) => store.entries(uri).map(row => row.uri)
+  /** Of its stores. What a place that only knows games says goes with the entry it says it of. */
+  const urisOf = (uri: string) => store.entries(uri).filter(({ isStore }) => isStore).map(row => row.uri)
   const resolvers = {
     Query: {
       origins: () => sources.map(({ origin }) => origin),

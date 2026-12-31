@@ -1,7 +1,10 @@
 import type { GameRow } from '../sources/types.ts'
+import type { Row } from './clusters.ts'
 import type { Choices } from './store.ts'
 
-/** What was said last, `at` when. A followed or hidden game keeps its entry as it was, so that the library shows it at once. */
+import { isOwn } from './identity.ts'
+
+/** What was said last, `at` when. A followed or hidden game keeps its card, so that the library shows it at once. */
 type Said = { on: boolean, at: number, row?: GameRow }
 
 /**
@@ -10,18 +13,17 @@ type Said = { on: boolean, at: number, row?: GameRow }
  */
 export type Kept = Record<string, Said>
 
-const KEY = /^(?:follow|hide|link) \S+$|^(?:same|apart) \S+ \S+$/
-
 const isSaid = (value: unknown): value is Said => {
   const { on, at } = (value ?? {}) as Partial<Said>
   return typeof on === 'boolean' && Number.isFinite(at)
 }
 
+/** Kinds of choices that a newer version of Pipe added stay, or two tabs would write them in and out for ever. */
 export const parseKept = (text: string): Kept => {
   try {
     const file = JSON.parse(text) as { version?: unknown, choices?: Record<string, unknown> } | null
     if (file?.version !== 1) return {}
-    return Object.fromEntries(Object.entries(file.choices ?? {}).filter((entry): entry is [string, Said] => KEY.test(entry[0]) && isSaid(entry[1])))
+    return Object.fromEntries(Object.entries(file.choices ?? {}).filter((entry): entry is [string, Said] => isSaid(entry[1])))
   } catch {
     return {}
   }
@@ -31,10 +33,13 @@ export const parseKept = (text: string): Kept => {
 export const serializeKept = (kept: Kept) =>
   JSON.stringify({ version: 1, choices: Object.fromEntries(Object.entries(kept).sort(([one], [other]) => one < other ? -1 : 1)) })
 
+/** Two that spoke at the same moment have to agree on one of their words, whichever. */
+const isLater = (said: Said, before: Said) => said.at > before.at || said.at === before.at && JSON.stringify(said) > JSON.stringify(before)
+
 export const mergeKept = (one: Kept, other: Kept): Kept => {
   const merged = { ...one }
   for (const [key, said] of Object.entries(other)) {
-    if (!merged[key] || merged[key].at < said.at) merged[key] = said
+    if (!merged[key] || isLater(said, merged[key])) merged[key] = said
   }
   return merged
 }
@@ -47,9 +52,22 @@ const say = (kept: Kept, said: Record<string, Omit<Said, 'at'>>, now: number): K
   return { ...kept, ...Object.fromEntries(Object.entries(said).map(([key, what]) => [key, { ...what, at }])) }
 }
 
+/**
+ * What a card shows of an entry, without what only its store can say of today: the price, whether it is out, and whether the
+ * person owns it. Ids that others gave a store's entry go too, since they may take them back.
+ */
+const cardOf = (row: Row): GameRow => {
+  const { uri, ids, title, kind, developers, publishers, releaseDate, systems, covers, listing } = row
+  return {
+    uri, title, kind, developers, publishers, releaseDate, systems, covers,
+    ids: ids?.filter(id => !row.isStore || isOwn(row, id)),
+    listing: listing && { url: listing.url, webPlayer: listing.webPlayer },
+  }
+}
+
 /** `entries` are those of one game: what is said holds for all of them. */
-export const mark = (kept: Kept, what: 'follow' | 'hide', entries: readonly GameRow[], on: boolean, now = Date.now()) =>
-  say(kept, Object.fromEntries(entries.map(row => [`${what} ${row.uri}`, on ? { on, row } : { on }])), now)
+export const mark = (kept: Kept, what: 'follow' | 'hide', entries: readonly Row[], on: boolean, now = Date.now()) =>
+  say(kept, Object.fromEntries(entries.map(row => [`${what} ${row.uri}`, on ? { on, row: cardOf(row) } : { on }])), now)
 
 /** Whether what the person owns at this store belongs in their library. */
 export const link = (kept: Kept, origin: string, on: boolean, now = Date.now()) => say(kept, { [`link ${origin}`]: { on } }, now)
