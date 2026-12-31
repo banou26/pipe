@@ -75,7 +75,8 @@ const feed = (page: number, games: Game[]) => `<rss><channel>${games.filter(({ i
 const steamItem = ({ id, title, maker, steam }: Game) => ({
   item_type: 0, id: 9000 + id, appid: 9000 + id, success: 1, visible: true, type: 0, name: title, store_url_path: `app/${9000 + id}/${title.replaceAll(' ', '_')}`,
   basic_info: { short_description: `A game by ${maker}.`, developers: [{ name: maker }], publishers: [{ name: maker }] },
-  release: { steam_release_date: 1_700_000_000 },
+  // In the year GOG has too: entries of more than five years apart are two games.
+  release: { steam_release_date: 1_480_000_000 },
   platforms: { windows: true, mac: false, steamos_linux: true },
   reviews: { summary_filtered: { review_count: 900, percent_positive: 93 } },
   tagids: [19, 21],
