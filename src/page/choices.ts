@@ -8,7 +8,10 @@ export const readChoices = () => recall(KEY) ?? ''
 
 export const keepChoices = async (text: string) => { if (!keep(KEY, text)) say('Your browser did not save this') }
 
-/** Hears what another tab has kept. */
+/** Hears what another tab has kept. Without a key all that the site keeps was cleared, which an open page would put back. */
 export const watchChoices = (listener: (text: string) => void) => {
-  window.addEventListener('storage', ({ key, newValue }) => { if (key === KEY && newValue) listener(newValue) })
+  window.addEventListener('storage', ({ key, newValue }) => {
+    if (key === null) location.reload()
+    else if (key === KEY && newValue) listener(newValue)
+  })
 }

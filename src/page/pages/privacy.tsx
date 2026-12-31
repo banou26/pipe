@@ -25,9 +25,10 @@ export const Privacy = () => {
 
       <h2>Who is asked</h2>
       <p>
-        FKN asks the stores about the games you look at, search, own or follow, as <Outward href="https://fkn.app/privacy">its privacy policy</Outward> says.
-        Your own browser asks these sites for lists, pictures, films, downloads and games that play here, and with FKN's extension also for
-        searches, game pages and your library. They see your IP address:
+        FKN asks the stores about the games you look at, search, own or follow, and for prices in the country of your time zone,
+        as <Outward href="https://fkn.app/privacy">its privacy policy</Outward> says. Your own browser asks these sites for lists,
+        pictures, films, downloads and games that play here, and with FKN's extension also for searches, game pages and your library.
+        They see your IP address:
       </p>
       <ul>
         {Object.entries(HOSTS).map(([owner, { own, inside = [] }]) => <li key={owner}><b>{owner}</b> <span>{[...own, ...inside].join(', ')}</span></li>)}

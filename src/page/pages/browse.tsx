@@ -43,6 +43,7 @@ const Games = ({ input }: { input: GamePageInput }) => {
       <div class="grid" aria-busy={isBusy}>{games.map((game, index) => game ? <GameCell key={game.uri} game={game} /> : <EmptyCell key={index} />)}</div>
       <div role="status">{!isBusy && !games.length && sources.some(({ state }) => state === 'ANSWERED') && <p class="none">No games</p>}</div>
       <div ref={end} />
+      {pages > 1 && <StoreNotes sources={sources.filter(({ state }) => state === 'FAILED')} />}
       {isBusy && <div class="busy" />}
     </>
   )

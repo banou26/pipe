@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
+import { FAKE } from './ports.ts'
 import { DEAR, many, openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
@@ -19,6 +20,7 @@ const watchShelves = async (page: Page) => {
   await page.exposeFunction('note', (move: string) => { moves.push(move) })
   await page.addInitScript(() => {
     const places = new Map<string, number>()
+    const { note } = globalThis as unknown as { note: (move: string) => void }
     const look = () => {
       for (const row of document.querySelectorAll('.shelf-row')) {
         const shelf = row.closest('section')!.getAttribute('aria-label')
@@ -27,7 +29,7 @@ const watchShelves = async (page: Page) => {
         for (const [game, place] of places) {
           if (!game.startsWith(`${shelf} /`) || `${shelf} ${cells[place]}` === game) continue
           places.delete(game)
-          void (globalThis as unknown as { note: (move: string) => void }).note(game)
+          note(game)
         }
       }
       requestAnimationFrame(look)
@@ -373,6 +375,47 @@ test('a list that is loaded again shows the same games, also when a slow store l
   await expect.poll(seen).toBe(before)
 })
 
+test('whoever moves while a list is loaded again goes their own way', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/search?q=knight')
+  const last = page.locator('.grid').getByRole('link').nth(35)
+  const top = () => page.evaluate(() => scrollY)
+  await expect(last).toBeAttached()
+  await page.evaluate(() => scrollTo(0, 900))
+  await expect.poll(top).toBe(900)
+  const held = Promise.withResolvers<void>()
+  await page.route(url => url.hostname !== 'localhost' || url.pathname === '/relay', async route => { await held.promise; return route.fallback() })
+  await page.reload()
+  await expect(page.locator('.busy')).toBeAttached()
+  await page.mouse.move(600, 500)
+  await page.mouse.wheel(0, -100)
+  await page.waitForTimeout(200)
+  held.resolve()
+  await expect(last).toBeAttached()
+  await page.waitForTimeout(200)
+  // A store's line comes in above the list, which moves what one sees along.
+  expect(await top()).toBeLessThan(800)
+})
+
+test('whoever goes down a list is told there that the next games did not come', async ({ page }) => {
+  await openStores(page)
+  let isDown = true
+  await page.route(url => /[?&]page=2\b|"start":36/.test(decodeURIComponent(url.href)), route => isDown ? route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'down' }) : route.fallback())
+  await page.goto('/browse')
+  const cells = page.locator('.grid').getByRole('link')
+  const toEnd = () => page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(cells).toHaveCount(72)
+  await toEnd()
+  await expect(page).toHaveURL(/pages=2/)
+  await expect(page.locator('.busy')).toHaveCount(0, { timeout: 20_000 })
+  await toEnd()
+  const retry = page.getByRole('button', { name: 'Retry' }).last()
+  await expect(retry).toBeInViewport()
+  isDown = false
+  await retry.click()
+  await expect(cells).toHaveCount(123)
+})
+
 test('a shelf that is left in the moment it moves is no fault', async ({ page }) => {
   await openStores(page)
   await page.goto('/')
@@ -413,6 +456,30 @@ test('whoever follows a game before a store is connected still finds the stores 
   await expect(connect).toHaveCount(3)
   await connect.first().click()
   await expect(connect).toHaveCount(0)
+})
+
+test('on the first page the games that somebody owns stand before those they follow', async ({ page }) => {
+  await openStores(page, { library: [100] })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await expect(page.locator('main').getByRole('link', { name: 'Knight 1' })).toBeVisible()
+  await page.goto('/game/gog:2')
+  await page.getByRole('button', { name: 'Follow' }).click()
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('region', { name: 'Your games' }).locator('.cell')).toHaveText([/Knight 1/, /Harbor/])
+})
+
+test('what somebody clears in the browser stays cleared, though a page of Pipe is open', async ({ page, context }) => {
+  await openStores(page)
+  await page.goto('/game/gog:2')
+  const follow = page.getByRole('button', { name: 'Follow' })
+  const kept = () => page.evaluate(() => localStorage.getItem('pipe.choices'))
+  await follow.click()
+  await expect.poll(kept).toContain('Harbor')
+  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  await (await context.newCDPSession(page)).send('Storage.clearDataForOrigin', { origin: FAKE, storageTypes: 'all' })
+  await expect(follow).toHaveAttribute('aria-pressed', 'false')
+  expect(await kept()).toBeNull()
 })
 
 test('Settings offers no Connect for a connected store while it is looked at', async ({ page }) => {

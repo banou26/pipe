@@ -58,7 +58,7 @@ export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = fa
   const press = async () => { if (!needsExtension || await getExtension()) await connect() }
   const [does, where] = needsExtension ? ['Get the extension', ` for ${name}`] : needsSignIn ? ['Sign in', ` to ${name}`] : ['Connect', ` ${name}`]
   return (
-    <button class={isBig ? 'connect' : undefined} disabled={isBusy || state === 'CHECKING'} onClick={() => void press()}>
+    <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={() => void press()}>
       {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && where}
     </button>
   )
