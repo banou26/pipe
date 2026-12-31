@@ -1,7 +1,7 @@
 import type { CardFragment, GameSubscription, System } from '../generated/graphql.ts'
 
 import { titleKey } from '../worker/identity.ts'
-import { moneyText } from './formats.ts'
+import { dayText, moneyText } from './formats.ts'
 
 export type Card = CardFragment
 export type FullGame = NonNullable<GameSubscription['game']['game']>
@@ -27,6 +27,12 @@ export const factOf = ({ isOwned, kind, stage, listings }: Card): { text: string
   const price = listings.find(listing => listing.price)?.price
   if (price) return { text: moneyText(price.amount, price.currency), before: price.amount < price.fullAmount ? moneyText(price.fullAmount, price.currency) : undefined }
   return stage === 'UPCOMING' ? { text: 'Coming soon' } : undefined
+}
+
+/** When a game came out, or will. Stores leave many a day standing that went by without the game. */
+export const whenOf = ({ stage, releaseDate }: Pick<Card, 'stage' | 'releaseDate'>, today = new Date().toISOString()) => {
+  if (stage === 'UPCOMING') return releaseDate && releaseDate >= today.slice(0, releaseDate.length) ? `Coming ${dayText(releaseDate)}` : 'Coming soon'
+  return [releaseDate?.slice(0, 4), stage === 'EARLY' && 'Early access'].filter(Boolean).join(', ')
 }
 
 /** What this computer runs, as far as a browser tells. */

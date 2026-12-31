@@ -18,8 +18,9 @@ const months = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric',
 export const dayText = (day: string) => day.length === 4 ? day : (day.length === 7 ? months : days).format(new Date(day))
 
 const soon = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-/** `Jan 5`, for a day everybody takes for the next one of that name. */
-export const soonText = (day: string) => soon.format(new Date(day))
+const SOON = 300 * 24 * 60 * 60 * 1_000
+/** `Jan 5` for a day everybody takes for the next one of that name, and one further away with its year. */
+export const soonText = (day: string, now = Date.now()) => Date.parse(day) - now < SOON ? soon.format(new Date(day)) : dayText(day)
 
 const UNITS = ['KB', 'MB', 'GB', 'TB']
 /** `616 MB`, in units of 1024 as the stores count. Three digits are enough to tell files apart. */

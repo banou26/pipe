@@ -16,7 +16,13 @@ test('a sale says how much less, and nothing without one', () => {
 test('a day stays that day wherever the reader is, and a month or a year says no more than it is', () => {
   expect(dayText('2018-01-25')).toBe('Jan 25, 2018')
   expect(['2027-01-01', '2027-01', '2027'].map(dayText)).toEqual(['Jan 1, 2027', 'January 2027', '2027'])
-  expect(soonText('2027-01-01')).toBe('Jan 1')
+})
+
+test('the last day of a sale has its year where nobody would guess it', () => {
+  const now = Date.parse('2026-12-31T23:00:00Z')
+  expect(['2027-01-01', '2026-12-30', '2027-10-26'].map(day => soonText(day, now))).toEqual(['Jan 1', 'Dec 30', 'Oct 26'])
+  expect(['2027-12-31', '2124-12-05'].map(day => soonText(day, now))).toEqual(['Dec 31, 2027', 'Dec 5, 2124'])
+  expect(soonText('2124-12-05')).toBe('Dec 5, 2124')
 })
 
 test('a size is short and never less than its unit', () => {

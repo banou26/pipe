@@ -5,7 +5,7 @@ import type { FullGame } from '../games.ts'
 import { useState } from 'preact/hooks'
 
 import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES } from '../formats.ts'
-import { actionOf, beginning, fileFor, ownSystem, wideCover } from '../games.ts'
+import { actionOf, beginning, fileFor, ownSystem, whenOf, wideCover } from '../games.ts'
 import { ask, useLive } from '../live.ts'
 import { Remedy, StoreNotes } from '../parts/account.tsx'
 import { Act, DownloadButton, Outward } from '../parts/act.tsx'
@@ -32,11 +32,6 @@ const Price = ({ listing: { price, isOwned } }: { listing: Pick<Listing, 'price'
       {amount < fullAmount && <><s>{moneyText(fullAmount, currency)}</s> <span class="dim">{saleText(price)}</span>{saleEnds && <> <span class="dim">until {soonText(saleEnds)}</span></>}</>}
     </span>
   )
-}
-
-const whenOf = ({ stage, releaseDate }: Pick<FullGame, 'stage' | 'releaseDate'>) => {
-  if (stage === 'UPCOMING') return releaseDate ? `Coming ${dayText(releaseDate)}` : 'Coming soon'
-  return [releaseDate?.slice(0, 4), stage === 'EARLY' && 'Early access'].filter(Boolean).join(', ')
 }
 
 const Lead = ({ game }: { game: FullGame }) => {

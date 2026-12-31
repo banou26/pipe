@@ -2,7 +2,7 @@ import type { Card, FullGame } from '../../../src/page/games.ts'
 
 import { expect, test } from 'vite-plus/test'
 
-import { actionOf, beginning, factOf, matching, ownSystem, SORTS, wideCover } from '../../../src/page/games.ts'
+import { actionOf, beginning, factOf, matching, ownSystem, SORTS, whenOf, wideCover } from '../../../src/page/games.ts'
 
 type Listing = FullGame['listings'][number]
 type File = Listing['files'][number]
@@ -35,6 +35,17 @@ test('a card says one thing: owned, a demo, the price of the best offer, or that
   expect(factOf(card({ stage: 'UPCOMING', listings: [listing({ price: usd(0) })] }))).toEqual({ text: 'Free', before: undefined })
   expect(factOf(card({ stage: 'UPCOMING' }))).toEqual({ text: 'Coming soon' })
   expect(factOf(card())).toBeUndefined()
+})
+
+test('a game to come has its day while that is ahead, and a game that is out its year', () => {
+  const upcoming = (releaseDate?: string) => whenOf({ stage: 'UPCOMING', releaseDate }, '2027-01-15T10:00:00.000Z')
+  expect(['2027-01-15', '2027-02-01', '2027-01', '2027', '2028'].map(upcoming))
+    .toEqual(['Coming Jan 15, 2027', 'Coming Feb 1, 2027', 'Coming January 2027', 'Coming 2027', 'Coming 2028'])
+  expect(['2027-01-14', '2026-12', '2026', undefined].map(upcoming)).toEqual(Array(4).fill('Coming soon'))
+  expect(whenOf({ stage: 'UPCOMING', releaseDate: '2023-10-18' })).toBe('Coming soon')
+  expect(whenOf({ stage: 'RELEASED', releaseDate: '2018-01-25' })).toBe('2018')
+  expect(whenOf({ stage: 'EARLY', releaseDate: '2018' })).toBe('2018, Early access')
+  expect(whenOf({ stage: 'RELEASED' })).toBe('')
 })
 
 test('the big button plays what plays here, before it starts a store, downloads or sells', () => {
