@@ -26,7 +26,21 @@ export default defineConfig({
     overrides: [{ files: ['tests/**'], rules: { 'no-floating-promises': 'off' } }],
   },
   worker: { format: 'es' },
-  build: { target: 'esnext', outDir: 'build' },
+  build: {
+    target: 'esnext',
+    outDir: 'build',
+    modulePreload: { polyfill: false },
+    rolldownOptions: {
+      // The website, and beside it the script that package.json names as `main`.
+      input: ['index.html', 'src/package.ts'],
+      output: { entryFileNames: ({ name }) => name === 'package' ? 'package.js' : 'assets/[name]-[hash].js' },
+    },
+  },
+  experimental: {
+    // In a package the build is a folder among others, so its files name each other from where they stand. The html answers
+    // every address of the website, and names them from the top.
+    renderBuiltUrl: (_file, { hostType }) => ({ relative: hostType !== 'html' }),
+  },
   // The scan for dependencies stops at a worker, and one found late reloads the page.
   optimizeDeps: { entries: ['index.html', 'src/worker/index.ts'] },
   plugins: lazyPlugins(() => [

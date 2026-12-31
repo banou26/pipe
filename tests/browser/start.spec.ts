@@ -9,11 +9,10 @@ import { openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
-/** Keeps the worker's script back until `release`, or loses it once. It is called index too, and the page names its own. */
+/** Keeps the worker's script, the one that is called index, back until `release`, or loses it once. */
 const holdWorker = async (page: Page, isLost = false) => {
-  const [own] = /\/assets\/index-[\w-]+\.js/.exec(await (await page.request.get('/')).text())!
   const held = Promise.withResolvers<void>()
-  await page.route(url => /^\/assets\/index-[\w-]+\.js$/.test(url.pathname) && url.pathname !== own, async route => {
+  await page.route(/\/assets\/index-[\w-]+\.js$/, async route => {
     if (isLost) return route.abort()
     await held.promise
     return route.continue()
@@ -77,10 +76,10 @@ test('what another tab keeps while this one starts is heard', async ({ page }) =
   })
   // The other tab writes right after this one has read.
   await page.addInitScript(text => {
-    const { getItem } = Storage.prototype
+    const read = Reflect.get(Storage.prototype, 'getItem') as (name: string) => string | null
     Storage.prototype.getItem = function (name) {
       if (name === 'pipe.choices') queueMicrotask(() => dispatchEvent(new StorageEvent('storage', { key: name, newValue: text })))
-      return getItem.call(this, name)
+      return read.call(this, name)
     }
   }, choices)
   await page.goto('/library')

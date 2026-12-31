@@ -5,6 +5,12 @@
   "description": "Your games from Steam, GOG and itch.io in one place, one page per game.",
   "type": "module",
   "license": "MIT",
+  "main": "build/package.js",
+  "files": [
+    "build",
+    "!build/_headers",
+    "!build/index.html"
+  ],
   "keywords": [
     "fkn",
     "fkn-type:app",

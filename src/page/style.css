@@ -19,7 +19,8 @@
 *, ::before, ::after { box-sizing: border-box; }
 * { margin: 0; }
 html { background: var(--page); color: var(--text); font: 500 14px/20px Montserrat, system-ui, sans-serif; scrollbar-gutter: stable; scroll-padding-top: calc(var(--top) + 16px); }
-body { overflow-wrap: break-word; }
+/* Where fkn.app starts Pipe as a package, the body has a look already. */
+body { all: unset; display: block; overflow-wrap: break-word; }
 main { padding: 0 var(--side) 64px; }
 section { margin-top: 36px; }
 ul { list-style: none; padding: 0; }

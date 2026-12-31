@@ -30,6 +30,7 @@ npm run test:browser   # the built app against made-up stores
 - `src/sources/` has one folder for each store. A source is an object of the type in `types.ts`: how to list, search and open a game there,
   who is signed in, what they own, and where a file is.
 - `fanout/` asks many places at once and shows each answer as it comes. Nothing in it knows about games.
+- `npm run build` writes the website to `build/`, and in it `package.js`, the script by which fkn.app starts Pipe as a package.
 
 Two tables come from scripts, to be run again now and then: `npm run known-ids` (which pages of the stores are one game, from Wikidata and
 `scripts/known-ids-fixes.tsv`) and `npm run gog-packs` (which packs at GOG are one single game).
