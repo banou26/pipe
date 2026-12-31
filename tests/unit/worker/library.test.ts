@@ -114,9 +114,9 @@ test('a library that broke off keeps every game, and leaves the last whole one o
   expect(copies.write).not.toHaveBeenCalled()
 })
 
-test('whoever looks again gives a store another try that broke off or needed the extension', async () => {
+test('whoever looks again gives a store another try that broke off or needed the extension, and not one that nobody is signed in to', async () => {
   let isDown = true
-  const { accounts, watch, refuse } = setup({ gog: async function* () { yield [owned('gog:1')]; if (isDown) throw Error('down'); yield [owned('gog:2')] } })
+  const { accounts, watch, refuse, signOut, signals } = setup({ gog: async function* () { yield [owned('gog:1')]; if (isDown) throw Error('down'); yield [owned('gog:2')] } })
   const look = async () => {
     const given = watch()
     await vi.advanceTimersByTimeAsync(1_000)
@@ -131,6 +131,12 @@ test('whoever looks again gives a store another try that broke off or needed the
   expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog NEEDS_EXTENSION']])
   refuse()
   expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog ANSWERED']])
+  signOut()
+  void accounts.check('gog')
+  expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog SIGNED_OUT']])
+  const asked = signals.length
+  await look()
+  expect(signals).toHaveLength(asked)
 })
 
 test('the stores of followed games are asked once what they say now, and again where they did not answer', async () => {
@@ -140,16 +146,20 @@ test('the stores of followed games are asked once what they say now, and again w
     yield asked.map(uri => ({ uri, title: 'Now', listing: { url: 'https://store.test', price: { amount: 5, fullAmount: 5, currency: 'USD' } } }))
   })
   const { store, sources, choices, watch } = setup({ gog: async function* () {}, itch: async function* () {} }, {}, cards)
-  store.put(sources[0]!, [{ uri: 'gog:1', title: 'Then' }, { uri: 'gog:2', title: 'Seen' }].map(row => ({ ...row, listing: { url: 'https://store.test' } })))
-  choices.follows.add('gog:1')
+  const kept = (uri: string, title: string) => ({ uri, title, listing: { url: 'https://store.test' } })
+  store.put(sources[0]!, [kept('gog:1', 'Then'), kept('gog:2', 'Seen'), kept('gog:3', 'Hidden')])
+  store.put(sources[1]!, [kept('itch:a.b', 'Then too')])
+  choices.follows.add('gog:1').add('itch:a.b')
+  choices.hides.add('gog:3')
   watch()
   await vi.advanceTimersByTimeAsync(500)
   isDown = false
   const given = watch()
   watch()
   await vi.advanceTimersByTimeAsync(500)
-  expect(given.at(-1)!.games).toMatchObject([{ title: 'Now', listings: [{ price: { amount: 5 } }] }])
-  expect(cards.mock.calls.map(([asked]) => asked)).toEqual([['gog:1'], ['gog:1']])
+  const now = { title: 'Now', listings: [{ price: { amount: 5 } }] }
+  expect(given.at(-1)!.games).toMatchObject([now, { title: 'Hidden', isHidden: true }, now])
+  expect(cards.mock.calls.map(([asked]) => asked)).toEqual([['gog:1'], ['itch:a.b'], ['gog:1'], ['itch:a.b']])
 })
 
 test('the more games there are, the longer news waits for more', async () => {

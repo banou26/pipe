@@ -74,6 +74,24 @@ test('a maker that a page named still counts when a shelf names another, so the 
   expect(store.games()).toHaveLength(1)
 })
 
+test('an id and a publisher that an answer named hold when a later one leaves them out', () => {
+  const { store } = setup()
+  const listing = { url: 'https://a', price: { amount: 5, fullAmount: 5, currency: 'USD' } }
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Moon', ids: ['gog:1', 'steam:7'], developers: ['Maker'], publishers: ['House'], listing }])
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Moon', publishers: ['Another'] }])
+  expect(store.game('steam:7')!.uri).toBe('gog:1')
+  store.put(origin('itch'), [{ uri: 'itch:house.moon', title: 'Moon', developers: ['house'], listing }])
+  expect(store.games()).toHaveLength(1)
+})
+
+test('what one store no longer has in a library stays owned at the others', () => {
+  const { store } = setup()
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'One', listing: { url: 'https://a', isOwned: true } }])
+  store.put(origin('itch'), [{ uri: 'itch:a.b', title: 'Other', listing: { url: 'https://b', isOwned: true } }])
+  store.disown('gog')
+  expect(store.games().map(({ uri, isOwned }) => [uri, isOwned])).toEqual([['gog:1', false], ['itch:a.b', true]])
+})
+
 test('an answer that says nothing new wakes nobody', () => {
   const { store } = setup()
   const [page, card] = [{ uri: 'gog:1', title: 'One', summary: 'Climb.', listing: { url: 'https://a', isOwned: true } }, { uri: 'gog:1', title: 'One', listing: { url: 'https://a' } }]

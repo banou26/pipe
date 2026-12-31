@@ -19,12 +19,12 @@ test('a followed game keeps its entries for the library, and an end of it is rem
 
 test('of a game it keeps the card alone, without what only its store can say of today', () => {
   const kept = mark({}, 'follow', [{
-    ...row('itch:a.b'), ids: ['itch:a.b', 'itch-id:7', 'steam:9', 'gog:1'], developers: ['Maker'], stage: 'UPCOMING', releaseDate: '2027-05-01', covers: [{ url: 'https://a.test/1.png' }],
+    ...row('itch:a.b'), ids: ['itch:a.b', 'itch-id:7', 'steam:9', 'gog:1'], kind: 'PACK', developers: ['Maker'], publishers: ['House'], systems: ['LINUX'], stage: 'UPCOMING', releaseDate: '2027-05-01', covers: [{ url: 'https://a.test/1.png' }],
     description: [{ paragraph: 'Long.' }], screenshots: [{ url: 'https://a.test/2.png' }],
     listing: { url: 'https://a.test', isOwned: true, price: { amount: 5, fullAmount: 20, currency: 'USD' }, files: [], webPlayer: { url: 'https://a.test/play' } },
   }], true, 5)
   expect(JSON.parse(serializeKept(kept)).choices['follow itch:a.b'].row).toEqual({
-    uri: 'itch:a.b', ids: ['itch:a.b', 'itch-id:7'], title: 'itch:a.b', developers: ['Maker'], releaseDate: '2027-05-01', covers: [{ url: 'https://a.test/1.png' }],
+    uri: 'itch:a.b', ids: ['itch:a.b', 'itch-id:7'], title: 'itch:a.b', kind: 'PACK', developers: ['Maker'], publishers: ['House'], systems: ['LINUX'], releaseDate: '2027-05-01', covers: [{ url: 'https://a.test/1.png' }],
     listing: { url: 'https://a.test', webPlayer: { url: 'https://a.test/play' } },
   })
   const place = { ...row('gamesdb:gog.1'), isStore: false, ids: ['gog:1'] }

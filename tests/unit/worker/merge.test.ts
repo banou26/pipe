@@ -97,6 +97,7 @@ test('who hid one of two entries they own keeps the other once both are one game
   expect(isHidden([owned(itch), owned(gog)], 'itch:maddy.celeste')).toBe(false)
   expect(isHidden([owned(itch), owned(gog)], 'itch:maddy.celeste', 'gog:1')).toBe(true)
   expect(isHidden([owned(itch), gog, gamesdb], 'itch:maddy.celeste')).toBe(true)
+  expect(mergeRows([owned(itch), gog], order, { follows: new Set(['gog:1']), hides: new Set(['itch:maddy.celeste']) }).isHidden).toBe(false)
 })
 
 test('a lone entry that says little still makes a game', () => {
