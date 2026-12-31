@@ -7,6 +7,7 @@ import { Browse, Search } from './pages/browse.tsx'
 import { Game } from './pages/game.tsx'
 import { Home } from './pages/home.tsx'
 import { Library } from './pages/library.tsx'
+import { Privacy } from './pages/privacy.tsx'
 import { Settings } from './pages/settings.tsx'
 import { Icon } from './parts/icon.tsx'
 import { SearchField } from './parts/search-field.tsx'
@@ -44,6 +45,7 @@ export const App = ({ known }: { known: PlacesQuery }) => {
         <Route path="/search"><Search /></Route>
         <Route path="/library"><Library /></Route>
         <Route path="/settings"><Settings /></Route>
+        <Route path="/privacy"><Privacy /></Route>
         <Route path="/game/:uri">{({ uri }) => <Game key={uri} uri={uri} />}</Route>
         <Route><main><p class="none">Nothing here</p></main></Route>
       </Switch>

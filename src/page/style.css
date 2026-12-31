@@ -201,8 +201,12 @@ dt { color: var(--text-2); }
 .links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .links a { text-underline-offset: 3px; }
 
-.settings { max-width: 760px; }
-.settings h1 { margin-top: 28px; }
+.settings, .privacy { max-width: 760px; }
+.settings h1, .privacy h1 { margin-top: 28px; }
+.settings > p { margin-top: 36px; }
+.privacy h2 { margin-top: 32px; }
+.privacy p, .privacy li { margin-top: 10px; font-size: 16px; line-height: 26px; color: var(--text-2); }
+.privacy b { color: var(--text); }
 
 @media (max-width: 1100px) {
   .store { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr) 212px; padding: 12px 0; }

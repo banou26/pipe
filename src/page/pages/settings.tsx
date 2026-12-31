@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { Link } from 'wouter-preact'
 
 import { hasExtension } from '../fkn.ts'
 import { ConnectButton, disconnect, getExtension, useAccounts } from '../parts/account.tsx'
@@ -46,6 +47,7 @@ export const Settings = () => {
         </ul>
       </section>
       <Extension />
+      <p><Link href="/privacy">Privacy</Link></p>
     </main>
   )
 }
