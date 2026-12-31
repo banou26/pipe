@@ -131,7 +131,7 @@ button:disabled { color: var(--text-3); border-color: var(--line); background: n
 .notes li { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .notes span { color: var(--text-2); }
 .notes button:first-of-type { margin-left: auto; }
-.remedy { display: flex; flex: 1; align-items: center; justify-content: end; gap: 12px; color: var(--text-2); }
+.remedy { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 12px; color: var(--text-2); }
 .notes .remedy button { margin: 0; }
 /* A store that answers needs no line. */
 main > .notes > li:not(:has(.remedy)) { display: none; }

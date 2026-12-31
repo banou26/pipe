@@ -93,10 +93,12 @@ test('a page that is there first is the whole answer', async () => {
   expect(rows.map(({ kind }) => kind)).toEqual(['GAME'])
 })
 
-test('without the extension the game comes with what everybody may read, and then the refusal', async () => {
-  const { rows, error } = await rowsOf(CELESTE, { [DATA]: () => later(savedData('celeste')), [PAGE]: refusal('NeedsExtension') })
-  expect(rows.map(({ title }) => title)).toEqual(['Celeste'])
-  expect(error).toMatchObject({ name: 'NeedsExtension' })
+test('a page that needs something of the person leaves the game with what everybody may read, and then the refusal', async () => {
+  for (const name of ['NeedsExtension', 'NeedsVisit'] as const) {
+    const { rows, error } = await rowsOf(CELESTE, { [DATA]: () => later(savedData('celeste')), [PAGE]: refusal(name) })
+    expect(rows.map(({ title }) => title)).toEqual(['Celeste'])
+    expect(error).toMatchObject({ name })
+  }
 })
 
 test('one of the two is enough, and with neither it is the open one that failed', async () => {

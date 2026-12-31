@@ -112,7 +112,7 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
     return liveAnswers<Library>(wake => {
       for (const source of sources) void askFollowed(source, signal)
       // Whoever looks again gives a store that failed another try.
-      for (const source of linked()) if (/FAILED|NEEDS_EXTENSION/.test(stateOf(source))) void accounts.check(source.origin.id)
+      for (const source of linked()) if (/^(FAILED|NEEDS_)/.test(stateOf(source))) void accounts.check(source.origin.id)
       const stops = [store.onChange(wake), accounts.onChange(wake), bus.listen('changed', wake)]
       return {
         read: () => {

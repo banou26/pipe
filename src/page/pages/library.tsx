@@ -77,7 +77,7 @@ export const Library = () => {
         ? <div class="lines">{drawn.map(game => <GameLine key={game.uri} game={game} />)}</div>
         : <div class="grid">{drawn.map(game => <GameCell key={game.uri} game={game} isLibrary />)}</div>}
       <div ref={end} />
-      {isDone && !shown.length && !sources.some(({ state }) => state === 'FAILED') && <p class="none">No games</p>}
+      {isDone && !shown.length && sources.every(({ state }) => state === 'ANSWERED') && <p class="none">No games</p>}
       {isDone && !games.length && <ConnectStores />}
       {!isDone && <div class="busy" />}
     </main>

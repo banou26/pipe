@@ -15,7 +15,7 @@ export type GameRow = Pick<Game, 'uri' | 'title'>
   & { listing?: ListingRow | undefined }
 
 /** Why a source has no answer for this person. It is an error's `name`, since only that and its message cross a worker. */
-export type Refusal = 'NeedsExtension' | 'SignedOut'
+export type Refusal = 'NeedsExtension' | 'NeedsVisit' | 'SignedOut'
 export const refusal = (name: Refusal) => Object.assign(Error(name), { name })
 
 export type SourceContext = {
@@ -24,7 +24,10 @@ export type SourceContext = {
    * site says "not now", and keeps a GET's answer for some minutes. Nothing about the person goes along.
    */
   fetch: Fetch
-  /** For public pages of a site that answers no relay: from the person's own connection, or it throws a `NeedsExtension` refusal. */
+  /**
+   * For public pages of a site that answers no relay: from the person's own connection. Without a way to that it throws a
+   * `NeedsExtension` refusal, and a `NeedsVisit` one when the site wants to look at the person first, on a page of its own.
+   */
   ownFetch: Fetch
   /** Where the person is, ISO 3166, for the prices they would pay. */
   country: string

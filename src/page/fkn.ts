@@ -7,6 +7,7 @@ import { fetch as extensionFetch, isExtensionExposed, promptInstall, setMissingE
 
 import { withBackoff } from '../../fanout/index.ts'
 import { refusal } from '../sources/types.ts'
+import { letIn } from './extension.ts'
 
 // FKN's card for its extension comes with a press of our own button, and never by itself.
 setMissingExtensionHandler(null)
@@ -29,7 +30,5 @@ export const relayFetch: Fetch = (input, init) => cloudFetch(input, init)
 const patientFetch = withBackoff((input, init) => extensionFetch(input, init))
 export const ownFetch: Fetch = async (input, init) => {
   if (!await hasExtension()) throw refusal('NeedsExtension')
-  const response = await patientFetch(input, init)
-  if (response.headers.get('cf-mitigated') === 'challenge') throw Error('The store wants to check its visitor first')
-  return response
+  return letIn(await patientFetch(input, init))
 }

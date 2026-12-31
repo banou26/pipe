@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Link } from 'wouter-preact'
 
+import { canAddExtension } from '../extension.ts'
 import { hasExtension } from '../fkn.ts'
 import { ConnectButton, DisconnectButton, getExtension, useAccounts } from '../parts/account.tsx'
 import { StoreMark } from '../parts/store-mark.tsx'
 import { usePlaces } from '../places.ts'
 import { useTitle } from '../title.ts'
 
-const WORDS = { SIGNED_IN: 'Connected', CHECKING: '', FAILED: 'No answer', SIGNED_OUT: '', NEEDS_EXTENSION: '' } as const
+const WORDS = { SIGNED_IN: 'Connected', CHECKING: '', FAILED: 'No answer', SIGNED_OUT: '', NEEDS_EXTENSION: 'No access', NEEDS_VISIT: 'Needs a visit' } as const
 
 const Extension = () => {
   const [isHere, setHere] = useState<boolean>()
@@ -16,7 +17,11 @@ const Extension = () => {
     <section>
       <h2>Extension</h2>
       <ul class="notes">
-        <li><b>FKN</b>{isHere ? <span>Installed</span> : <button disabled={isHere === undefined} onClick={async () => setHere(await getExtension())}>Get the extension</button>}</li>
+        <li>
+          <b>FKN</b>
+          <span>{isHere ? 'Installed' : isHere === false && 'Not installed'}</span>
+          {!isHere && <button disabled={isHere === undefined} onClick={async () => setHere(await getExtension())}>Get the extension</button>}
+        </li>
       </ul>
     </section>
   )
@@ -39,7 +44,7 @@ export const Settings = () => {
               <li key={origin}>
                 <StoreMark origin={origin} size={24} />
                 <b>{nameOf(origin)}</b>
-                <span>{isLinked && (name ?? WORDS[state])}</span>
+                <span>{name ?? WORDS[state]}</span>
                 {!(isLinked && state === 'SIGNED_IN') && <ConnectButton account={account} />}
                 {isLinked && <DisconnectButton origin={origin} />}
               </li>
@@ -47,7 +52,7 @@ export const Settings = () => {
           })}
         </ul>
       </section>
-      <Extension />
+      {canAddExtension() && <Extension />}
       <p><Link href="/privacy">Privacy</Link></p>
     </main>
   )

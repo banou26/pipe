@@ -1,5 +1,5 @@
 import { ASKED_BY_THE_BROWSER } from '../hosts.ts'
-import { Outward } from '../parts/act.tsx'
+import { Outward } from '../parts/outward.tsx'
 import { useTitle } from '../title.ts'
 
 export const Privacy = () => {

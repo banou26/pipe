@@ -3,10 +3,12 @@ import type { AccountsSubscription, AnswerState } from '../../generated/graphql.
 import { useState } from 'preact/hooks'
 
 import { signIn, signOut } from '../../worker.ts'
+import { canAddExtension } from '../extension.ts'
 import { addExtension, isExtensionHere } from '../fkn.ts'
 import { ask, askAgain, useLive } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { ACCOUNTS, CONNECT, DISCONNECT } from '../questions.ts'
+import { follow, Outward } from './outward.tsx'
 import { StoreMark } from './store-mark.tsx'
 import { say } from './toast.tsx'
 
@@ -38,22 +40,26 @@ export const enter = async (origin: string, name: string) => {
  * there needs the store's sign-in.
  */
 export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = false }: { account: Account, isBig?: boolean }) => {
-  const { nameOf } = usePlaces()
+  const { nameOf, urlOf } = usePlaces()
+  const name = nameOf(origin)
   const [isNobody, setNobody] = useState(false)
   const [isBusy, setBusy] = useState(false)
+  const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension()
   const needsSignIn = isNobody || (isLinked && state === 'SIGNED_OUT')
   const connect = async () => {
     setBusy(true)
     try {
-      const found = needsSignIn || !isExtensionHere() ? await enter(origin, nameOf(origin)) : (await ask(CONNECT, { origin })).connect
+      const found = needsSignIn || !isExtensionHere() ? await enter(origin, name) : (await ask(CONNECT, { origin })).connect
       setNobody(found?.state === 'SIGNED_OUT')
-      if (found?.state === 'FAILED') say(`No answer from ${nameOf(origin)}`)
+      if (found?.state === 'NEEDS_VISIT') say(`${name} needs a visit`, { label: 'Open', run: () => follow(urlOf(origin), true) })
+      if (found?.state === 'FAILED' || (found?.state === 'NEEDS_EXTENSION' && !canAddExtension())) say(`No answer from ${name}`)
     } finally { setBusy(false) }
   }
-  if (state === 'NEEDS_EXTENSION') return <button onClick={async () => { if (await getExtension()) void connect() }}>Get the extension</button>
+  const press = async () => { if (!needsExtension || await getExtension()) await connect() }
+  const [does, where] = needsExtension ? ['Get the extension', ` for ${name}`] : needsSignIn ? ['Sign in', ` to ${name}`] : ['Connect', ` ${name}`]
   return (
-    <button class={isBig ? 'connect' : undefined} disabled={isBusy || state === 'CHECKING'} onClick={() => void connect()}>
-      {isBig && <StoreMark origin={origin} size={20} />}{needsSignIn ? 'Sign in' : 'Connect'}{isBig && ` ${needsSignIn ? 'to ' : ''}${nameOf(origin)}`}
+    <button class={isBig ? 'connect' : undefined} disabled={isBusy || state === 'CHECKING'} onClick={() => void press()}>
+      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && where}
     </button>
   )
 }
@@ -80,11 +86,15 @@ export const DisconnectButton = ({ origin }: { origin: string }) => {
   return <button disabled={isBusy} onClick={() => void disconnect()}>Disconnect</button>
 }
 
-/** The one thing to do about a store that keeps something back, where there is one. */
-export const Remedy = ({ origin, state }: { origin: string, state: AnswerState }) => {
+/** What to do about a store that keeps something back, where there is anything. `page` is the store's own for the one game it is about. */
+export const Remedy = ({ origin, state, page }: { origin: string, state: AnswerState, page?: string }) => {
+  const { nameOf, urlOf } = usePlaces()
   const account = useAccounts().find(account => account.origin === origin)
+  const visit = <Outward class="button" href={page ?? urlOf(origin)}>Open {nameOf(origin)}</Outward>
   if (state === 'FAILED') return <p class="remedy"><span>No answer</span><button onClick={askAgain}>Retry</button></p>
-  if (state === 'NEEDS_EXTENSION') return <p class="remedy"><button onClick={getExtension}>Get the extension</button></p>
+  if (state === 'NEEDS_VISIT') return <p class="remedy"><span>Needs a visit</span>{visit}<button onClick={askAgain}>Retry</button></p>
+  if (state === 'NEEDS_EXTENSION' && canAddExtension()) return <p class="remedy"><span>{page ? 'Files not shown' : 'No access'}</span><button onClick={getExtension}>Get the extension</button></p>
+  if (state === 'NEEDS_EXTENSION' && !page) return <p class="remedy"><span>No access</span>{visit}</p>
   if (state === 'SIGNED_OUT' && account?.isLinked) return <p class="remedy"><ConnectButton account={account} /></p>
   return null
 }

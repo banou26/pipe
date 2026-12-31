@@ -31,7 +31,7 @@ export const itch: Source = {
     const first = await Promise.any([data, page]).catch(() => data)
     if (!first) return
     yield askedAs(id, first)
-    const last = await page.catch((error: Error) => { if (error.name === 'NeedsExtension') throw error })
+    const last = await page.catch((error: Error) => { if (error.name.startsWith('Needs')) throw error })
     if (last && last !== first) yield askedAs(id, { ...last, covers: last.covers?.map(cover => ({ ...cover, preview: first.covers?.[0]?.url })) })
   },
   gamePage: async (question, context) =>

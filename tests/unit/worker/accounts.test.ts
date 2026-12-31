@@ -24,12 +24,12 @@ test('nobody is asked about before a check, and a source without accounts has no
 test('nobody signed in, a refusal and a failure are told apart, and each step is heard', async () => {
   const accounts = setup(
     source('nobody', async () => null), source('refuses', async () => { throw refusal('SignedOut') }), source('fails', async () => { throw Error('down') }),
-    source('closed', async () => { throw refusal('NeedsExtension') }),
+    source('closed', async () => { throw refusal('NeedsExtension') }), source('looks', async () => { throw refusal('NeedsVisit') }),
   )
   const heard: string[] = []
   accounts.onChange(({ origin, state }) => heard.push(`${origin} ${state}`))
   for (const { origin } of accounts.all()) await accounts.check(origin)
-  expect(heard).toEqual(['nobody CHECKING', 'nobody SIGNED_OUT', 'refuses CHECKING', 'refuses SIGNED_OUT', 'fails CHECKING', 'fails FAILED', 'closed CHECKING', 'closed NEEDS_EXTENSION'])
+  expect(heard).toEqual(['nobody CHECKING', 'nobody SIGNED_OUT', 'refuses CHECKING', 'refuses SIGNED_OUT', 'fails CHECKING', 'fails FAILED', 'closed CHECKING', 'closed NEEDS_EXTENSION', 'looks CHECKING', 'looks NEEDS_VISIT'])
 })
 
 test('of two checks the later one counts, however late the first one answers', async () => {

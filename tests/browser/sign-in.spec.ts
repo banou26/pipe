@@ -92,5 +92,7 @@ test('a store that wants to look at its visitor first asks for the extension', a
   const { state, press, fillIn } = await start(page, context)
   state.isChecked = true
   await fillIn(await press('Connect itch.io'), ...ITCH)
-  await expect(page.locator('main').getByRole('button', { name: 'Get the extension' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Get the extension for itch.io' }).locator('.mark')).toBeVisible()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'itch.io' })).toHaveText('itch.ioNo accessGet the extension')
 })

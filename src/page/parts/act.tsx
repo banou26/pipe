@@ -2,50 +2,37 @@ import type { FullGame } from '../games.ts'
 
 import { useState } from 'preact/hooks'
 
-import { sayWhy } from '../errors.ts'
 import { languageText, SYSTEM_NAMES } from '../formats.ts'
 import { actionOf, ownSystem } from '../games.ts'
 import { ask } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { DOWNLOAD } from '../questions.ts'
+import { getExtension } from './account.tsx'
+import { follow, isFramed, Outward } from './outward.tsx'
 import { Player } from './player.tsx'
 import { say } from './toast.tsx'
 
 type Listing = FullGame['listings'][number]
 type File = Listing['files'][number]
 
-/** fkn.app shows Pipe in a frame, and that one may neither go to another site nor start a program. */
-const isFramed = () => parent !== window
-
-export const Outward = ({ href, class: name, children }: { href: string, class?: string, children: preact.ComponentChildren }) => (
-  // A program's own address opens no page, so it needs no tab.
-  <a class={name} href={href} {...href.startsWith('http') && { target: '_blank', rel: 'noopener' }}>{children}</a>
-)
-
-/** Presses a link. It stands in the document for that moment, since fkn.app opens a tab for no other. */
-const follow = (url: string, isTab: boolean) => {
-  const link = document.createElement('a')
-  link.href = url
-  if (isTab) Object.assign(link, { target: '_blank', rel: 'noopener' })
-  document.body.append(link)
-  link.click()
-  link.remove()
-}
-
 const DownloadButton = ({ origin, file, part, label, name, class: look }: { origin: string, file: File, part: string, label: string, name?: string, class?: string | undefined }) => {
-  const { nameOf } = usePlaces()
+  const { nameOf, urlOf } = usePlaces()
   const [isBusy, setBusy] = useState(false)
   const download = async () => {
+    const nothing = `No file from ${nameOf(origin)}`
     setBusy(true)
     try {
       const { download } = await ask(DOWNLOAD, { file: file.uri, part })
-      if (!download) return say(`${nameOf(origin)} gives no file`)
+      if (!download) return say(nothing)
       const isTab = download.isPage || isFramed()
       // A browser opens a tab only for some seconds after a press.
       if (isTab && !navigator.userActivation.isActive) return say(file.name, { label: 'Open', run: () => follow(download.url, true) })
       follow(download.url, isTab)
     } catch (error) {
-      sayWhy(origin, nameOf(origin))(error as Error)
+      const { message } = error as Error
+      if (message === 'NeedsExtension') say(nothing, { label: 'Get the extension', run: getExtension })
+      else if (message === 'NeedsVisit') say(nothing, { label: 'Open', run: () => follow(urlOf(origin), true) })
+      else say(`No answer from ${nameOf(origin)}`)
     } finally { setBusy(false) }
   }
   return <button class={look} aria-label={name} disabled={isBusy} onClick={() => void download()}>{label}</button>

@@ -8,11 +8,12 @@ import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_
 import { beginning, fileFor, ownSystem, whenOf, wideCover } from '../games.ts'
 import { ask, useLive } from '../live.ts'
 import { Remedy, StoreNotes } from '../parts/account.tsx'
-import { Act, actionHere, Downloads, Outward } from '../parts/act.tsx'
+import { Act, actionHere, Downloads } from '../parts/act.tsx'
 import { Cover } from '../parts/cover.tsx'
 import { Icon } from '../parts/icon.tsx'
 import { JoinDialog } from '../parts/join-dialog.tsx'
 import { Menu } from '../parts/menu.tsx'
+import { Outward } from '../parts/outward.tsx'
 import { Pictures } from '../parts/pictures.tsx'
 import { StoreMark } from '../parts/store-mark.tsx'
 import { say } from '../parts/toast.tsx'
@@ -106,7 +107,7 @@ const Store = ({ game, listing, state = 'ANSWERED', isOpen, setOpen, showFile }:
     <li>
       <div class="store">
         <span class="store-name"><StoreMark origin={origin} size={24} /><b>{nameOf(origin)}</b></span>
-        <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span><Remedy origin={origin} state={state} /></span>
+        <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span><Remedy origin={origin} state={state} page={url} /></span>
         <span class="dim" title={rating?.count ? `${rating.count} ratings` : undefined}>{rating && <><span class="unseen">Rating </span>{Math.round(rating.score)}%</>}</span>
         <span class="dim">{file?.version ?? listing.version}</span>
         <span class="dim size">{file?.size && sizeText(file.size)}</span>
@@ -222,7 +223,7 @@ export const Game = ({ uri }: { uri: string }) => {
           <ul class="store-rows">{game.listings.map(listing => <Store key={listing.uri} game={game} listing={listing} state={sources.find(({ origin }) => origin === listing.origin)?.state} isOpen={open.includes(listing.uri)} setOpen={isOpen => toggle(listing.uri, isOpen)} showFile={showFile} />)}</ul>
         </section>
       )}
-      <StoreNotes sources={stores.filter(({ origin, state }) => state === 'FAILED' && !game.listings.some(listing => listing.origin === origin))} />
+      <StoreNotes sources={stores.filter(({ origin, state }) => ['FAILED', 'NEEDS_VISIT'].includes(state) && !game.listings.some(listing => listing.origin === origin))} />
       <Pictures {...game} />
       <Description blocks={game.description} />
       <Requirements requirements={game.requirements} />

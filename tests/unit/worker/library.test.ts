@@ -114,7 +114,7 @@ test('a library that broke off keeps every game, and leaves the last whole one o
   expect(copies.write).not.toHaveBeenCalled()
 })
 
-test('whoever looks again gives a store another try that broke off or needed the extension, and not one that nobody is signed in to', async () => {
+test('whoever looks again gives a store another try that broke off or needed something of the person, and not one that nobody is signed in to', async () => {
   let isDown = true
   const { accounts, watch, refuse, signOut, signals } = setup({ gog: async function* () { yield [owned('gog:1')]; if (isDown) throw Error('down'); yield [owned('gog:2')] } })
   const look = async () => {
@@ -126,11 +126,13 @@ test('whoever looks again gives a store another try that broke off or needed the
   expect(await look()).toEqual([['gog:1'], ['gog FAILED']])
   isDown = false
   expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog ANSWERED']])
-  refuse(refusal('NeedsExtension'))
-  void accounts.check('gog')
-  expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog NEEDS_EXTENSION']])
-  refuse()
-  expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog ANSWERED']])
+  for (const [name, state] of [['NeedsExtension', 'NEEDS_EXTENSION'], ['NeedsVisit', 'NEEDS_VISIT']] as const) {
+    refuse(refusal(name))
+    void accounts.check('gog')
+    expect(await look()).toEqual([['gog:1', 'gog:2'], [`gog ${state}`]])
+    refuse()
+    expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog ANSWERED']])
+  }
   signOut()
   void accounts.check('gog')
   expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog SIGNED_OUT']])

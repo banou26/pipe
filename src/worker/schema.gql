@@ -219,6 +219,8 @@ enum AnswerState {
   FAILED
   """This browser cannot read the place without FKN's extension or FKN Desktop."""
   NEEDS_EXTENSION
+  """The place wants to look at the person first, on a page of its own."""
+  NEEDS_VISIT
   """Only a signed-in person gets this answer."""
   SIGNED_OUT
 }
@@ -289,6 +291,8 @@ enum AccountState {
   FAILED
   """The store tells it only to a browser with FKN's extension, or to FKN Desktop."""
   NEEDS_EXTENSION
+  """The store wants to look at the person first, on a page of its own."""
+  NEEDS_VISIT
 }
 
 """The person's account at a store, on this device."""

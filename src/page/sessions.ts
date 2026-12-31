@@ -11,6 +11,7 @@ import {
 } from '@fkn/lib/extension'
 
 import { refusal } from '../sources/types.ts'
+import { letIn } from './extension.ts'
 import { hasExtension } from './fkn.ts'
 
 /** On FKN's card, which takes at most 100 letters. */
@@ -77,7 +78,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn>>, isSigne
     init?.signal?.throwIfAborted()
     let page: Page | undefined
     try {
-      if (await hasExtension()) return await extensionFetch(input, { ...init, credentials: 'include', cache: 'no-store', reason: REASON })
+      if (await hasExtension()) return letIn(await extensionFetch(input, { ...init, credentials: 'include', cache: 'no-store', reason: REASON }))
       const { url, method, headers, body } = new Request(input, init)
       page = pageOf(origin, new URL(url).origin)
       const { status, isCheck, type, text } = await (await page.frame).evaluate(inPage, { url, method, headers: [...headers], body: body ? await new Response(body).text() : undefined })

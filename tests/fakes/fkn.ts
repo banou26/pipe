@@ -2,6 +2,7 @@
 // server, `/relay?<address>` or `/own?<address>`, and the test answers it.
 import type { Fetch } from '../../fanout/index.ts'
 
+import { letIn } from '../../src/page/extension.ts'
 import { refusal } from '../../src/sources/types.ts'
 
 const EXTENSION = 'fake.extension'
@@ -17,5 +18,5 @@ export const addExtension = async (_reason: string) => {
 export const relayFetch = asked('relay')
 export const ownFetch: Fetch = async (...request) => {
   if (!await hasExtension()) throw refusal('NeedsExtension')
-  return asked('own')(...request)
+  return letIn(await asked('own')(...request))
 }

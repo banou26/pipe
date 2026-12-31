@@ -3,7 +3,7 @@ import type { Source, SourceContext } from '../sources/types.ts'
 
 import { createBus } from '../../fanout/index.ts'
 
-const REFUSALS = { NeedsExtension: 'NEEDS_EXTENSION', SignedOut: 'SIGNED_OUT' } as const
+const REFUSALS = { NeedsExtension: 'NEEDS_EXTENSION', NeedsVisit: 'NEEDS_VISIT', SignedOut: 'SIGNED_OUT' } as const
 
 /** What the page is told of an ask that threw. */
 export const failureOf = (error: unknown) => REFUSALS[(error as Error | undefined)?.name as keyof typeof REFUSALS] ?? 'FAILED'
