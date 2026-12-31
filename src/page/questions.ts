@@ -24,7 +24,7 @@ export const GAME = gql(`subscription Game($uri: String!) {
       publishers summary genres tags languages
       description { heading paragraph items image }
       screenshots { url width height preview }
-      videos { embedUrl thumbnail }
+      videos { embedUrl files { url type } thumbnail }
       requirements { system minimum recommended }
       links { name url }
       listings {

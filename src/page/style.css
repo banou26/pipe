@@ -93,9 +93,8 @@ button:disabled { color: var(--text-3); border-color: var(--line); background: n
 .cell-empty .cell-title { width: 72%; }
 .cell-empty .cell-facts { width: 38%; margin-top: 7px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 22px var(--gap); }
-.grid .cell { content-visibility: auto; contain-intrinsic-size: auto 213px auto 209px; }
 .lines { border-top: 1px solid var(--line); }
-.line { display: grid; grid-template-columns: 48px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 150px; align-items: center; gap: 16px; height: 44px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; content-visibility: auto; contain-intrinsic-size: auto 1000px auto 44px; }
+.line { display: grid; grid-template-columns: 48px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 150px; align-items: center; gap: 16px; height: 44px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .line .cover { border-radius: 4px; font-size: 0; }
 .line .cell-title { margin: 0; }
 .line-more { overflow: hidden; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
@@ -149,7 +148,7 @@ main > .buttons { padding: 28px 0; }
 .dialog-inside h2 { margin-right: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dialog-inside > footer { justify-content: end; }
 .dialog-play, .dialog-picture { width: max-content; max-width: calc(100vw - 32px); }
-.dialog iframe { display: block; border: 0; border-radius: 6px; background: #000; --width: 1280; --height: 720; width: min(var(--width) * 1px, 100vw - 74px, (100dvh - 142px) * var(--width) / var(--height)); aspect-ratio: var(--width) / var(--height); }
+.dialog iframe, .dialog video { display: block; border: 0; border-radius: 6px; background: #000; --width: 1280; --height: 720; width: min(var(--width) * 1px, 100vw - 74px, (100dvh - 142px) * var(--width) / var(--height)); aspect-ratio: var(--width) / var(--height); }
 .dialog-picture img { max-width: calc(100vw - 74px); max-height: calc(100dvh - 142px); border-radius: 6px; }
 .picks { display: grid; max-height: 50dvh; overflow-y: auto; }
 .picks label { display: grid; grid-template-columns: 20px 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 64px; padding: 0 8px; border-radius: 6px; cursor: pointer; }

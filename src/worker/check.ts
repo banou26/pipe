@@ -15,7 +15,7 @@ const fits: Record<string, (value: unknown) => boolean> = {
   Boolean: value => typeof value === 'boolean',
   Int: Number.isSafeInteger,
   Float: Number.isFinite,
-  Date: value => isText(value) && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value)),
+  Date: value => isText(value) && /^\d{4}(-\d\d){0,2}$/.test(value) && !Number.isNaN(Date.parse(value)),
   Url: value => isText(value) && /^https?:\/\//.test(value) && URL.canParse(value),
   AppUrl: value => isText(value) && /^(steam|itch|goggalaxy):\/\/[\w./-]+$/.test(value),
 }

@@ -48,11 +48,13 @@ test('an unknown field is no fault, and one thing of a list that does not fit le
   })
 })
 
-test('only a web address passes as one, and only a day as a day', () => {
+test('only a web address passes as one, and only a day, a month or a year as a day', () => {
   const links = ['https://a.test', 'http://b.test', 'javascript:alert(1)', 'data:text/html,x', '//c.test', 'https://', 'ftp://d.test'].map(url => ({ name: 'Home', url }))
   expect(left({ links }).links).toEqual(links.slice(0, 2))
   const kept = (releaseDate: string) => left({ releaseDate }).releaseDate
-  expect(['2018-01-25', '2018-13-01', '2018-1-25', '1516838400', '2018-01-25T00:00:00Z'].map(kept)).toEqual(['2018-01-25', undefined, undefined, undefined, undefined])
+  const days = ['2018-01-25', '2018-01', '2018']
+  expect(days.map(kept)).toEqual(days)
+  expect(['2018-13-01', '2018-13', '2018-1-25', '2018-01-25-01', '1516838400', '2018-01-25T00:00:00Z'].map(kept)).toEqual(Array(6).fill(undefined))
 })
 
 test('only the address of a store program passes as one', () => {

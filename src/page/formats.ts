@@ -13,8 +13,9 @@ export const saleText = ({ amount, fullAmount }: Pick<Price, 'amount' | 'fullAmo
   amount < fullAmount ? `-${Math.round((1 - amount / fullAmount) * 100)}%` : undefined
 
 const days = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeZone: 'UTC' })
-/** `Jan 25, 2018` out of `2018-01-25`. */
-export const dayText = (day: string) => days.format(new Date(day))
+const months = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+/** `Jan 25, 2018` out of `2018-01-25`, `January 2018` out of `2018-01`. */
+export const dayText = (day: string) => day.length === 4 ? day : (day.length === 7 ? months : days).format(new Date(day))
 
 const soon = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 /** `Jan 5`, for a day everybody takes for the next one of that name. */

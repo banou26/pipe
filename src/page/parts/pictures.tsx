@@ -13,8 +13,8 @@ export const Pictures = ({ title, screenshots, videos }: Pick<FullGame, 'title' 
   return (
     <section aria-label="Pictures">
       <div class="pictures">
-        {videos.map(({ embedUrl, thumbnail }, index) => (
-          <button key={embedUrl} aria-label={`Video ${index + 1}`} onClick={() => setOpen(index)}>{thumbnail && <img src={thumbnail} alt="" loading="lazy" />}<Icon name="play" size={40} /></button>
+        {videos.map(({ thumbnail }, index) => (
+          <button key={index} aria-label={`Video ${index + 1}`} onClick={() => setOpen(index)}>{thumbnail && <img src={thumbnail} alt="" loading="lazy" />}<Icon name="play" size={40} /></button>
         ))}
         {screenshots.map(({ url, preview }, index) => (
           <button key={url} aria-label={`Screenshot ${index + 1}`} onClick={() => setOpen(videos.length + index)}><img src={preview ?? url} alt="" loading="lazy" /></button>
@@ -45,7 +45,9 @@ const Large = ({ title, videos, screenshots, open, setOpen }: Pick<FullGame, 'ti
         <button class="square" aria-label="Next" onClick={() => turn(1)}><Icon name="right" /></button>
       </>
     )}>
-      {video ? <iframe key={video.embedUrl} title={title} src={video.embedUrl} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" /> : <img key={open} src={screenshots[open - videos.length]?.url} alt="" />}
+      {!video ? <img key={open} src={screenshots[open - videos.length]?.url} alt="" />
+        : video.embedUrl ? <iframe key={open} title={title} src={video.embedUrl} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" />
+          : <video key={open} controls autoplay poster={video.thumbnail ?? undefined}>{video.files?.map(({ url, type }) => <source key={url} src={url} type={type} />)}</video>}
     </Dialog>
   )
 }

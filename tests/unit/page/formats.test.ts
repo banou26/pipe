@@ -13,9 +13,9 @@ test('a sale says how much less, and nothing without one', () => {
   expect(saleText({ amount: 5, fullAmount: 5 })).toBeUndefined()
 })
 
-test('a day stays that day wherever the reader is', () => {
+test('a day stays that day wherever the reader is, and a month or a year says no more than it is', () => {
   expect(dayText('2018-01-25')).toBe('Jan 25, 2018')
-  expect(dayText('2027-01-01')).toBe('Jan 1, 2027')
+  expect(['2027-01-01', '2027-01', '2027'].map(dayText)).toEqual(['Jan 1, 2027', 'January 2027', '2027'])
   expect(soonText('2027-01-01')).toBe('Jan 1')
 })
 

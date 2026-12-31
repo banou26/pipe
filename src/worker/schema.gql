@@ -1,4 +1,4 @@
-"""A day, `2027-01-31`."""
+"""A day, `2027-01-31`, or its month or year alone where no more is known, `2027-01`, `2027`."""
 scalar Date
 
 """An address on the web, `https:` or `http:` and nothing else, so that it can be opened as it is."""
@@ -52,10 +52,19 @@ type Image {
   preview: Url
 }
 
+"""A film, as `embedUrl` or as `files`."""
 type Video {
   """A page made to stand in a frame."""
-  embedUrl: Url!
+  embedUrl: Url
+  """The film itself, the best form first: a browser takes the first it can play."""
+  files: [VideoFile!]
   thumbnail: Url
+}
+
+type VideoFile {
+  url: Url!
+  """`video/mp4`"""
+  type: String!
 }
 
 """One part of a description, with exactly one of its fields. Never HTML."""
@@ -178,7 +187,7 @@ type Game {
   kind: GameKind!
   developers: [String!]!
   publishers: [String!]!
-  """The day it first came out anywhere."""
+  """When it first came out anywhere."""
   releaseDate: Date
   stage: Stage!
   """A sentence or two, plain text."""
@@ -267,6 +276,7 @@ type GamePage {
 """The games the person owns, follows or has hidden."""
 type Library {
   games: [Game!]!
+  """The stores whose account is linked."""
   sources: [SourceAnswer!]!
 }
 
