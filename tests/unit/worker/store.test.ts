@@ -31,6 +31,15 @@ test('a choice counts from the moment the store is told', () => {
   expect(store.game('itch:a.b')).toBe(store.game('gog:1'))
 })
 
+test('an entry leads to those it was joined with, also before they are known', () => {
+  const { store, choices } = setup()
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'One' }, { uri: 'gog:2', title: 'Two' }])
+  choices.joined.push(['gog:1', 'itch:a.b'], ['epic:3', 'gog:1'])
+  store.changed()
+  expect(store.game('gog:1')!.ids).toEqual(['gog:1', 'itch:a.b', 'epic:3'])
+  expect(store.game('gog:2')!.ids).toEqual(['gog:2'])
+})
+
 test('a game is found by any id an entry of it knows, and an entry by its own first', () => {
   const { store } = setup()
   store.put(origin('gog'), [{ uri: 'gog:1', title: 'One', ids: ['gog:1', 'gog:2', 'steam:9'] }, { uri: 'gog:2', title: 'One: Demo' }])

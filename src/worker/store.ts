@@ -6,12 +6,16 @@ import type { KnownIds } from './known-ids.ts'
 import { createBus } from '../../fanout/index.ts'
 import { checkRow } from './check.ts'
 import { clusterRows } from './clusters.ts'
+import { withKnownIds } from './known-ids.ts'
 import { mergeRows } from './merge.ts'
 
 /** The person's own choices about games, by entry uri. */
 export type Choices = Corrections & { follows: ReadonlySet<string>, hides: ReadonlySet<string> }
 
-/** Every entry the sources gave, in memory, and the games they make up. `knownIds` adds to the ids a source tells. */
+/**
+ * Every entry the sources gave, in memory, and the games they make up. `knownIds` adds to the ids a source tells, and so does
+ * the person who joined two entries: by those ids the other one is asked for as well.
+ */
 export const createStore = (sources: readonly Source[], choices: () => Choices, knownIds: KnownIds = () => []) => {
   const bus = createBus<{ changed: undefined }>()
   const order = sources.map(({ origin }) => origin.id)
@@ -28,7 +32,8 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
     if (!clusters) {
       clusters = new Map()
       games = new WeakMap()
-      const withIds = (row: Row): Row => ({ ...row, ids: [...new Set([row.uri, ...row.ids ?? []].flatMap(id => [id, ...knownIds(id)]))] })
+      const joined = Map.groupBy(choices().joined.flatMap(uris => uris.map(uri => ({ uri, uris }))), ({ uri }) => uri)
+      const withIds = (row: Row) => withKnownIds({ ...row, ids: [...row.ids ?? [], ...joined.get(row.uri)?.flatMap(({ uris }) => uris) ?? []] }, knownIds)
       const found = clusterRows([...rows.values()].map(withIds), choices())
       for (const cluster of found) for (const row of cluster) clusters.set(row.uri, cluster)
       for (const cluster of found) {

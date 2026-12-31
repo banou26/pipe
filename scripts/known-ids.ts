@@ -1,6 +1,6 @@
 // Writes src/worker/known-ids.tsv, the table of which itch.io, GOG and Steam ids are one game, from Wikidata, whose data is
-// in the public domain (CC0): `npm run known-ids`.
-import { writeFileSync } from 'node:fs'
+// in the public domain (CC0), and from known-ids-fixes.tsv: `npm run known-ids`.
+import { readFileSync, writeFileSync } from 'node:fs'
 
 const PROPERTIES = { P12813: 'itchId', P7294: 'itchUrl', P2725: 'gogSlug', P1733: 'steam' } as const
 type Field = (typeof PROPERTIES)[keyof typeof PROPERTIES]
@@ -45,5 +45,11 @@ const lines = [...items.values()].flatMap(ids => {
 })
 if (lines.length < 9_000) throw Error(`Only ${lines.length} games, so something is missing`)
 
-writeFileSync(new URL('../src/worker/known-ids.tsv', import.meta.url), `${lines.sort().join('\n')}\n`)
-console.log(`${lines.length} games, ${lines.map(line => line.split('\t')).filter(([itchId, itchUrl, gogSlug]) => (itchId || itchUrl) && gogSlug).length} of them at itch.io and GOG`)
+/** Found by looking at the stores. A line replaces all that name one of its ids, and one with a single id only takes a wrong one away. */
+const fixes = readFileSync(new URL('known-ids-fixes.tsv', import.meta.url), 'utf8').trimEnd().split('\n')
+const idsOf = (line: string) => line.split('\t').flatMap((id, column) => id ? [`${column} ${id}`] : [])
+const fixed = new Set(fixes.flatMap(idsOf))
+const table = [...lines.filter(line => !idsOf(line).some(id => fixed.has(id))), ...fixes.filter(line => idsOf(line).length > 1)]
+
+writeFileSync(new URL('../src/worker/known-ids.tsv', import.meta.url), `${table.sort().join('\n')}\n`)
+console.log(`${table.length} games, ${table.map(line => line.split('\t')).filter(([itchId, itchUrl, gogSlug]) => (itchId || itchUrl) && gogSlug).length} of them at itch.io and GOG`)

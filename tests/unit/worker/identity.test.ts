@@ -4,37 +4,44 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vite-plus/test'
 
 import { clusterRows } from '../../../src/worker/clusters.ts'
-import { sameById, sameByName, titleKey } from '../../../src/worker/identity.ts'
-import { readKnownIds } from '../../../src/worker/known-ids.ts'
+import { isOwn, sameById, sameByName, titleKey } from '../../../src/worker/identity.ts'
+import { readKnownIds, withKnownIds } from '../../../src/worker/known-ids.ts'
 
-type Side = { uri: string, title: string, makers: string[], free: boolean | null, ids: string[], year?: number, kind?: Row['kind'] }
+type Side = { uri: string, title: string, makers: string[], free: boolean | null, ids: string[], year?: number, kind?: Row['kind'], stage?: Row['stage'] }
 type Label = 'same' | 'different' | 'page-only'
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const knownIds = readKnownIds(file('../../../src/worker/known-ids.tsv'))
-const rowOf = ({ makers, free, year, ...side }: Side): Row => ({
+const rowOf = ({ makers, free, year, ...side }: Side): Row => withKnownIds({
   ...side,
   origin: side.uri.split(':')[0]!,
   isStore: true,
   developers: makers,
-  ids: [side.uri, ...side.ids].flatMap(id => [id, ...knownIds(id)]),
   ...year && { releaseDate: `${year}-06-01` },
   listing: { url: '', ...free !== null && { price: { amount: free ? 0 : 5, fullAmount: free ? 0 : 5, currency: 'USD' } } },
-})
-/** itch.io and GOG entries labelled by hand, by outside witnesses and by their pages: `page-only` is a page without the game. */
-const pairs = (JSON.parse(file('../../fixtures/identity-pairs.json')) as [string, Label, Side, Side][])
-  .map(([, label, itch, gog]) => ({ label, title: itch.title, isMerged: clusterRows([rowOf(itch), rowOf(gog)]).length === 1 }))
-const merged = (label: Label) => pairs.filter(pair => pair.label === label && pair.isMerged).map(({ title }) => title)
+}, knownIds)
+/**
+ * Entries labelled by hand, by outside witnesses and by their pages, `page-only` being a page without the game: first those of
+ * itch.io and GOG, then those of Steam with either, most of them different games of one title.
+ */
+const [among, withSteam] = ['identity-pairs', 'identity-pairs-steam'].map(name => (JSON.parse(file(`../../fixtures/${name}.json`)) as [string, Label, Side, Side][])
+  .map(([, label, one, other]) => ({ isOne: label === 'same', title: one.title, isMerged: clusterRows([rowOf(one), rowOf(other)]).length === 1 }))) as [Pair[], Pair[]]
+type Pair = { isOne: boolean, title: string, isMerged: boolean }
 
-test('of 385 pairs that are not one game none is merged', () => {
-  expect(pairs.filter(({ label }) => label !== 'same')).toHaveLength(385)
-  expect(merged('different')).toEqual([])
-  expect(merged('page-only')).toEqual([])
+test.each([['itch.io and GOG', among, 384], ['Steam and either', withSteam, 376]] as const)('no two games of %s are merged', (_, pairs, count) => {
+  const different = pairs.filter(({ isOne }) => !isOne)
+  expect(different).toHaveLength(count)
+  expect(different.filter(({ isMerged }) => isMerged)).toEqual([])
 })
 
-test('of 227 pairs that are one game 211 are found', () => {
-  expect(pairs.filter(({ label }) => label === 'same')).toHaveLength(227)
-  expect(merged('same').length).toBeGreaterThanOrEqual(211)
+test.each([['itch.io and GOG', among, 228, 211], ['Steam and either', withSteam, 360, 358]] as const)('of the games that %s both have nearly all are found', (_, pairs, count, found) => {
+  const same = pairs.filter(({ isOne }) => isOne)
+  expect(same).toHaveLength(count)
+  expect(same.filter(({ isMerged }) => isMerged).length).toBeGreaterThanOrEqual(found)
+})
+
+test('an id is a store\'s own by the whole name before its number', () => {
+  expect(['itch:a.moon', 'itch-id:7', 'itchy:7', 'steam:7'].map(id => isOwn({ origin: 'itch' }, id))).toEqual([true, true, false, false])
 })
 
 test('titles agree over case, signs, accents, numerals and a leading article, and over nothing else', () => {
@@ -44,7 +51,7 @@ test('titles agree over case, signs, accents, numerals and a leading article, an
   ]
   for (const [one, other] of same) expect(titleKey(one!), `${one} and ${other}`).toBe(titleKey(other!))
   const different = [
-    ['Freedom Planet', 'Freedom Planet 2'], ['Riven', 'Riven (1997)'], ['???', '!!!'], ['数独', '全卡'], ['Sudoku 数独', 'Sudoku 全卡'], ['ガ', 'カ'], ['Mega Man X', 'Mega Man 10'], ['The', ''],
+    ['Freedom Planet', 'Freedom Planet 2'], ['Moon Deluxe', 'Moon Deluxe+'], ['Riven', 'Riven (1997)'], ['???', '!!!'], ['数独', '全卡'], ['Sudoku 数独', 'Sudoku 全卡'], ['ガ', 'カ'], ['Mega Man X', 'Mega Man 10'], ['The', ''],
   ]
   for (const [one, other] of different) expect(titleKey(one!), `${one} and ${other}`).not.toBe(titleKey(other!))
 })
@@ -53,16 +60,38 @@ const row = (title: string, more: Partial<Row> = {}): Row =>
   ({ uri: 'gog:1', origin: 'gog', isStore: true, title, developers: ['Maker'], listing: { url: '', price: { amount: 5, fullAmount: 5, currency: 'USD' } }, ...more })
 const priced = (amount: number, fullAmount = amount) => ({ listing: { url: '', price: { amount, fullAmount, currency: 'USD' } } })
 
-test('an id joins a title and its longer form, but no other product of the title', () => {
+test('an id known of both joins a title and its longer form, but no other product of the title', () => {
   for (const [one, other] of [['Night in the Woods', 'Night in the Woods: Weird Autumn Edition'], ['Riven', 'Riven (1997)'], ['Moon Light', 'Moonlight']]) {
-    expect(sameById(row(one!), row(other!)), other).toBe(true)
+    expect(sameById(row(one!), row(other!), 'gog:1'), other).toBe(true)
   }
-  for (const title of ['Moon 2', 'Moon Demo', 'Moon (Original Soundtrack)', 'Sun', 'Moon DLC']) expect(sameById(row('Moon'), row(title)), title).toBe(false)
-  expect(sameById(row('Moon'), row('Sun', { isStore: false }))).toBe(true)
+  for (const title of ['Moon 2', 'Moon Demo', 'Moon (Original Soundtrack)', 'Sun', 'Moon DLC']) expect(sameById(row('Moon'), row(title), 'gog:1'), title).toBe(false)
+  expect(sameById(row('Moon'), row('Sun', { origin: 'gamesdb', isStore: false }), 'gog:1')).toBe(true)
+})
+
+// The four wrong merges of 38 on games the rules had never seen, all by the link to Steam on the page at itch.io.
+test('an id that only one of them tells joins equal titles alone', () => {
+  const table = readKnownIds('1\ta.known\tdonut-dodo\t7')
+  const shop = (origin: string, id: string, title: string, ids: string[]) => withKnownIds(row(title, { uri: `${origin}:${id}`, origin, ids, developers: [] }), table)
+  const games = (...rows: Row[]) => clusterRows(rows).length
+  const gog = shop('gog', '1', 'Donut Dodo', ['gog-slug:donut-dodo'])
+  const steam = shop('steam', '7', 'Donut Dodo', [])
+  const linked = (title: string) => shop('itch', 'a.linked', title, ['steam:7'])
+  expect(games(gog, steam)).toBe(1)
+  expect(games(gog, steam, linked('Donut Dodo'))).toBe(1)
+  expect(games(gog, steam, linked('Donut Dodo - RetroPie Edition'))).toBe(2)
+  expect(games(gog, steam, shop('itch', 'a.known', 'Donut Dodo - Anniversary Edition', []))).toBe(1)
+})
+
+test('a place that only knows games joins no two entries, whatever else the table says', () => {
+  const table = readKnownIds('1\ta.moon\tmoon\t7')
+  const itch = withKnownIds(row('Moon', { uri: 'itch:a.moon', origin: 'itch', ids: ['itch-id:1'], ...priced(0) }), table)
+  const gog = withKnownIds(row('Moon', { ids: ['gog-slug:moon'] }), table)
+  const about = withKnownIds(row('Moon', { uri: 'gamesdb:itch.1', origin: 'gamesdb', isStore: false, ids: ['itch-id:1'], listing: undefined }), table)
+  expect(clusterRows([itch, gog, about]).map(rows => rows.map(({ uri }) => uri))).toEqual([['itch:a.moon', 'gamesdb:itch.1'], ['gog:1']])
 })
 
 test('a free page and a paid product are never one, a game on sale for nothing is still paid, and an unknown price waits', () => {
-  for (const same of [sameById, sameByName]) {
+  for (const same of [(...pair: [Row, Row]) => sameById(...pair, 'gog:1'), sameByName]) {
     expect(same(row('Moon'), row('Moon', priced(0)))).toBe(false)
     expect(same(row('Moon'), row('Moon', priced(0, 5)))).toBe(true)
     expect(same(row('Moon', priced(0)), row('Moon', priced(0)))).toBe(true)
@@ -71,8 +100,17 @@ test('a free page and a paid product are never one, a game on sale for nothing i
   }
 })
 
+test('a game to come has no price at either store, and once one of them sells it the other has to as well', () => {
+  const coming = (more: Partial<Row> = {}) => row('Moon', { stage: 'UPCOMING', listing: { url: '' }, ...more })
+  for (const same of [(...pair: [Row, Row]) => sameById(...pair, 'gog:1'), sameByName]) {
+    expect(same(coming(), coming())).toBe(true)
+    expect(same(coming(), coming(priced(5)))).toBe(false)
+    expect(same(coming(), coming({ stage: 'RELEASED' }))).toBe(false)
+  }
+})
+
 test('what is no game is never merged', () => {
-  for (const same of [sameById, sameByName]) {
+  for (const same of [(...pair: [Row, Row]) => sameById(...pair, 'gog:1'), sameByName]) {
     expect(same(row('Moon'), row('Moon', { kind: 'ADDON' }))).toBe(false)
     expect(same(row('Moon', { kind: 'OTHER' }), row('Moon', { kind: 'OTHER' }))).toBe(false)
     expect(same(row('Moon'), row('Moon', { kind: 'PACK' }))).toBe(true)

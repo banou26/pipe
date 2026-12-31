@@ -1,7 +1,7 @@
 import type { Row } from './clusters.ts'
 
 // A wrong merge hides one game behind another and nobody notices, a missed one shows a game twice. So two stores' entries
-// are one game only when they share an id, or a title and a maker. Measured on 637 pairs (tests/unit/worker/identity.test.ts).
+// are one game only when they share an id, or a title and a maker. Measured on 1348 pairs (tests/unit/worker/identity.test.ts).
 
 /** II to IX as digits. A lone I or X is too often a word or a letter. */
 const ROMAN = ['ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix']
@@ -17,6 +17,7 @@ const words = (text: string) => text
   .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .replace(/&/g, ' and ')
+  .replace(/\+/g, ' plus ')
   .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
   .trim()
   .replace(/^the /, '')
@@ -39,13 +40,23 @@ const isGame = ({ kind }: Row) => !kind || kind === 'GAME' || kind === 'PACK'
 /** Undefined while the store has told no price. A sale never makes a game free. */
 const isFree = ({ listing }: Row) => listing?.price ? listing.price.fullAmount === 0 : undefined
 
-/** A free page beside a paid product is nearly always a demo, an old build or nothing at all. */
-const mayBeOne = (one: Row, other: Row) => isGame(one) && isGame(other) && isFree(one) !== undefined && isFree(one) === isFree(other)
+/** A free page beside a paid product is nearly always a demo, an old build or nothing at all. What is to come has no price yet anywhere. */
+const mayBeOne = (one: Row, other: Row) => isGame(one) && isGame(other) && isFree(one) === isFree(other)
+  && (isFree(one) !== undefined || (one.stage === 'UPCOMING' && other.stage === 'UPCOMING'))
 
-/** Whether two entries that share an id are one game. What a place that only knows games says is about the entry it names. */
-export const sameById = (one: Row, other: Row) =>
-  !one.isStore || !other.isStore
-  || mayBeOne(one, other) && (titleKey(one.title) === titleKey(other.title) || isLonger(one.title, other.title))
+/** Whether the store itself numbers its entry so: `itch:a.b` and `itch-id:7` for itch.io. */
+export const isOwn = ({ origin }: Pick<Row, 'origin'>, id: string) => id.split(/[:-]/, 1)[0] === origin
+
+/**
+ * Whether two entries that share `id` are one game. A place that only knows games speaks of the one entry whose own id that
+ * is. Where it is not sure to be of both products it joins equal titles alone: pages for a port or an old machine link to the
+ * same game on Steam as the game's own page, and call themselves by a longer title.
+ */
+export const sameById = (one: Row, other: Row, id: string) => {
+  if (!one.isStore || !other.isStore) return isOwn(one, id) || isOwn(other, id)
+  const isSure = [one, other].every(row => isOwn(row, id) || row.known?.has(id))
+  return mayBeOne(one, other) && (titleKey(one.title) === titleKey(other.title) || isSure && isLonger(one.title, other.title))
+}
 
 /** Equal, or the shorter stands inside the longer: "Slug Disco", "Slug Disco Studios". */
 const isSameMaker = (one: string, other: string) => {

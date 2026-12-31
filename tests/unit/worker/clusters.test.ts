@@ -13,10 +13,12 @@ const uris = (rows: Row[], corrections?: Corrections) => clusterRows(rows, corre
 const gog = row('gog:1', 'Celeste')
 const itch = row('itch:5', 'Celeste')
 
-test('entries that share an id are one game, over a third place that knows both', () => {
+test('entries are one game over a third place that names both, and not over what one of them links to', () => {
   const [one, other] = [row('gog:1', 'Celeste', { developers: ['A'] }), row('itch:5', 'CELESTE (PC)', { ids: ['itch:5', 'steam:9'], developers: ['B'] })]
   expect(uris([one, other])).toEqual([['gog:1'], ['itch:5']])
-  expect(uris([one, other, row('gamesdb:7', 'Celeste', { ids: ['gog:1', 'steam:9'], developers: [] })])).toEqual([['gog:1', 'itch:5', 'gamesdb:7']])
+  const about = (...ids: string[]) => row('gamesdb:7', 'Celeste', { ids, developers: [] })
+  expect(uris([one, other, about('gog:1', 'itch:5')])).toEqual([['gog:1', 'itch:5', 'gamesdb:7']])
+  expect(uris([one, other, about('gog:1', 'steam:9')])).toEqual([['gog:1', 'gamesdb:7'], ['itch:5']])
 })
 
 test('the same title by the same maker in two stores is one game, by another maker it is not', () => {

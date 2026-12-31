@@ -2,8 +2,8 @@ import type { GameRow } from '../sources/types.ts'
 
 import { sameById, sameByName, titleKey } from './identity.ts'
 
-/** What one source said about one game, and whether that source is a store. */
-export type Row = GameRow & { origin: string, isStore: boolean }
+/** What one source said about one game, and whether that source is a store. Of its `ids` those in `known` are sure to be of the same product. */
+export type Row = GameRow & { origin: string, isStore: boolean, known?: ReadonlySet<string> }
 
 /** What the person said against the grouping: pairs of entries that are one game, and pairs that are not. */
 export type Corrections = { joined: readonly (readonly string[])[], apart: readonly (readonly string[])[] }
@@ -60,7 +60,8 @@ export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections
   }
 
   link(joined.flatMap(uris => pairs(uris.flatMap(uri => byUri.get(uri) ?? []))), false)
-  link(group(rows.flatMap(row => [...new Set([row.uri, ...row.ids ?? []])].map(id => [id, row] as const))).flatMap(pairs).filter(pair => sameById(...pair)), true)
+  const byId = Map.groupBy(rows.flatMap(row => [...new Set([row.uri, ...row.ids ?? []])].map(id => ({ id, row }))), ({ id }) => id)
+  link([...byId].flatMap(([id, named]) => pairs(named.map(({ row }) => row)).filter(pair => sameById(...pair, id))), true)
   link(group(rows.map(row => [titleKey(row.title), row])).flatMap(pairs).filter(pair => sameByName(...pair)), true)
 
   return group(rows.map(row => [top(row), row]))

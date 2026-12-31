@@ -258,7 +258,6 @@
 		archvale	1296360
 		arcrunner	1575830
 		arctic_awakening	1275550
-		arctico	325210
 		are_you_smarter_than_a_5th_grader	1521160
 		arena_renovation	948880
 		ariels_daily_grind	1933670
@@ -266,6 +265,7 @@
 		arise_a_simple_story	866140
 		arkanoid_eternal_battle	1717270
 		arkham_horror_mothers_embrace	840210
+		arma_cold_war_assault	65790
 		arma_gold_edition	65780
 		armed_and_dangerous	6090
 		armikrog	334120
@@ -278,7 +278,7 @@
 		army_men_toys_in_space	549180
 		army_of_ruin	1918040
 		arons_adventure	1013910
-		arrow	1190180
+		arrow	2110440
 		arsenal_of_democracy	42850
 		arsene_lupin_once_a_thief	2922980
 		art_of_rally	550320
@@ -518,6 +518,7 @@
 		blade_bones	513370
 		blade_of_darkness	1710170
 		blade_runner_enhanced_edition	1678420
+		blade_warrior	1140260
 		blades_of_time	208670
 		blair_witch	1092660
 		blake_stone_aliens_of_gold	358190
@@ -778,7 +779,9 @@
 		clickolding	3011440
 		clid_the_snail	1597580
 		close_combat_2_a_bridge_too_far	2916170
+		close_combat_3_the_russian_front	2916180
 		close_combat_4_the_battle_of_the_bulge	2916190
+		close_combat_5_invasion_normandy_utah_beach_to_cherbourg	2916200
 		close_combat_cross_of_iron	1367320
 		close_combat_gateway_to_caen	297750
 		close_combat_last_stand_arnhem	936530
@@ -793,6 +796,7 @@
 		cloudpunk_city_of_ghosts	1536370
 		clustertruck	397950
 		cobra_kai_the_karate_kid_saga_continues	1279920
+		cocommando	4145830
 		codename_panzers_cold_war	9850
 		codename_panzers_phase_one	411310
 		codename_panzers_phase_two	411320
@@ -811,6 +815,7 @@
 		combat_chess	1557050
 		combat_mission_afrika_korps	3843570
 		combat_mission_barbarossa_to_berlin	3843560
+		combat_mission_battle_for_normandy	2297010
 		combat_mission_beyond_overlord	3843550
 		combat_mission_black_sea	1502380
 		combat_mission_cold_war	1551160
@@ -825,18 +830,18 @@
 		concordia_digital_edition	1450330
 		concubine	2426120
 		conflict_desert_storm	211780
+		conflict_europe	1244830
 		conga_master	489720
 		conglomerate_451	1022710
 		conquest_frontier_wars	578670
 		conquest_of_the_new_world	674190
 		conscript	1286990
-		constructor	579020
+		constructor	599600
 		contra_anniversary_collection	1018020
 		contra_operation_galuga	2235020
 		contraption_maker	241240
 		control_resonant	3669870
 		control_ultimate_edition	870780
-		controloverride	1406090
 		convergence_a_league_of_legends_story	1276800
 		convoy	318230
 		conway_disappearance_at_dahlia_view	1548750
@@ -878,6 +883,7 @@
 		creature_in_the_well	852300
 		creature_kitchen	3097300
 		creatures_of_ava	2304440
+		creatures_the_albian_years	1818340
 		creatures_village	1823900
 		creeper_world_4	848480
 		creepy_tale_2	1550510
@@ -885,6 +891,7 @@
 		crime_cities	1112570
 		crime_oclock	1736290
 		criminal_expert	2194660
+		crimson_oath	3333250
 		crimsonland	262830
 		crimzon_clover_world_ignition	285440
 		cris_tales	1079830
@@ -953,6 +960,7 @@
 		cyberpunk_2077_phantom_liberty	2138330
 		cyberpunk_sfx	1465260
 		cyclemania	1471680
+		cyclones	2464690
 		cygni	1248080
 		d4_dark_dreams_dont_die	358090
 		d_the_game	510590
@@ -975,6 +983,7 @@
 		dark_fall_lights_out	260710
 		dark_fall_the_journal	260690
 		dark_fantasy_2_jigsaw_puzzle	1071330
+		dark_fantasy_epic_jigsaw_puzzle	1267010
 		dark_fracture	1268790
 		dark_future_blood_red_states	370870
 		dark_legions	2414360
@@ -1096,6 +1105,7 @@
 		depths_of_sanity	848080
 		descent	273570
 		descent_2	273580
+		descent_3_expansion	273590
 		desert_law	356280
 		desert_thunder	283330
 		deserts_of_kharak_khaaneph_fleet_pack	433242
@@ -1271,8 +1281,11 @@
 		dungeons_2	262280
 		dungeons_3	493900
 		dungeons_4	1643310
+		dungeons_dragons_dark_sun_series	1904580
 		dungeons_dragons_dragonshard	3843540
+		dungeons_dragons_krynn_series	1904610
 		dungeons_dragons_neverwinter_nights_2_enhanced_edition	2738630
+		dungeons_dragons_ravenloft_series	1904560
 		dungeons_legion	2287970
 		dungeons_of_blood_and_dream	2488590
 		dungeons_of_dreadrock	1896880
@@ -1308,7 +1321,6 @@
 		earthworm_jim_3d	41600
 		eastward	977880
 		easy_delivery_co	3293010
-		echelon	311080
 		echo	551770
 		echo_weaver	2184080
 		echoes_of_plum_grove	1536090
@@ -1350,6 +1362,7 @@
 		emberville	2295170
 		embracelet	1311510
 		emery_hearts	2732480
+		emperor_of_the_fading_suns	2799350
 		empire_earth_2_gold	254780
 		empire_earth_3	254800
 		empire_earth_gold_edition	254760
@@ -1450,7 +1463,6 @@
 		fallen_city_brawl	1717190
 		fallen_enchantress_legendary_heroes	228260
 		fallen_legion_revenants	1921340
-		fallen_legion_rise_to_glory	612820
 		fallen_makina_and_the_city_of_ruins	791330
 		fallen_saint_yhoundeh	2864860
 		fallen_symphony	2298660
@@ -1475,6 +1487,7 @@
 		far_lone_sails	609320
 		faraday_protocol	1107750
 		farewell_north	1432850
+		farlanders_prologue	1460540
 		farm_manager_world	2206350
 		farmers_dynasty	678900
 		farmers_dynasty_2	2569670
@@ -1522,6 +1535,7 @@
 		final_fantasy_iii_3d_remake	239120
 		final_fantasy_iv_3d_remake	312750
 		final_fantasy_ix	377840
+		final_fantasy_vii	3837340
 		final_fantasy_viii_remastered	1026680
 		final_frontier	1157830
 		final_liberation_warhammer_epic_40000	4280920
@@ -1588,7 +1602,9 @@
 		forgotten_but_unbroken	2122090
 		forgotten_mines	2238630
 		forgotten_realms_demon_stone	3843530
+		forgotten_realms_the_archives_collection_one	1882240
 		forgotten_realms_the_archives_collection_three	1904530
+		forgotten_realms_the_archives_collection_two	1882280
 		forgotton_anne	542050
 		formula_legends	3194360
 		forsaken	668980
@@ -1614,6 +1630,7 @@
 		freedom_planet	248310
 		freeman_guerrilla_warfare	773951
 		freespace_2	273620
+		freespace_expansion	273600
 		frogun	1575470
 		front_mission_1st_remake	2399730
 		front_mission_2_remake	2865440
@@ -1813,6 +1830,7 @@
 		guns_gore_cannoli	322210
 		guns_gore_cannoli_2	525510
 		gunship	286730
+		gunship_gunship_2000	2766090
 		gunslugs	371890
 		gunslugs_2	340750
 		gunslugs_3_rogue_tactics	1012360
@@ -1901,6 +1919,7 @@
 		henpri	3094010
 		hentai_day_ringsel_in_troubles	1537740
 		hentai_jigsaw_puzzle	1006930
+		hentai_jigsaw_puzzle_2	1170340
 		hentai_mosaique_fixit_shoppe	1109360
 		hentai_mosaique_neko_waifus	1192640
 		hentai_mosaique_puzzle	993740
@@ -2095,8 +2114,8 @@
 		industria	1172650
 		industria_2	2154070
 		industry_giant	521090
-		industry_giant_2	271360
 		industry_giant_40	1129570
+		industry_giant_ii	271360
 		infectonator_3_apocalypse	666570
 		inferno_beyond_the_7th_circle	1251850
 		infested_planet	204530
@@ -2273,11 +2292,13 @@
 		kitaria_fables	1356280
 		kitty_powers_love_life	416870
 		kitty_powers_matchmaker	285740
+		kizuna_encounter_super_tag_battle	3359910
 		klaus_lee_thunderballs	1776700
 		knight_vs_giant_the_broken_excalibur	715680
 		knightica	3093400
 		knightin	922710
 		knights_and_bikes	592480
+		knights_and_merchants_the_peasants_rebellion	253900
 		knights_in_tight_spaces	2315400
 		knights_of_honor	25830
 		knights_of_honor_ii_sovereign	736820
@@ -2334,14 +2355,12 @@
 		larva_mortus	11340
 		last_call_bbs	1511780
 		last_day_of_june	635320
-		last_door_collectors_edition_the	2227840
+		last_door_collectors_edition_the	284390
 		last_door_season_2_collectors_edition_the	402530
-		last_express_the	252710
 		last_federation_the	273070
 		last_hope_bunker_zombie_survival	2475440
 		last_horizon	394220
 		last_labyrinth	979400
-		last_resort	1491650
 		last_rites	814610
 		last_train_home	1469610
 		late_shift	584980
@@ -2376,6 +2395,7 @@
 		legendary_creatures_2	2233790
 		legends_of_amberland_ii_the_song_of_trees	2110840
 		legends_of_eisenwald	246760
+		legends_of_murder_collection	1749710
 		legions	3035080
 		lego_batman_3_beyond_gotham	313690
 		lego_batman_the_videogame	21000
@@ -2622,6 +2642,7 @@
 		mega_city_police	2259210
 		megabyte_punch	248550
 		megadimension_neptunia_viir	774511
+		megafortress_collection	2083100
 		meganoid	606030
 		megaquarium	600480
 		megarace_3	733770
@@ -2655,7 +2676,7 @@
 		metal_slug_tactics	1590760
 		metal_slug_x	312610
 		metal_unit	1173200
-		metamorphosis	1025410
+		metamorphosis	3470140
 		meteoheroes	1867270
 		metro_2033	43110
 		metro_2033_redux	286690
@@ -2712,7 +2733,7 @@
 		monicas_newlywed_life	2350310
 		monkey_king_master_of_the_clouds	816630
 		monkeys	3883050
-		monolith_2023	603960
+		monolith_2023	1542390
 		monomyth	908360
 		monorail_stories	1267070
 		monster_bash	358210
@@ -3098,6 +3119,7 @@
 		pepper_grinder	2076580
 		per_aspera	803050
 		perception	426310
+		perfect_weapon	3254240
 		perimeter	289440
 		perimeter_emperors_testament	289240
 		perish	1016360
@@ -3275,6 +3297,7 @@
 		rad_rodgers	805660
 		rad_rodgers_world_one	353580
 		radical_relocation	816430
+		radical_rex	1028490
 		radioactive_dwarfs_evil_from_the_sewers	1403080
 		radiolight	1342690
 		ragtag_crew	882590
@@ -3425,6 +3448,7 @@
 		ring_runner_flight_of_the_sages	258010
 		ringlorn_saga	2135990
 		ringlorn_saga_gaiden	2262980
+		rings_of_zilfin	3014470
 		riot_civil_unrest	342310
 		ripout	1558830
 		rise_eterna	995070
@@ -3434,7 +3458,6 @@
 		rise_of_the_triad	217140
 		rise_of_the_triad_dark_war	358410
 		rise_of_the_triad_ludicrous_edition	1421490
-		rise_to_ruins	328080
 		risen	40300
 		risen_2_dark_waters	40390
 		risen_3_titan_lords	249230
@@ -3452,6 +3475,7 @@
 		road_rash_30th_anniversary_edition	2448570
 		road_redemption	300380
 		roadout	1829270
+		robbo_millennium	4439620
 		robin_hood	46560
 		robo_rumble	420970
 		robocop_rogue_city	1681430
@@ -3470,6 +3494,7 @@
 		roguecraft_dx	3674680
 		roguefp	2343160
 		roki	1067540
+		rollercoaster_tycoon_3	1368820
 		rollercoaster_tycoon_classic	683900
 		rollerdrome	1294420
 		romancing_saga_2	606370
@@ -3531,6 +3556,7 @@
 		sapphire_safari	1526900
 		satellite_reign	268870
 		saturnalia	916350
+		savage	1157870
 		savage_lands	307880
 		savage_warriors	2702100
 		savant_ascent_remix	2279330
@@ -3639,7 +3665,7 @@
 		shady_lewd_kart	1200730
 		shantae_and_the_pirates_curse	345820
 		shantae_and_the_seven_sirens	1191630
-		shantae_halfgenie_hero_ultimate_edition	253840
+		shantae_halfgenie_hero_ultimate_edition	764300
 		shantae_riskys_revenge_directors_cut	277890
 		shantytown	2434600
 		shaqfu_a_legend_reborn	496040
@@ -3744,7 +3770,7 @@
 		slavicpunk_oldtimer	1820140
 		slay_the_princess_supporters_pack	2642210
 		slay_the_spire	646570
-		sleeping_dogs_definitive_edition	202170
+		sleeping_dogs_definitive_edition	307690
 		sleepytime_village	1918850
 		slender_the_arrival	252330
 		slender_threads	1116480
@@ -3828,7 +3854,7 @@
 		space_grunts_2	1125370
 		space_hack	315260
 		space_haven	979110
-		space_hulk_deathwing_enhanced_edition	298900
+		space_hulk_deathwing_enhanced_edition	816090
 		space_pirates_and_zombies	107200
 		space_pirates_and_zombies_2	252470
 		space_prison	1865930
@@ -3853,6 +3879,7 @@
 		spellcaster_university	895620
 		spellcasting_123	1028460
 		spellcats_auto_card_tactics	2150910
+		spellforce_2_anniversary_edition	39550
 		spellforce_2_demons_of_the_past	245050
 		spellforce_2_faith_in_destiny	65530
 		spellforce_3_fallen_god	1154040
@@ -3891,6 +3918,7 @@
 		star_command	2702090
 		star_control_origins	271260
 		star_explorers	502720
+		star_fleet_ii_krellan_commander_version_20	1470940
 		star_general	2414340
 		star_hammer_the_vanguard_prophecy	337680
 		star_ocean_the_divine_force	1776380
@@ -3963,6 +3991,7 @@
 		staxel	405710
 		stay_out_of_the_house	896520
 		stealth_bastard_deluxe_complete_edition	209190
+		stealth_inc_2_a_game_of_clones	329380
 		steamworld_build	2134770
 		steamworld_dig	252410
 		steamworld_dig_2	571310
@@ -4008,6 +4037,7 @@
 		stonks9800_stock_market_simulator	1539140
 		stories_from_the_outbreak	1968630
 		stories_untold	558420
+		storm	3254260
 		storm_boy	964990
 		stormbinders	2134720
 		stormbridge	3362750
@@ -4311,6 +4341,7 @@
 		the_dark_eye_chains_of_satinav	203830
 		the_dark_prophecy	1565680
 		the_darkest_files	2058730
+		the_dawning_clocks_of_time_remake	2744390
 		the_dead_await	2393580
 		the_dead_end	1342060
 		the_deadly_tower_of_monsters	353700
@@ -4386,6 +4417,7 @@
 		the_house_of_da_vinci_3	1603640
 		the_house_of_the_dead_2_remake	3376690
 		the_house_of_the_dead_remake	1694600
+		the_humans_meet_the_ancestors	2214040
 		the_hungry_lamb_traveling_in_the_late_ming_dynasty	2593370
 		the_i_of_the_dragon	279720
 		the_immortal	1539080
@@ -4409,6 +4441,7 @@
 		the_last_blade	465840
 		the_last_blade_2	702110
 		the_last_crown_midnight_horror	291770
+		the_last_express_gold_edition	252710
 		the_last_faith	1274600
 		the_last_gas_station	3690030
 		the_last_spell	1105670
@@ -4457,6 +4490,7 @@
 		the_making_of_karateka	1163060
 		the_manhole_masterpiece_edition	63630
 		the_mansion	893360
+		the_mansion_of_the_macabre	3189010
 		the_masterplan	313080
 		the_medium	1293160
 		the_messenger	764790
@@ -4590,7 +4624,7 @@
 		them_and_us	915600
 		theme_hospital	2229820
 		theme_park_mystery	1518370
-		theocracy	2195530
+		theocracy	4834790
 		there_is_no_game_wrong_dimension	1240210
 		there_is_no_light	1132980
 		theres_a_gun_in_the_office	3291220
@@ -4679,7 +4713,7 @@
 		tomb_raider_underworld	8140
 		tombwater	3308200
 		tonight_we_riot	290690
-		tools_up_ultimate_edition	1004490
+		tools_up_ultimate_edition	2551920
 		toonstruck	369830
 		torchlight	41500
 		torchlight_ii	200710
@@ -4790,9 +4824,13 @@
 		ufo_aftermath	292160
 		ufo_aftershock	289500
 		ufo_robot_grendizer_the_feast_of_the_wolves	2295970
-		ultima_4	3067510
+		ultima_1	3067480
+		ultima_3	3067500
+		ultima_7_complete	3067540
 		ultima_8_gold_edition	3067550
 		ultima_9_ascension	3067560
+		ultima_iv_quest_of_the_avatar	3067510
+		ultima_underworld_2	3067590
 		ultima_v	3067520
 		ultima_vi	3067530
 		ultimate_adom_caverns_of_chaos	1266820
@@ -4834,7 +4872,6 @@
 		unholy_heights	249330
 		union_of_gnomes	2097030
 		universe_for_sale	1627840
-		universe_sandbox	72200
 		unloop	2328140
 		unmetal	1203710
 		unpacking	1135690
@@ -4998,6 +5035,8 @@
 		warhounds	3929470
 		warlocks_2_god_slayers	628330
 		warlords_battlecry_3	433280
+		warlords_i_ii	2916210
+		warlords_iii_darklords_rising	2916220
 		warlords_iv_heroes_of_etheria	4834780
 		warno	1611600
 		warp_frontier	226280
@@ -5048,6 +5087,7 @@
 		westmark_manor	1158970
 		wet_nightmares	1555910
 		wetlands	1367160
+		wetrix	4253990
 		whacking_hell	2616090
 		what_awaits_aleksey	2913610
 		what_lies_in_the_multiverse	1721170
@@ -5084,6 +5124,7 @@
 		wing_commander_academy	3067090
 		wing_commander_armada	3067100
 		wing_commander_ii_vengeance_of_the_kilrathi_35th_anniversary_edition	2008730
+		wing_commander_privateer	2008760
 		wing_commander_prophecy	3067120
 		wings_of_prey_complete	45300
 		wingspan	1054490
@@ -5127,6 +5168,7 @@
 		world_in_conflict_complete_edition	21760
 		world_of_goo	22000
 		world_of_goo_2	3385670
+		world_racing_2_champion_edition	1301010
 		world_to_the_west	530020
 		world_turtles	1512050
 		worldless	1898500
@@ -5171,6 +5213,8 @@
 		yakuza_0	638970
 		yakuza_5_remastered	1105510
 		yakuza_6_the_song_of_life	1388590
+		yakuza_kiwami	3717330
+		yakuza_kiwami_2	3717340
 		yellow_taxi_goes_vroom	2011780
 		yes_your_grace	1115690
 		yes_your_grace_2_snowfall	1373090
@@ -5199,6 +5243,7 @@
 		zafehouse_diaries	249360
 		zak_mckracken_and_the_alien_mindbenders	559070
 		zany_golf	2308130
+		zapper_one_wicked_cricket	2766060
 		zed	953370
 		zenith	438420
 		zeno_clash	22200
@@ -5296,7 +5341,6 @@
 	blacktabbygames.slay-the-princess	slay_the_princess_demo	
 	blitsgames.sleepover		3961110
 	bountyheart.bountyheart		1997120
-	brandond.friday-night-bullet-arena		513840
 	brejc8.compressure		1528120
 	bretticus82.dungeons-dynasties		5101960
 	bryguystudios.bloodpit-skelton-ii		2077910
@@ -5599,7 +5643,7 @@
 	plug-in-digital.carcassonne	carcassonne_tiles_tactics	598810
 	plug-in-digital.dead-cells	dead_cells	588650
 	plug-in-digital.evoland-2	evoland_2	359310
-	plug-in-digital.northgard	northgard	466560
+	plug-in-digital.northgard	northgard_definitive_edition	466560
 	plug-in-digital.pandemicio		622440
 	plug-in-digital.talisman	talisman_digital_edition	247000
 	plug-in-digital.ticket-to-ride-1st-journey		600430
@@ -5776,7 +5820,7 @@
 1011139	elendow.the-hookmarine		2437360
 1011696	ralphyua.noir-punk		1638860
 1011709	cosmicadventuresquad.deepest-sword		1647160
-1012280	abbyhoward.scarlet-hollow		1609230
+1012280	abbyhoward.scarlet-hollow	scarlet_hollow	1609230
 1012703	matty77.knights-of-grumthorr-2		1577410
 1012776	kanakstudio.square-keeper		1944730
 1012910	papieog.kula		1690400
@@ -6865,6 +6909,7 @@
 1683108	l8olooe.spectator		2132450
 1684316	idris173.ubaste		2144350
 1684601	arcadie-utopie.asb-free		2196980
+168507	nicadevs.arctico	arctico	325210
 1686203	sokpop.ballspell		2145080
 1687119	space-birb-games.cat-herders		2183920
 1687298	miraclegates.battle-of-guardians		2286560
@@ -7872,6 +7917,7 @@
 310374	trainwreckstudios.nowhere-girl		954150
 310696	siduron.mines-of-volantis		1117660
 31070	amaxang-games.boon-boon		1092750
+31114	rayvolution.risetoruins	rise_to_ruins	328080
 311369	wallmasterr.a-familiar-fairytale-dyslexic-text-based-adventure		929570
 3114524	barribob.tower-wizard		3372980
 311492	akamarak.colettes-sugar-madness		938170
@@ -7935,6 +7981,7 @@
 324045	rocket-juice.neontail		1126270
 324054	sinsisters.the-spanish-privateer		1790330
 324314	tankdestruction.tankdestruction		1007540
+3244640	yyt.fallenlgion	fallen_legion_rise_to_glory	612820
 324550	peegeo.adventure-boy-cheapskate-dx		984510
 32468	herocraft.plancon		461940
 325130	nyamyam.astrologaster	astrologaster	742520
@@ -8034,7 +8081,7 @@
 349726	veewo.neonabyss	neon_abyss	788100
 350095	sonoshee.critters-for-sale		1078420
 350508	adipson.3-geeks		1023410
-350992	mymadnessworks.fireworkgame		1288310
+350992	mymadnessworks.fireworkgame		974870
 351010	colorfiction.odetoamoon		1056680
 3511	just404it.mice		1182040
 351104	apple-cider.dorakone		1034880
@@ -9350,7 +9397,7 @@
 7646	nonadecimal.socialjusticewarriors		348270
 764718	clockwork-bird.silicon-dreams		1272070
 764950	bewolf-studio.redds-runaway		1411770
-764992	blacktabbygames.scarlet-hollow-chapter-1	scarlet_hollow	1406040
+764992	blacktabbygames.scarlet-hollow-chapter-1		1406040
 765362	snowconesolid.thedebug		1437550
 765596	shezogames.darkanoid		1272120
 7661	mightystudios.skyling-garden-defense		577160
@@ -9394,6 +9441,7 @@
 782012	pondodev.dstnce		1487360
 782170	kisuarts.arcanbreak		1402400
 782238	trampolinetales.luck-be-a-landlord		1404850
+782360	b-deshidev.control-override	controloverride	1406090
 782486	enoops-games.throne-of-fate		1403190
 78257	hollowponds.lootrascals		443880
 782675	sailboatstudios.tractioncontrol		1866610
@@ -9518,6 +9566,7 @@
 826110	girlsmakegames.shredded-secrets		1479000
 826561	frostpetalstudio.veneficium		1532170
 826731	possmonaut.subterene		1493950
+8269	may-gardens.friday-night-bullet-arena		513840
 827134	gunshot25.wholesome-slaughter		1488640
 828270	magicdogstudios.tales-from-yeoldeburg		1505240
 829230	lucasferr87.genius-at-work		1467580
@@ -9609,7 +9658,7 @@
 864556	westerndeep.wintersdawn		2197130
 865002	starriver.feral		1763060
 865233	kertisjones.tetrisweeper		2918460
-865300	giantarmy.universe-sandbox		230290
+865300	giantarmy.universe-sandbox	universe_sandbox	230290
 86573	underflow-studios.the-away-team		426290
 86582	oharock.the-beard-in-the-mirror		385840
 86650	threebeak.sneaker		1018080
@@ -9676,6 +9725,7 @@
 889770	90percentstudios.purrfect-apawcalypse-love-at-furst-bite		1532510
 892	plug-in-digital.finding-teddy		259600
 892080	vpromdev.crowstory		1792610
+89332	piratehearts.gunmetal-arcadia-zero		555610
 894223	dolash.the-throne-of-bernicia		1778310
 894253	atomic-lollypop.atrius-star		1533870
 894957	rehncohro.my-loving-wife		2129970
