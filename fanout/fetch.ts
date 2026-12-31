@@ -49,6 +49,12 @@ export const withBackoff = (
     }
   }
 
+/** Gives an answer that only means "not now", whatever its status, one that is asked again and not kept. */
+export const withBusy = (fetch: Fetch, isBusy: (answer: Response) => boolean): Fetch => async (input, init) => {
+  const answer = await fetch(input, init)
+  return isBusy(answer) ? new Response(null, { status: 503 }) : answer
+}
+
 /**
  * The person's own browser asks what `isDirect` names, where CORS lets it, and `relay` asks the rest. A direct request
  * carries no cookie, whatever the caller asked.
@@ -58,6 +64,9 @@ export const withDirectFetch = (relay: Fetch, browser: Fetch, isDirect: (url: UR
     const url = urlOf(input)
     return url && isDirect(url) ? browser(input, { ...init, credentials: 'omit' }) : relay(input, init)
   }
+
+/** Once all of it is here, so that an answer whose connection breaks off is a failure. */
+const whole = async (answer: Response) => answer.body ? new Response(await answer.arrayBuffer(), answer) : answer
 
 /**
  * Keeps what a GET answered for `keepMs`, and gives those who ask for the same address at once the same request. An asker
@@ -73,7 +82,7 @@ export const withMemory = (fetch: Fetch, { keepMs = 10 * 60_000, most = 300 } = 
     const key = JSON.stringify([String(input), [...new Headers(asked.headers)]])
     let entry = kept.get(key)
     if (!entry || entry.until < Date.now()) {
-      const response = fetch(input, asked)
+      const response = fetch(input, asked).then(whole)
       const made = entry = { until: Date.now() + ASK_BOUND_MS, response }
       const forget = () => { if (kept.get(key) === made) kept.delete(key) }
       response.then(({ ok }) => {

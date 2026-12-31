@@ -312,6 +312,11 @@ test('a country that Steam does not know sees what the United States do', async 
   expect(asked).toHaveLength(4)
 })
 
+test('a refusal that may pass is told from an answer and from a question that makes no sense', () => {
+  const isBusy = (reason?: string) => steam.isBusy!(new Response('', { headers: reason ? { 'x-eresult': reason } : {} }))
+  expect(['1', '8', undefined, '16', '2', '84'].map(isBusy)).toEqual([false, false, false, true, true, true])
+})
+
 test('a list that Steam refuses or does not answer fails, and is not taken for an empty one', async () => {
   await expect(listed({}, REFUSED)).rejects.toThrow(/^api\.steampowered\.com refused a question with 8$/)
   await expect(listed({}, refusing(11, { metadata: {} }))).rejects.toThrow(/^api\.steampowered\.com refused a question with 11$/)

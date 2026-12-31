@@ -45,6 +45,8 @@ export type Source = {
   origin: Origin
   /** Which addresses the browser may ask itself, since their CORS allows any page. */
   isDirect?: (url: URL) => boolean
+  /** Whether an answer only means "not now", at a store that says so with status 200. */
+  isBusy?: (answer: Response) => boolean
   /** Of all ids a game is known by, those to ask `game` for. */
   asksFor?: (ids: readonly string[]) => string[]
   /** The game behind one of those ids: what is known so far, the fullest answer last, nothing when there is none. */

@@ -2,9 +2,12 @@ import type { SourceContext } from '../types.ts'
 import type { Item } from './entry.ts'
 
 /**
- * What one of Steam's services answers. A question it refuses gets status 200 too, and only a header tells: 1 is an answer, and
- * 8 is for a question that makes no sense, to which `refused` is the answer. Any other reason may pass, such as 16, too late.
+ * A question that Steam refuses gets status 200 too, and only a header tells: 1 is an answer, and 8 is for a question that
+ * makes no sense. Any other reason may pass, such as 16, too late.
  */
+export const isBusy = ({ headers }: Response) => !/^[18]$/.test(headers.get('x-eresult') ?? '1')
+
+/** What one of Steam's services answers. To a question that makes no sense `refused` is the answer. */
 export const ask = async <Answer extends object>(service: string, question: object, { fetch }: SourceContext, refused?: Answer) => {
   const response = await fetch(`https://api.steampowered.com/${service}/v1?input_json=${encodeURIComponent(JSON.stringify(question))}`)
   if (!response.ok) throw Error(`api.steampowered.com answered ${response.status}`)

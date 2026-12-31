@@ -51,6 +51,36 @@ test('the page learns the places and genres it can ask for', async () => {
   expect(data!.genres.map(({ id }) => id)).toContain('rpg')
 })
 
+test('a store that says "not now" is asked again, and what it answered then holds for everybody', async () => {
+  const asks = shop('gog', { isBusy: ({ headers }) => headers.has('busy'), game: async function* (id, { fetch }) { yield row(id, { title: await (await fetch('https://gog.test/title')).text() }) } })
+  const { page, watch } = setup(asks)
+  const soon = { headers: { 'retry-after': '0.01' } }
+  page.relayFetch.mockResolvedValueOnce(new Response('', { status: 429, ...soon })).mockResolvedValueOnce(new Response('', { headers: { busy: 'yes' } })).mockResolvedValue(new Response('Moon'))
+  const titleOf = async (uri: string) => {
+    const { answers } = watch(`subscription { game(uri: "${uri}") ${ANSWER} }`)
+    await vi.waitFor(() => expect(isSettled(answers.at(-1))).toBe(true), { timeout: 4_000, interval: 10 })
+    return answers.at(-1)!.game!.game!.title
+  }
+  expect([await titleOf('gog:1'), await titleOf('gog:2')]).toEqual(['Moon', 'Moon'])
+  expect(page.relayFetch).toHaveBeenCalledTimes(3)
+})
+
+test('a game of two stores that somebody follows or hides is one at the next start, before a store has told its price', async () => {
+  const moon = (id: string) => shop(id, { game: async function* (uri) { yield row(uri, { title: 'Moon', developers: ['Maker'] }) }, gamePage: async () => ({ games: [row(`${id}:1`, { title: 'Moon', developers: ['Maker'] })], hasMore: false }) })
+  for (const what of ['follow', 'hide']) {
+    const before = setup(moon('gog'), moon('itch'))
+    const { answers } = before.watch(`subscription { game(uri: "gog:1") ${ANSWER} }`)
+    await once(() => expect(answers.at(-1)?.game?.game?.listings).toHaveLength(2))
+    await before.change(`${what}(uri: "gog:1", on: true)`)
+
+    const after = setup(shop('gog'), shop('itch'))
+    await after.server.learnChoices(before.page.keepChoices.mock.calls.at(-1)![0])
+    const library = after.watch('subscription { library { games { listings { uri price { amount } } } } }').answers
+    await once(() => expect(library.length).toBeGreaterThan(0))
+    expect(library.at(-1)!.library!.games).toEqual([{ listings: [{ uri: 'gog:1', price: null }, { uri: 'itch:1', price: null }] }])
+  }
+})
+
 test('a live answer reaches the page, and a page that leaves ends the work', async () => {
   const ended = vi.fn()
   const { watch, page } = setup(shop('gog', {

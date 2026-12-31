@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vite-plus/test'
 
-import { ASK_BOUND_MS, withBackoff, withDirectFetch, withMemory } from '../../../fanout/index.ts'
+import { ASK_BOUND_MS, withBackoff, withBusy, withDirectFetch, withMemory } from '../../../fanout/index.ts'
 
 const answers = (...given: (Response | Error)[]) => vi.fn(async () => {
   const next = given.shift()
@@ -17,6 +17,14 @@ test('a gateway that says "not now" and a dropped connection are asked again', a
   const fetch = answers(new Response('', { status: 504 }), Error('dropped'), new Response('here'))
   expect(await (await withBackoff(fetch, wait)('https://a.test')).text()).toBe('here')
   expect(waited).toEqual([1_000, 2_000])
+})
+
+test('so is an answer that says "not now" with status 200, and only what comes after it is kept', async () => {
+  const { waited, wait } = waits()
+  const asked = answers(new Response('', { headers: { reason: '16' } }), new Response('here'))
+  const fetch = withMemory(withBackoff(withBusy(asked, ({ headers }) => headers.has('reason')), wait))
+  for (const _ of [1, 2]) expect(await (await fetch('https://a.test')).text()).toBe('here')
+  expect(waited).toEqual([1_000])
 })
 
 test('each further try has an address of its own, and nothing else changes', async () => {
@@ -119,6 +127,18 @@ test('an asker who leaves stops waiting, and the others still get the answer', a
   expect(asked.mock.calls[0]![1]).not.toHaveProperty('signal')
 })
 
+test('an answer that breaks off is asked for anew, and one that came whole keeps its status and headers', async () => {
+  const half = new ReadableStream({
+    start: controller => controller.enqueue(new TextEncoder().encode('{"title":"Moo')),
+    pull: controller => controller.error(TypeError('network error')),
+  })
+  const fetch = withMemory(answers(new Response(half), Response.json({ title: 'Moon' }, { status: 201, headers: { reason: '1' } })))
+  await expect(fetch('https://a.test')).rejects.toThrow('network error')
+  const whole = await fetch('https://a.test')
+  expect([whole.status, whole.headers.get('reason'), await whole.json()]).toEqual([201, '1', { title: 'Moon' }])
+  expect((await withMemory(answers(new Response(null, { status: 204 })))('https://a.test')).status).toBe(204)
+})
+
 test('only so many answers are kept, the oldest go first', async () => {
   const asked = vi.fn(async (input: RequestInfo | URL) => new Response(String(input as string)))
   const fetch = withMemory(asked, { most: 2 })
@@ -130,13 +150,13 @@ test('a request that hangs is made anew once an ask would have given it up, and 
   vi.useFakeTimers()
   try {
     const asked = vi.fn((): Promise<Response> => asked.mock.calls.length === 1 ? new Promise(() => {}) : new Promise(resolve => { setTimeout(resolve, ASK_BOUND_MS - 1, new Response('here')) }))
-    const fetch = withMemory(asked, { keepMs: 1_000 })
+    const fetch = withMemory(asked)
     void fetch('https://a.test')
     await vi.advanceTimersByTimeAsync(ASK_BOUND_MS + 1)
     const second = fetch('https://a.test')
     await vi.advanceTimersByTimeAsync(ASK_BOUND_MS)
     expect(await (await second).text()).toBe('here')
-    await vi.advanceTimersByTimeAsync(900)
+    await vi.advanceTimersByTimeAsync(9 * 60_000)
     expect(await (await fetch('https://a.test')).text()).toBe('here')
     expect(asked).toHaveBeenCalledTimes(2)
   } finally {

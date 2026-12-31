@@ -7,7 +7,7 @@ import type { LibraryCopies } from './library.ts'
 
 import { createSchema, createYoga } from 'graphql-yoga'
 
-import { liveAnswers, withBackoff, withDirectFetch, withMemory } from '../../fanout/index.ts'
+import { liveAnswers, withBackoff, withBusy, withDirectFetch, withMemory } from '../../fanout/index.ts'
 import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
 import { GENRES } from '../sources/genres.ts'
 import { createAccounts } from './accounts.ts'
@@ -39,7 +39,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
 }) => {
   const country = viewerCountry()
   const fetches = new Map(sources.map(source => [source, {
-    fetch: withMemory(withBackoff(withDirectFetch(page.relayFetch, browserFetch, source.isDirect ?? (() => false)))),
+    fetch: withMemory(withBackoff(withBusy(withDirectFetch(page.relayFetch, browserFetch, source.isDirect ?? (() => false)), source.isBusy ?? (() => false)))),
     ownFetch: withMemory(page.ownFetch),
     accountFetch: ((...request) => page.accountFetch(source.origin.id, ...request)) as Fetch,
   }]))
