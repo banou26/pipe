@@ -85,6 +85,25 @@ test('two entries are joined by hand, and parted again', async ({ page }) => {
   await expect(rows).toHaveCount(2)
   await page.reload()
   await expect(rows).toHaveCount(2)
+  await page.getByRole('button', { name: 'More at GOG' }).last().click()
+  await page.getByRole('button', { name: 'Separate' }).click()
+  await expect(rows).toHaveCount(1)
+})
+
+test('Undo parts what was joined, and its line leaves with the press', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/game/gog:2')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Join with' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Join with' })
+  await dialog.getByRole('searchbox').fill('knight 7')
+  await dialog.getByRole('checkbox', { name: 'Knight 7' }).check()
+  await dialog.getByRole('button', { name: 'Join' }).click()
+  const [rows, line] = [page.locator('.store-rows > li'), page.locator('.toasts p')]
+  await expect(rows).toHaveCount(2)
+  await line.getByRole('button', { name: 'Undo' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(line).toHaveCount(0)
 })
 
 test('a search shows what it finds, and a store that needs the extension asks for it', async ({ page }) => {
@@ -164,6 +183,9 @@ test('a list goes on as one scrolls, and stands where it was when one comes back
   await page.goBack()
   await expect(last).toBeInViewport()
   expect(await page.evaluate(() => scrollY)).toBe(before)
+  // A ring around it would tell somebody with a mouse nothing.
+  await page.waitForTimeout(200)
+  await expect(last).not.toBeFocused()
 })
 
 test('the words over a list change what it shows, and the address says so', async ({ page }) => {
@@ -172,6 +194,9 @@ test('the words over a list change what it shows, and the address says so', asyn
   const browse = page.getByRole('navigation').getByRole('link', { name: 'Browse' })
   await browse.click()
   await expect(browse).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(page).toHaveURL(/\/browse\?pages=2$/)
   await page.getByLabel('Price').selectOption('Free')
   await expect(page).toHaveURL(/\/browse\?price=free$/)
   await page.getByRole('button', { name: 'GOG' }).click()

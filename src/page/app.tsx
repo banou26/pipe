@@ -35,8 +35,7 @@ const Header = () => (
 )
 
 export const App = ({ known }: { known: PlacesQuery }) => {
-  const [path] = useLocation()
-  useScrollMemory(path)
+  useScrollMemory()
   return (
     <PlacesContext.Provider value={placesOf(known)}>
       <Header />
