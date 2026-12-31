@@ -2,11 +2,12 @@ import type { GamePageInput } from '../../generated/graphql.ts'
 
 import { useState } from 'preact/hooks'
 
+import { readChoices } from '../choices.ts'
 import { SORTS } from '../games.ts'
 import { useLive } from '../live.ts'
 import { ConnectStores, useAccounts } from '../parts/account.tsx'
 import { EmptyCell, GameCell } from '../parts/cell.tsx'
-import { Shelf, StoreShelf } from '../parts/shelf.tsx'
+import { PLACES, Shelf, StoreShelf } from '../parts/shelf.tsx'
 import { LIBRARY } from '../questions.ts'
 import { useTitle } from '../title.ts'
 
@@ -22,33 +23,34 @@ const YourGames = () => {
   const { data } = useLive(LIBRARY, {})
   const accounts = useAccounts()
   const games = data?.library.games.filter(({ isHidden }) => !isHidden) ?? []
-  const isAsking = !data || data.library.sources.some(({ state }) => state === 'PENDING')
+  // Whoever has chosen nothing yet has no games to wait for.
+  const isAsking = data ? data.library.sources.some(({ state }) => state === 'PENDING') : readChoices() !== ''
+  const connect = !isAsking && !accounts.some(({ isLinked }) => isLinked) && <ConnectStores />
   if (games.length || isAsking) {
     return (
-      <Shelf title="Your games" href="/library">
-        {!games.length && Array.from({ length: 8 }, (_, index) => <EmptyCell key={index} />)}
-        {games.sort((one, other) => Number(other.isOwned) - Number(one.isOwned) || SORTS.title.compare(one, other)).slice(0, 36).map(game => <GameCell key={game.uri} game={game} />)}
-      </Shelf>
+      <>
+        <Shelf title="Your games" href="/library">
+          {!games.length && PLACES.map((_, index) => <EmptyCell key={index} />)}
+          {games.sort((one, other) => Number(other.isOwned) - Number(one.isOwned) || SORTS.title.compare(one, other)).slice(0, 36).map(game => <GameCell key={game.uri} game={game} />)}
+        </Shelf>
+        {connect}
+      </>
     )
   }
-  if (!accounts.length || accounts.some(({ isLinked }) => isLinked)) return null
-  return (
-    <section class="shelf">
-      <header><h2>Your games</h2></header>
-      <ConnectStores />
-    </section>
-  )
+  return connect && <section class="shelf"><header><h2>Your games</h2></header>{connect}</section>
 }
 
 export const Home = () => {
   useTitle()
-  const [shown, setShown] = useState<Record<string, string[]>>({})
+  /** What stands in each shelf, from the first one on. */
+  const [set, setSet] = useState<string[][]>([])
   return (
     <main>
       <h1 class="unseen">Home</h1>
       <YourGames />
       {SHELVES.map((shelf, index) => (
-        <StoreShelf key={shelf.title} {...shelf} above={SHELVES.slice(0, index).flatMap(({ title }) => shown[title] ?? [])} onShow={uris => setShown(shown => ({ ...shown, [shelf.title]: uris }))} />
+        <StoreShelf key={shelf.title} {...shelf} above={set.length < index ? undefined : set.slice(0, index).flat()}
+          onSet={uris => setSet(set => set.length > index ? set : [...set, uris])} />
       ))}
     </main>
   )

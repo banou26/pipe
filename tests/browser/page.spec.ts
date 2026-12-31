@@ -1,5 +1,5 @@
 // What a person does with the page itself: its fields, windows, menus and rows.
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
@@ -10,6 +10,26 @@ const more = (page: Page) => page.getByRole('button', { name: 'More', exact: tru
 const rowsOf = (page: Page) => page.locator('.store-rows > li')
 const noAnswer = (page: Page, which: RegExp) =>
   page.route(url => /^\/(relay|own|account)$|^\/games/.test(url.pathname) && which.test(decodeURIComponent(url.href)), route => route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'down' }))
+
+/** Notes from the start each game that leaves its place in a shelf. */
+const watchShelves = async (page: Page) => {
+  const moves: string[] = []
+  await page.exposeFunction('note', (move: string) => { moves.push(move) })
+  await page.addInitScript(() => {
+    const places = new Map<string, number>()
+    const look = () => {
+      for (const row of document.querySelectorAll('.shelf-row')) {
+        const shelf = row.closest('section')!.getAttribute('aria-label')
+        const cells = [...row.children].map(cell => cell.getAttribute('href'))
+        cells.forEach((href, place) => { if (href && !places.has(`${shelf} ${href}`)) places.set(`${shelf} ${href}`, place) })
+        for (const [game, place] of places) if (game.startsWith(`${shelf} /`) && `${shelf} ${cells[place]}` !== game) void (globalThis as unknown as { note: (move: string) => void }).note(game)
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  return moves
+}
 
 const openJoin = async (page: Page) => {
   await page.goto('/game/gog:2')
@@ -186,22 +206,166 @@ test('Undo brings back a store that was separated, also the one the address name
   await expect(rowsOf(page)).toHaveCount(3)
 })
 
+for (const isSlow of [false, true]) {
+  test(`a game that stands in a shelf stays there, ${isSlow ? 'also when a slow store has it for the shelf above' : 'since a shelf waits for the one above'}`, async ({ page }) => {
+    // Lanterns is on sale at Steam, and stands in the shelf above once Steam has told what is popular.
+    const { release } = await openStores(page, { more: [DEAR, ...many('Deck', 500, 40, () => ({ steam: [9] }))], hold: /IStoreQueryService(?!.*price_filters)/ })
+    const moves = await watchShelves(page)
+    await page.goto('/')
+    const [popular, onSale] = ['Popular', 'On sale'].map(name => page.getByRole('region', { name })) as [Locator, Locator]
+    await expect(popular.getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+    await expect(onSale.locator('.cell-empty')).toHaveCount(8)
+    if (isSlow) await expect(onSale.getByRole('link', { name: 'Lanterns' })).toBeVisible()
+    release()
+    await expect(popular.getByRole('link', { name: 'Lanterns' })).toBeVisible()
+    await expect(onSale.locator('.cell-title').filter({ hasText: /^(Dear Game|Lanterns)$/ })).toHaveCount(isSlow ? 2 : 1)
+    await expect(onSale.locator('.cell')).toHaveCount(isSlow ? 2 : 1)
+    await expect(page.locator('.cell-empty')).toHaveCount(0)
+    expect(moves).toEqual([])
+  })
+}
+
+test('a shelf that no store fills says so, and fills when they are asked again', async ({ page }) => {
+  await openStores(page)
+  let isDown = true
+  await page.route(url => url.hostname !== 'localhost' || url.pathname === '/relay', route => isDown ? route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'down' }) : route.fallback())
+  await page.goto('/')
+  const popular = page.getByRole('region', { name: 'Popular' })
+  await expect(popular).toContainText('No answer')
+  isDown = false
+  await popular.getByRole('button', { name: 'Retry' }).click()
+  await expect(popular.getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+  await expect(popular).not.toContainText('No answer')
+})
+
 test('a shelf stands where it was when one comes back, and one with room to spare has no arrows', async ({ page }) => {
   await openStores(page, { more: [DEAR] })
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'On sale' }).getByRole('link', { name: 'Dear Game' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'On sale' }).getByRole('button')).toHaveCount(0)
-  const popular = page.getByRole('region', { name: 'Popular' })
-  const left = () => popular.locator('.shelf-row').evaluate(row => row.scrollLeft)
-  await popular.getByRole('button', { name: 'Next' }).click()
-  await expect.poll(left).toBeGreaterThan(1_000)
-  await page.waitForTimeout(500)
-  const before = await left()
+  // The first shelf has its games at once when one comes back, and the others a moment later.
+  const [popular, fresh] = ['Popular', 'New'].map(name => page.getByRole('region', { name })) as [Locator, Locator]
+  const left = (shelf: Locator) => shelf.locator('.shelf-row').evaluate(row => row.scrollLeft)
+  const before: number[] = []
+  for (const shelf of [popular, fresh]) {
+    await shelf.getByRole('button', { name: 'Next' }).click()
+    await expect.poll(() => left(shelf)).toBeGreaterThan(1_000)
+    await page.waitForTimeout(500)
+    before.push(await left(shelf))
+  }
   await popular.getByRole('link').nth(9).click()
   await expect(page.getByRole('heading', { name: 'Stores' })).toBeVisible()
   await page.goBack()
   await expect(popular).toBeVisible()
-  await expect.poll(left).toBe(before)
+  for (const [index, shelf] of [popular, fresh].entries()) await expect.poll(() => left(shelf)).toBe(before[index])
+})
+
+test('a shelf has arrows only where its window cuts it off', async ({ page }) => {
+  await openStores(page, { library: [1, 100, 101, 102, 103, 104] })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await expect(page.getByRole('button', { name: 'Owned 6' })).toBeVisible()
+  await page.getByRole('link', { name: 'Home' }).click()
+  const own = page.getByRole('region', { name: 'Your games' })
+  await expect(own.locator('.cell')).toHaveCount(6)
+  for (const [width, arrows] of [[1920, 0], [1280, 2]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(own.getByRole('button')).toHaveCount(arrows)
+  }
+})
+
+test('whoever comes back to a list with the keyboard is at the game they left it by, and finds no place empty', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/browse')
+  await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
+  const knight = page.locator('.grid').getByRole('link', { name: /^Knight 7 / })
+  await knight.focus()
+  await page.evaluate(() => {
+    document.body.dataset['empty'] = '0'
+    new MutationObserver(() => { if (document.querySelector('.cell-empty')) document.body.dataset['empty'] = '1' }).observe(document.body, { childList: true, subtree: true })
+  })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Knight 7')
+  await page.goBack()
+  await expect(knight).toBeFocused()
+  await expect(knight).toBeInViewport()
+  await expect(page.locator('.grid')).toHaveAttribute('aria-busy', 'false')
+  await expect(knight).toBeFocused()
+  expect(await page.evaluate(() => document.body.dataset['empty'])).toBe('0')
+})
+
+test('a list that is loaded again stands where it was, and another one at the same address starts at its top', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/browse?store=gog,itch')
+  const cells = page.locator('.grid').getByRole('link')
+  const top = () => page.evaluate(() => scrollY)
+  await expect(cells).toHaveCount(71)
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(cells).toHaveCount(122)
+  await page.evaluate(() => scrollTo(0, 3_000))
+  await expect.poll(top).toBe(3_000)
+  await page.reload()
+  await expect(cells).toHaveCount(122)
+  await expect.poll(top).toBe(3_000)
+  // Playwright's own press scrolls first to a link that is in sight already.
+  await page.getByRole('banner').getByRole('link', { name: 'Browse' }).dispatchEvent('click')
+  await expect(page).toHaveURL(/\/browse$/)
+  await expect.poll(top).toBe(0)
+  await page.goBack()
+  await expect.poll(top).toBe(3_000)
+})
+
+test('an address with words that Pipe does not know shows the whole list', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/browse?sort=rating&price=low&system=amiga')
+  await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
+})
+
+test('a picture that somebody looks at stays when another store brings its own', async ({ page }) => {
+  const { release } = await openStores(page, { hold: /api\.gog\.com/ })
+  await page.goto('/game/steam:9001')
+  await page.getByRole('button', { name: 'Screenshot 1', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const picture = dialog.getByRole('img', { name: 'Screenshot 1' })
+  const before = await picture.getAttribute('src')
+  release()
+  await expect(page.locator('.pictures img[src*="gog-statics"]').first()).toBeAttached()
+  await expect(picture).toHaveAttribute('src', before!)
+  await expect(dialog).toContainText('2 / 2')
+})
+
+test('whoever follows a game before a store is connected still finds the stores to connect', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/game/gog:2')
+  await page.getByRole('button', { name: 'Follow' }).click()
+  const connect = page.getByRole('button', { name: /^Connect/ })
+  await page.getByRole('link', { name: 'Library' }).click()
+  await expect(page.locator('main').getByRole('link', { name: 'Harbor' })).toBeVisible()
+  await expect(connect).toHaveCount(3)
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Your games' }).getByRole('link', { name: 'Harbor' })).toBeVisible()
+  await expect(connect).toHaveCount(3)
+  await connect.first().click()
+  await expect(connect).toHaveCount(0)
+})
+
+test('the library shows the games of one store alone, and a page the needs of one system', async ({ page }) => {
+  await openStores(page)
+  for (const game of ['gog:2', 'steam:9003']) {
+    await page.goto(`/game/${game}`)
+    await page.getByRole('button', { name: 'Follow' }).click()
+    await expect(page.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.goto('/library')
+  const games = page.locator('main .grid').getByRole('link')
+  await expect(games).toHaveText([/Harbor/, /Lanterns/])
+  await page.getByRole('group', { name: 'Stores' }).getByRole('button', { name: 'Steam' }).click()
+  await expect(games).toHaveText([/Lanterns/])
+  await page.goto('/game/gog:2')
+  await page.getByRole('button', { name: 'Windows' }).click()
+  await expect(page.locator('.needs')).toContainText('Windows 7 / 8 / 10')
+  await page.getByRole('button', { name: 'macOS' }).click()
+  await expect(page.locator('.needs')).toContainText('OS X 10.10 or later')
 })
 
 test('no page is wider than its window', async ({ page }) => {
@@ -263,6 +427,14 @@ for (const width of [768, 1440]) {
 
 test.describe('a small phone', () => {
   test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true })
+
+  test('the head leads to every page', async ({ page }) => {
+    await openStores(page)
+    await page.goto('/game/gog:2')
+    const head = page.getByRole('banner')
+    for (const name of ['pipe', 'Browse', 'Library', 'Search', 'Settings']) await expect(head.getByRole('link', { name })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  })
 
   test('long prices stay inside the window and their cells', async ({ page }) => {
     await openStores(page, { more: [DEAR] })

@@ -10,7 +10,7 @@ import { unique } from './merge.ts'
 
 /** How often a page is told of news while many answers arrive. */
 const BATCH_MS = 60
-/** How long a search waits for all of its stores before it shows what it has, the closest title first. */
+/** How long the slower sources of a question have, once the first is through, before it goes on without them. */
 export const HOLD_MS = 1_500
 /** For how long whoever comes back to a search finds its games where they stood. */
 const PLACES_MS = 10 * 60_000
@@ -37,14 +37,22 @@ export const createQuestions = ({ store, sources, contextOf }: {
   sources: readonly Source[]
   contextOf: (source: Source, signal: AbortSignal) => SourceContext
 }) => {
-  /** The answers of a question put to several sources. What `start` gives back reads them, again whenever the store or an ask changes. */
-  const live = <Answer>(signal: AbortSignal, start: (fanout: Fanout, wake: () => void) => () => Answer | undefined) => liveAnswers<Answer>(wake => {
-    const fanout = openFanout(wake)
+  /**
+   * The answers of a question put to several sources. What `start` gives back reads them, again whenever the store or an ask
+   * changes. `isReady` says whether every source has answered or had the time for it.
+   */
+  const live = <Answer>(signal: AbortSignal, start: (fanout: Fanout, isReady: () => boolean) => () => Answer | undefined) => liveAnswers<Answer>(wake => {
+    let isLate = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const fanout: Fanout = openFanout(() => {
+      if ([...fanout.states.values()].some(({ state }) => state !== 'pending')) timer ??= setTimeout(() => { isLate = true; wake() }, HOLD_MS)
+      wake()
+    })
     const stop = store.onChange(wake)
-    return { read: start(fanout, wake), close: () => { stop(); fanout.close() } }
+    return { read: start(fanout, () => isLate || fanout.settled()), close: () => { clearTimeout(timer); stop(); fanout.close() } }
   }, { signal, batchMs: () => BATCH_MS })
 
-  const game = (uri: string, signal: AbortSignal) => live<GameAnswer>(signal, fanout => () => {
+  const game = (uri: string, signal: AbortSignal) => live<GameAnswer>(signal, (fanout, isReady) => () => {
     const found = store.game(uri)
     for (const source of sources) {
       for (const id of source.game && source.asksFor?.([...new Set([uri, ...found?.ids ?? []])]) || []) {
@@ -54,7 +62,7 @@ export const createQuestions = ({ store, sources, contextOf }: {
       }
     }
     // A store that no id leads to can still have the game, under its name.
-    for (const source of found && fanout.settled() ? sources : []) {
+    for (const source of found && isReady() ? sources : []) {
       if (!source.gamePage || !source.origin.isStore || found!.ids.some(id => id.startsWith(`${source.origin.id}:`))) continue
       void fanout.ask(`${source.origin.id} "${found!.title}"`, async left => {
         store.put(source, (await source.gamePage!({ search: found!.title, page: 1 }, contextOf(source, left)))?.games ?? [])
@@ -63,40 +71,41 @@ export const createQuestions = ({ store, sources, contextOf }: {
     return { game: found, sources: sourcesOf(fanout) }
   })
 
+  /** What each store gave last for each page of a list. Whoever comes back to it, or goes a page on, finds that at once. */
+  const given = new Map<string, { uris: string[], hasMore: boolean }>()
   /** What each search has shown last, in that order. */
   const searches = new Map<string, { at: number, uris: (string | undefined)[] }>()
 
-  const gamePage = ({ pages, origins, ...question }: GamePageInput, signal: AbortSignal) => live<GamePage>(signal, (fanout, wake) => {
+  const gamePage = ({ pages, origins, ...question }: GamePageInput, signal: AbortSignal) => live<GamePage>(signal, (fanout, isReady) => {
     const { search } = question
     const asked = sources.filter(({ origin, gamePage }) => gamePage && (!origins || origins.includes(origin.id)))
     const numbers = Array.from({ length: pages ?? 1 }, (_, index) => index + 1)
-    const found = new Map<string, { uris: string[], hasMore: boolean }>()
-    const key = (source: Source, page: number) => `${source.origin.id} ${page}`
+    const key = (source: Source, page: number) => `${source.origin.id} ${JSON.stringify({ ...question, origins, page })}`
     const searchKey = JSON.stringify([search, origins])
     const before = searches.get(searchKey)
     if (before && before.at < Date.now() - PLACES_MS) searches.delete(searchKey)
-    // One page more is a question of its own. What the pages before it said is at hand, but not yet at its first answer.
-    let held = Boolean(search) || numbers.length > 1
-    setTimeout(() => { held = false; wake() }, HOLD_MS)
 
     for (const source of asked) {
       for (const page of numbers) {
         void fanout.ask(key(source, page), async left => {
-          const answer = await source.gamePage!({ ...question, page }, contextOf(source, left))
-          if (!answer) return
-          store.put(source, answer.games)
-          found.set(key(source, page), { uris: answer.games.map(({ uri }) => uri), hasMore: answer.hasMore })
+          const { games, hasMore } = await source.gamePage!({ ...question, page }, contextOf(source, left)) ?? { games: [], hasMore: false }
+          store.put(source, games)
+          given.delete(key(source, page))
+          const there = new Set(asked.flatMap(source => numbers.flatMap(page => given.get(key(source, page))?.uris ?? [])).map(uri => store.game(uri)?.uri))
+          // A game that another store brought before stays in the place it has there.
+          given.set(key(source, page), { uris: games.map(({ uri }) => uri).filter(uri => !there.has(store.game(uri)?.uri)), hasMore })
         })
       }
     }
 
     return () => {
-      if (held && !fanout.settled()) return undefined
+      // The closest title comes first, so a search shows nothing before that is known.
+      if (search && !isReady()) return undefined
       const distance = (uri: string | undefined) => closeness(store.game(uri ?? '')?.title ?? '', search ?? '')
       const places = numbers.flatMap(page => {
         // A shelf keeps the places of a store that is still out. Nobody knows how many games a search will find.
-        const isOut = (source: Source) => !search && fanout.states.get(key(source, page))?.state === 'pending'
-        const uris = interleave(asked.map(source => found.get(key(source, page))?.uris ?? Array<undefined>(isOut(source) ? PAGE_SIZE : 0).fill(undefined)))
+        const isOut = (source: Source) => !search && fanout.states.get(key(source, page))?.state === 'pending' && given.get(key(source, page - 1))?.hasMore !== false
+        const uris = interleave(asked.map(source => given.get(key(source, page))?.uris ?? Array<undefined>(isOut(source) ? PAGE_SIZE : 0).fill(undefined)))
         return search ? uris.sort((one, other) => distance(one) - distance(other)) : uris
       })
       // What a search has shown keeps its place, and what comes late goes behind it.
@@ -105,7 +114,8 @@ export const createQuestions = ({ store, sources, contextOf }: {
       const games = shown.flatMap(uri => uri ? store.game(uri) ?? [] : [null])
       return {
         games: unique(games, game => game?.uri ?? Symbol()).filter(game => !game?.isHidden),
-        hasMore: asked.some(source => found.get(key(source, numbers.length))?.hasMore),
+        hasMore: asked.some(source => given.get(key(source, numbers.length))?.hasMore),
+        isReady: isReady(),
         sources: sourcesOf(fanout),
       }
     }

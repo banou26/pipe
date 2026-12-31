@@ -272,6 +272,8 @@ type GamePage {
   games: [Game]!
   """Whether a source has a further page."""
   hasMore: Boolean!
+  """Whether every source has answered or had the time for it."""
+  isReady: Boolean!
   sources: [SourceAnswer!]!
 }
 

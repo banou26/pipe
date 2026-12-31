@@ -35,6 +35,22 @@ test('the page stands before its worker has come, and nothing moves when it does
   expect(await topOf(page, '.grid')).toBe(top)
 })
 
+for (const width of [1280, 390]) {
+  test(`at ${width} the first page of somebody new keeps its places when the worker comes`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await openStores(page)
+    const release = await holdWorker(page)
+    await page.goto('/')
+    const popular = page.getByRole('region', { name: 'Popular' })
+    await expect(popular).toBeVisible()
+    const top = (await popular.boundingBox())!.y
+    release()
+    await expect(page.getByRole('button', { name: /^Connect/ })).toHaveCount(3)
+    await expect(popular.getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+    expect((await popular.boundingBox())!.y).toBe(top)
+  })
+}
+
 test('a genre in the address is chosen once the worker has named it', async ({ page }) => {
   await openStores(page)
   const release = await holdWorker(page)

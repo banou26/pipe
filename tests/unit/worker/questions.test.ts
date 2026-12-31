@@ -107,12 +107,39 @@ test('a store no id leads to is asked for the title, once the others are through
   expect(asked).toHaveBeenCalledTimes(1)
 })
 
+test('a store that only the title leads to is not kept waiting by a slow place', async () => {
+  const itch = vi.fn(async () => ({ games: [row('itch:a.moon', 'Moon')], hasMore: false }))
+  const { questions, abort } = setup([
+    source('gog', { game: async function* (id) { yield row(id, 'Moon') } }),
+    source('gamesdb', { asksFor: ids => ids.filter(id => id.startsWith('gog:')), game: none(20_000) }, false),
+    source('itch', { gamePage: itch }),
+  ])
+  const given = await within(HOLD_MS - 100, questions.game('gog:1', abort.signal))
+  expect(itch).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(400)
+  expect(given.at(-1)).toMatchObject({ game: { listings: [{ origin: 'gog' }, { origin: 'itch' }] }, sources: [{ state: 'ANSWERED' }, { origin: 'gamesdb', state: 'PENDING' }, { state: 'ANSWERED' }] })
+})
+
 test('a list takes one game of each store in turn, with a game in both once', async () => {
   const { questions, abort } = setup([shop('gog', [['One', 'Shared', 'Three']]), shop('itch', [['Uno', 'Dos', 'Tres', 'Shared']], 50)])
   const answers = await within(400, questions.gamePage({}, abort.signal))
   expect(titles(answers.at(-1)!)).toEqual(['One', 'Uno', 'Shared', 'Dos', 'Three', 'Tres'])
+  expect(answers.at(-1)!.isReady).toBe(true)
   expect(answers.at(-1)!.games[2]!.listings.map(({ uri }) => uri)).toEqual(['gog:shared', 'itch:shared'])
   expect(answers.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'ANSWERED' }])
+})
+
+test('a game that a second store brings too stays where it stands, and stands there again for whoever comes back', async () => {
+  const { questions, abort } = setup([shop('gog', [['Shared', 'One', 'Two']], 300), shop('itch', [['Shared', 'Uno']], 100), shop('steam', [['Eins', 'Shared']], 200)])
+  const given = (await within(1_000, questions.gamePage({}, abort.signal))).map(titles)
+  const places = given.map(titles => titles.indexOf('Shared')).filter(place => place >= 0)
+  expect(new Set(places)).toEqual(new Set([1]))
+  expect(given.at(-1)).toEqual(['One', 'Shared', 'Eins', 'Two', 'Uno'])
+  for (const again of await within(1_000, questions.gamePage({}, abort.signal))) expect(titles(again)).toEqual(given.at(-1))
+  // The list of one store alone never lacks what another one has too.
+  const alone = (await within(1_000, questions.gamePage({ origins: ['gog'] }, abort.signal))).map(titles)
+  expect(alone.at(-1)).toEqual(['Shared', 'One', 'Two'])
+  for (const titles of alone) expect(['_', 'Shared']).toContain(titles[0])
 })
 
 test('a shelf keeps the places of a store that is still out, so that nothing moves when it answers', async () => {
@@ -122,6 +149,10 @@ test('a shelf keeps the places of a store that is still out, so that nothing mov
   expect(titles(given.at(-1)!).slice(0, 5)).toEqual(['One', '_', 'Two', '_', '_'])
   expect(given.at(-1)!.games).toHaveLength(2 + PAGE_SIZE)
   expect(given.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'PENDING' }])
+  // A store has some time to answer, and what is shown by then is as good as whole.
+  expect(given.at(-1)!.isReady).toBe(false)
+  await vi.advanceTimersByTimeAsync(HOLD_MS)
+  expect(given.at(-1)).toMatchObject({ isReady: true, sources: [{ state: 'ANSWERED' }, { state: 'PENDING' }] })
   await vi.advanceTimersByTimeAsync(5_000)
   expect(titles(given.at(-1)!)).toEqual(['One', 'Uno', 'Two', 'Dos'])
 })
@@ -141,6 +172,14 @@ test('a search waits for its stores a moment, and what comes after that goes beh
   expect(titles(answers.at(-1)!)).toEqual(['Moonlight', 'Sun', 'Moon', 'Moonrise'])
 })
 
+test('the time for the slower stores begins with the first answer, so that a slow start leaves none of them out', async () => {
+  const { questions, abort } = setup([shop('gog', [['Moon']], 3_000), shop('itch', [['Moonrise']], 3_000 + HOLD_MS - 100), shop('steam', [['Moonlight']], 3_000 + HOLD_MS + 500)])
+  const given = await within(3_000 + HOLD_MS - 50, questions.gamePage({ search: 'moon' }, abort.signal))
+  expect(given).toEqual([])
+  await vi.advanceTimersByTimeAsync(200)
+  expect(given.map(titles)).toEqual([['Moon', 'Moonrise']])
+})
+
 test('a further page is added at the end, and there is more while one store has more', async () => {
   const stores = [shop('gog', [['One'], ['Two'], ['Three']]), shop('itch', [['Uno', 'Dos']])]
   const { questions, abort } = setup(stores)
@@ -152,12 +191,25 @@ test('a further page is added at the end, and there is more while one store has 
   expect([first.hasMore, second.hasMore, third.hasMore]).toEqual([true, true, false])
 })
 
-test('a further page takes nothing away that is shown, while its stores are asked anew', async () => {
-  const { questions, abort } = setup([shop('gog', [['One', 'Two'], ['Five']], 300), shop('itch', [['Uno', 'Dos'], ['Cinco']], 400)])
-  const [first] = (await within(1_000, questions.gamePage({ pages: 1 }, abort.signal))).slice(-1)
-  const further = await within(1_000, questions.gamePage({ pages: 2 }, abort.signal))
-  expect(titles(first!)).toEqual(['One', 'Uno', 'Two', 'Dos'])
-  expect(further.map(titles)).toEqual([['One', 'Uno', 'Two', 'Dos', 'Five', 'Cinco']])
+test('a further page takes nothing away that is shown, and keeps places for the stores that have one', async () => {
+  const { questions, abort } = setup([shop('gog', [['One', 'Two'], ['Five']], 300), shop('itch', [['Uno', 'Dos'], ['Cinco']], 400), shop('steam', [['Eins']])])
+  const shown = ['One', 'Uno', 'Eins', 'Two', 'Dos']
+  expect(titles((await within(1_000, questions.gamePage({ pages: 1 }, abort.signal))).at(-1)!)).toEqual(shown)
+  const further = (await within(1_000, questions.gamePage({ pages: 2 }, abort.signal))).map(titles)
+  expect(further[0]).toEqual([...shown, ...Array(2 * PAGE_SIZE).fill('_')])
+  expect(further.map(titles => titles.slice(0, 5))).toEqual(further.map(() => shown))
+  expect(further.at(-1)).toEqual([...shown, 'Five', 'Cinco'])
+})
+
+test('whoever comes back to a list finds all of it at once, while its stores are asked anew', async () => {
+  const { questions, abort } = setup([shop('gog', [['One', 'Two']], 300), shop('itch', [['Uno']], 5_000), source('narrow', { gamePage: async () => { await wait(300); return null } })])
+  await within(6_000, questions.gamePage({ sort: 'NEW' }, abort.signal))
+  const [back] = await within(100, questions.gamePage({ sort: 'NEW' }, abort.signal))
+  expect(titles(back!)).toEqual(['One', 'Uno', 'Two'])
+  expect(back!.sources.map(({ state }) => state)).toEqual(['PENDING', 'PENDING', 'PENDING'])
+  // Another list is another question.
+  const [other] = await within(100, questions.gamePage({ sort: 'POPULAR' }, abort.signal))
+  expect(titles(other!)).toEqual(Array(3 * PAGE_SIZE).fill('_'))
 })
 
 test('what a search has shown keeps its place on a further page', async () => {
