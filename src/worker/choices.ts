@@ -52,10 +52,10 @@ export const follow = (kept: Kept, entries: readonly GameRow[], on: boolean, now
 export const hide = (kept: Kept, uris: readonly string[], on: boolean, now = Date.now()) =>
   say(kept, Object.fromEntries(uris.map(uri => [`hide ${uri}`, { on }])), now)
 
-/** These entries are one game, whatever was said of any two of them. */
+/** These entries are one game, whatever was said of any two of them. Every pair is said, so that one can leave alone. */
 export const join = (kept: Kept, uris: readonly string[], now = Date.now()) =>
   say(kept, Object.fromEntries(uris.flatMap((one, index) => uris.slice(index + 1).flatMap(other => [
-    ...index ? [] : [[pairKey('same', one, other), { on: true }]],
+    [pairKey('same', one, other), { on: true }],
     ...kept[pairKey('apart', one, other)] ? [[pairKey('apart', one, other), { on: false }]] : [],
   ]))), now)
 

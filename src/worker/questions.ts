@@ -1,11 +1,12 @@
 import type { AskState, Fanout } from '../../fanout/index.ts'
-import type { AnswerState, Game, GamePage, GamePageInput, Library, SourceAnswer } from '../generated/schema/types.generated.ts'
+import type { Account, AnswerState, Game, GamePage, GamePageInput, Library } from '../generated/schema/types.generated.ts'
 import type { GameRow, Source, SourceContext } from '../sources/types.ts'
+import type { Accounts } from './accounts.ts'
 import type { Store } from './store.ts'
 
 import { createWakes, liveAnswers, openFanout } from '../../fanout/index.ts'
+import { titleKey } from './identity.ts'
 import { unique } from './merge.ts'
-import { titleKey } from './same-name.ts'
 
 /** How often a page is told of news while many answers arrive. */
 const BATCH_MS = 60
@@ -31,8 +32,9 @@ const closeness = (title: string, search: string) => {
   return found === asked ? 0 : found.startsWith(asked) ? 1 : found.includes(asked) ? 2 : 3
 }
 
-export const createQuestions = ({ store, sources, contextOf }: {
+export const createQuestions = ({ store, accounts, sources, contextOf }: {
   store: Store
+  accounts: Pick<Accounts, 'of'>
   /** Those turned on now. */
   sources: () => readonly Source[]
   contextOf: (source: Source, signal: AbortSignal) => SourceContext
@@ -117,12 +119,24 @@ export const createQuestions = ({ store, sources, contextOf }: {
   const library = (signal: AbortSignal) => {
     const asked = sources().filter(source => source.library)
     const byOrigin = new Map(asked.map(source => [source.origin.id, source]))
-    const { fanout, answers } = live<Library, GameRow[]>(signal, (key, rows) => store.put(byOrigin.get(key)!, rows), ({ states }) => ({
-      games: store.games().filter(({ isOwned, isFollowed }) => isOwned || isFollowed),
-      sources: states().map(([origin, state]): SourceAnswer => ({ origin, state: answerState([state]) })),
-    }))
-    for (const source of asked) fanout.ask(source.origin.id, left => source.library!(contextOf(source, left)))
-    return answers
+    const askedFor = new Map<string, Account>()
+    return live<Library, GameRow[]>(signal, (key, rows) => store.put(byOrigin.get(key)!, rows), fanout => {
+      for (const source of asked) {
+        const account = accounts.of(source.origin.id)
+        // Whoever signs in while the library is open is asked for theirs.
+        if (account?.state !== 'SIGNED_IN' || askedFor.get(source.origin.id) === account) continue
+        askedFor.set(source.origin.id, account)
+        fanout.ask(source.origin.id, left => source.library!(contextOf(source, left)))
+      }
+      const byKey = new Map(fanout.states())
+      return {
+        games: store.games().filter(({ isOwned, isFollowed }) => isOwned || isFollowed),
+        sources: asked.map(({ origin }) => {
+          const state = accounts.of(origin.id)?.state ?? 'SIGNED_OUT'
+          return { origin: origin.id, state: state === 'SIGNED_IN' ? answerState([byKey.get(origin.id)!]) : state === 'CHECKING' ? 'PENDING' : state }
+        }),
+      }
+    }).answers
   }
 
   return { game, gamePage, library }

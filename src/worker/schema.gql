@@ -128,6 +128,8 @@ type Listing {
   url: Url!
   """The store's own title, which can name an edition."""
   title: String!
+  """When the store began to offer it, which can be years after its release."""
+  addedAt: Date
   """Null where the store tells no price."""
   price: Price
   rating: Rating
@@ -157,6 +159,7 @@ type Game {
   kind: GameKind!
   developers: [String!]!
   publishers: [String!]!
+  """The day it first came out anywhere."""
   releaseDate: Date
   """Sold or given before it is finished."""
   isUnfinished: Boolean!
@@ -217,7 +220,7 @@ input GamePageInput {
   sort: GameSort
   price: PriceFilter
   systems: [System!]
-  """One of `genres`."""
+  """The id of one of `genres`."""
   genre: String
   """The stores to ask, all of them when absent."""
   origins: [String!]
@@ -242,11 +245,13 @@ type Library {
 enum AccountState {
   SIGNED_IN
   SIGNED_OUT
-  """Not looked at yet, or a check is running."""
+  """Being looked at."""
   CHECKING
+  """The store did not say."""
+  FAILED
 }
 
-"""The person's account at a store, as far as this device knows."""
+"""The person's account at a store, on this device."""
 type Account {
   origin: String!
   state: AccountState!
@@ -258,10 +263,15 @@ type Download {
   url: Url!
 }
 
+type Genre {
+  id: String!
+  name: String!
+}
+
 type Query {
   origins: [Origin!]!
-  """The genres every store can filter by."""
-  genres: [String!]!
+  """Those every store can filter by."""
+  genres: [Genre!]!
 }
 
 type Subscription {
@@ -281,4 +291,6 @@ type Mutation {
   split(uri: String!): Boolean!
   """A fresh address for one part of a file. Null when the store gives none to this person."""
   download(file: String!, part: String!): Download
+  """Asks the store who is signed in, after a person signed in or out there."""
+  checkAccount(origin: String!): Account
 }

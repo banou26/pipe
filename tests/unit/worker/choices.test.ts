@@ -28,9 +28,9 @@ test('a new word counts even when this clock is behind the one before', () => {
 
 test('joining and splitting undo each other', () => {
   const joined = join({}, ['itch:a.b', 'gog:1', 'epic:2'], 1)
-  expect(pairs(joined)).toEqual({ joined: [['gog:1', 'itch:a.b'], ['epic:2', 'itch:a.b']], apart: [] })
+  expect(pairs(joined)).toEqual({ joined: [['gog:1', 'itch:a.b'], ['epic:2', 'itch:a.b'], ['epic:2', 'gog:1']], apart: [] })
   const parted = split(joined, 'itch:a.b', ['gog:1', 'epic:2'], 2)
-  expect(pairs(parted)).toEqual({ joined: [], apart: [['gog:1', 'itch:a.b'], ['epic:2', 'itch:a.b']] })
+  expect(pairs(parted)).toEqual({ joined: [['epic:2', 'gog:1']], apart: [['gog:1', 'itch:a.b'], ['epic:2', 'itch:a.b']] })
   expect(pairs(join(parted, ['gog:1', 'epic:2', 'itch:a.b'], 3)).apart).toEqual([])
 })
 

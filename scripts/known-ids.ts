@@ -1,0 +1,49 @@
+// Writes src/worker/known-ids.tsv, the table of which itch.io, GOG and Steam ids are one game, from Wikidata, whose data is
+// in the public domain (CC0): `npm run known-ids`.
+import { writeFileSync } from 'node:fs'
+
+const PROPERTIES = { P12813: 'itchId', P7294: 'itchUrl', P2725: 'gogSlug', P1733: 'steam' } as const
+type Field = (typeof PROPERTIES)[keyof typeof PROPERTIES]
+
+const query = `SELECT ?item ?property ?value WHERE {
+  { SELECT DISTINCT ?item WHERE { ?item wdt:P7294|wdt:P12813|wdt:P2725 [] } }
+  VALUES ?property { ${Object.keys(PROPERTIES).map(property => `wdt:${property}`).join(' ')} }
+  ?item ?property ?value .
+}`
+const response = await fetch(`https://query.wikidata.org/sparql?${new URLSearchParams({ query })}`, {
+  // Wikidata refuses a script that sends a browser's name.
+  headers: { accept: 'text/csv', 'user-agent': 'game-id-table/1.0' },
+})
+if (!response.ok) throw Error(`Wikidata answered ${response.status}`)
+
+const read: Record<Field, (value: string) => string | undefined> = {
+  itchId: value => /^\d+$/.exec(value)?.[0],
+  itchUrl: value => /^https?:\/\/([^./]+)\.itch\.io\/([^/?#]+)/.exec(value)?.slice(1).join('.').toLowerCase(),
+  gogSlug: value => /^game\/(\w+)$/.exec(value)?.[1],
+  steam: value => /^\d+$/.exec(value)?.[0],
+}
+const items = new Map<string, Record<Field, Set<string>>>()
+const claims = new Map<string, Set<string>>()
+for (const line of (await response.text()).trim().split(/\r?\n/).slice(1)) {
+  const [item, property, ...rest] = line.split(',') as [string, string, ...string[]]
+  const field = PROPERTIES[property.split('/').at(-1) as keyof typeof PROPERTIES]
+  const id = read[field](rest.join(',').replace(/^"|"$/g, ''))
+  if (!id) continue
+  const ids = items.get(item) ?? { itchId: new Set(), itchUrl: new Set(), gogSlug: new Set(), steam: new Set() }
+  ids[field].add(id)
+  items.set(item, ids)
+  claims.set(`${field} ${id}`, (claims.get(`${field} ${id}`) ?? new Set()).add(item))
+}
+
+// An id that two items claim, or one of two in an item, is as often wrong as right.
+const lines = [...items.values()].flatMap(ids => {
+  const [itchId, itchUrl, gogSlug, steam] = (['itchId', 'itchUrl', 'gogSlug', 'steam'] as const).map(field => {
+    const own = [...ids[field]].filter(id => claims.get(`${field} ${id}`)!.size === 1)
+    return own.length === 1 ? own[0]! : ''
+  })
+  return [itchId || itchUrl, gogSlug, steam].filter(Boolean).length > 1 ? [[itchId, itchUrl, gogSlug, steam].join('\t')] : []
+})
+if (lines.length < 9_000) throw Error(`Only ${lines.length} games, so something is missing`)
+
+writeFileSync(new URL('../src/worker/known-ids.tsv', import.meta.url), `${lines.sort().join('\n')}\n`)
+console.log(`${lines.length} games, ${lines.map(line => line.split('\t')).filter(([itchId, itchUrl, gogSlug]) => (itchId || itchUrl) && gogSlug).length} of them at itch.io and GOG`)

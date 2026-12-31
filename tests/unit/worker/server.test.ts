@@ -1,0 +1,175 @@
+import type { Account, Download, Game, GamePage, Library } from '../../../src/generated/schema/types.generated.ts'
+import type { GameRow, Source, SourceContext } from '../../../src/sources/types.ts'
+
+import { pipe, subscribe } from 'wonka'
+import { expect, test, vi } from 'vite-plus/test'
+
+import { createLiveClient } from '../../../fanout/page.ts'
+import { createServer } from '../../../src/worker/server.ts'
+
+type Answers = { game: Game | null, gamePage: GamePage, library: Library, accounts: Account[], download: Download | null, checkAccount: Account }
+
+const GAME = 'uri title isFollowed isHidden isOwned settled listings { uri }'
+const row = (uri: string, more: Partial<GameRow> = {}): GameRow => ({ uri, title: uri, listing: { url: 'https://store.test', price: { amount: 5, fullAmount: 5, currency: 'USD' } }, ...more })
+const shop = (id: string, more: Partial<Source> = {}): Source => ({
+  origin: { id, name: id.toUpperCase(), url: `https://${id}.test`, isStore: true },
+  asksFor: ids => ids.filter(known => known.startsWith(`${id}:`)),
+  game: async function* (known) { yield row(known) },
+  ...more,
+})
+
+const setup = (...sources: Source[]) => {
+  const page = {
+    relayFetch: vi.fn(async () => new Response('relay')),
+    ownFetch: vi.fn(async () => new Response('own')),
+    accountFetch: vi.fn(async (origin: string) => new Response(`account of ${origin}`)),
+    keepChoices: vi.fn(async (_text: string) => {}),
+  }
+  const browserFetch = vi.fn(async () => new Response('browser'))
+  const server = createServer({ sources, page, browserFetch })
+  const client = createLiveClient(server.handleRequest)
+  /** Every answer so far, and what leaves the question. */
+  const watch = (query: string, variables = {}) => {
+    const answers: Partial<Answers>[] = []
+    const subscription = pipe(client.subscription<Partial<Answers>>(query, variables), subscribe(({ data, error }) => {
+      if (error) throw error
+      if (data) answers.push(data)
+    }))
+    return { answers, leave: () => subscription.unsubscribe() }
+  }
+  const change = async (fields: string) => (await client.mutation<Partial<Answers>>(`mutation { ${fields} }`, {}).toPromise())
+  return { page, browserFetch, server, client, watch, change }
+}
+const once = (check: () => void) => vi.waitFor(check, { timeout: 2_000, interval: 10 })
+
+test('the page learns the places and genres it can ask for', async () => {
+  const { client } = setup(shop('gog'), shop('itch'))
+  const { data } = await client.query<{ origins: unknown[], genres: { id: string }[] }>('{ origins { id name url isStore } genres { id name } }', {}).toPromise()
+  expect(data!.origins).toEqual([{ id: 'gog', name: 'GOG', url: 'https://gog.test', isStore: true }, { id: 'itch', name: 'ITCH', url: 'https://itch.test', isStore: true }])
+  expect(data!.genres.map(({ id }) => id)).toContain('rpg')
+})
+
+test('a live answer reaches the page, and a page that leaves ends the work', async () => {
+  const ended = vi.fn()
+  const { watch, page } = setup(shop('gog', {
+    game: async function* (id, { ownFetch }) {
+      yield row(id, { title: 'One' })
+      try { await ownFetch('https://gog.test/slow') } finally { ended() }
+    },
+  }))
+  page.ownFetch.mockImplementation(() => new Promise<never>(() => {}))
+  const { answers, leave } = watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  await once(() => expect(answers.at(-1)?.game).toMatchObject({ title: 'One', settled: false, listings: [{ uri: 'gog:1' }] }))
+  expect(ended).not.toHaveBeenCalled()
+  leave()
+  await once(() => expect(ended).toHaveBeenCalledTimes(1))
+})
+
+test('each request goes the way its source asked for, and what the browser may ask itself does not cross the relay', async () => {
+  let context: SourceContext | undefined
+  const { watch, page, browserFetch } = setup(shop('gog', {
+    isDirect: url => url.hostname === 'open.test',
+    game: async function* (id, given) { context = given; yield row(id) },
+  }))
+  const { answers } = watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  await once(() => expect(answers.at(-1)?.game?.settled).toBe(true))
+  const text = async (response: Promise<Response>) => (await response).text()
+  expect(await text(context!.fetch('https://open.test/'))).toBe('browser')
+  expect(await text(context!.fetch('https://closed.test/'))).toBe('relay')
+  expect(await text(context!.ownFetch('https://closed.test/'))).toBe('own')
+  expect(await text(context!.accountFetch('https://closed.test/'))).toBe('account of gog')
+  expect([browserFetch, page.relayFetch, page.ownFetch, page.accountFetch].map(({ mock }) => mock.calls.length)).toEqual([1, 1, 1, 1])
+  expect(context!.country).toMatch(/^[A-Z]{2}$/)
+})
+
+test('a followed game stands in the library at once, on this device and wherever its choices arrive', async () => {
+  const here = setup(shop('gog'))
+  const seen = here.watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  await once(() => expect(seen.answers.at(-1)?.game?.settled).toBe(true))
+  await here.change('follow(uri: "gog:1", on: true)')
+  await once(() => expect(seen.answers.at(-1)?.game?.isFollowed).toBe(true))
+
+  const text = here.page.keepChoices.mock.calls.at(-1)![0]
+  const there = setup(shop('gog'))
+  there.server.learnChoices(text)
+  const library = there.watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
+  await once(() => expect(library.answers.at(-1)?.library?.games).toMatchObject([{ uri: 'gog:1', isFollowed: true, listings: [{ uri: 'gog:1' }] }]))
+  await there.change('follow(uri: "gog:1", on: false)')
+  await once(() => expect(library.answers.at(-1)?.library?.games).toEqual([]))
+})
+
+test('choices that arrive later never put back what a store has said since', async () => {
+  const { server, watch, change, page } = setup(shop('gog', { game: async function* (id) { yield row(id, { title: 'New title' }) } }))
+  const { answers } = watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  await once(() => expect(answers.at(-1)?.game?.title).toBe('New title'))
+  server.learnChoices(JSON.stringify({ version: 1, choices: { 'follow gog:1': { on: true, at: 1, row: row('gog:1', { title: 'Old title' }) } } }))
+  await once(() => expect(answers.at(-1)?.game).toMatchObject({ title: 'New title', isFollowed: true }))
+  await change('hide(uri: "gog:1", on: true)')
+  expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('hide gog:1')
+  await once(() => expect(answers.at(-1)?.game).toMatchObject({ title: 'New title', isHidden: true }))
+})
+
+test('an old copy of the choices undoes nothing that was chosen since', async () => {
+  const { server, watch, change, page } = setup(shop('gog'))
+  const { answers } = watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  await once(() => expect(answers.at(-1)?.game?.settled).toBe(true))
+  await change('follow(uri: "gog:1", on: true)')
+  const old = page.keepChoices.mock.calls.at(-1)![0]
+  await change('hide(uri: "gog:1", on: true)')
+  await change('follow(uri: "gog:1", on: false)')
+  server.learnChoices(old)
+  server.learnChoices('')
+  await change('hide(uri: "gog:1", on: true)')
+  await once(() => expect(answers.at(-1)?.game).toMatchObject({ isFollowed: false, isHidden: true }))
+})
+
+test('two games become one by hand and two again, as often as one likes', async () => {
+  const { watch, change } = setup(shop('gog'), shop('itch'))
+  const gog = watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  const itch = watch(`subscription { game(uri: "itch:a.b") { ${GAME} } }`)
+  await once(() => expect([gog, itch].map(({ answers }) => answers.at(-1)?.game?.settled)).toEqual([true, true]))
+  const listings = () => gog.answers.at(-1)!.game!.listings.map(({ uri }) => uri)
+  for (const _round of [1, 2]) {
+    await change('join(uris: ["gog:1", "itch:a.b"])')
+    await once(() => expect(listings()).toEqual(['gog:1', 'itch:a.b']))
+    await change('split(uri: "itch:a.b")')
+    await once(() => expect(listings()).toEqual(['gog:1']))
+  }
+  expect(itch.answers.at(-1)!.game!.listings.map(({ uri }) => uri)).toEqual(['itch:a.b'])
+})
+
+test('a game split from several entries joins all of them again, named by any one', async () => {
+  const known = { game: async function* (id: string) { yield row(id, { title: 'Moon', ids: ['steam:9'] }) }, gamePage: async () => null }
+  const { watch, change } = setup(...['gog', 'epic', 'itch'].map(id => shop(id, { ...known, asksFor: () => [`${id}:1`] })))
+  const { answers } = watch(`subscription { game(uri: "gog:1") { ${GAME} } }`)
+  const listings = () => answers.at(-1)?.game?.listings.map(({ uri }) => uri)
+  await once(() => expect(listings()).toEqual(['gog:1', 'epic:1', 'itch:1']))
+  await change('split(uri: "itch:1")')
+  await once(() => expect(listings()).toEqual(['gog:1', 'epic:1']))
+  await change('join(uris: ["gog:1", "itch:1"])')
+  await once(() => expect(listings()).toEqual(['gog:1', 'epic:1', 'itch:1']))
+})
+
+test('whoever signs in sees what they own, and nothing of it stays when they leave', async () => {
+  let person: { name: string } | null = { name: 'Ada' }
+  const { watch, change } = setup(shop('gog', {
+    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => person },
+    library: async function* () { yield [row('gog:1', { listing: { url: 'https://store.test', isOwned: true } })] },
+  }))
+  const library = watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
+  const accounts = watch('subscription { accounts { origin state name } }')
+  await once(() => expect(library.answers.at(-1)?.library?.sources).toMatchObject([{ state: 'SIGNED_OUT' }]))
+  expect((await change('checkAccount(origin: "gog") { state name }')).data!.checkAccount).toMatchObject({ state: 'SIGNED_IN', name: 'Ada' })
+  await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [{ uri: 'gog:1', isOwned: true }], sources: [{ state: 'ANSWERED' }] }))
+  person = null
+  await change('checkAccount(origin: "gog") { state }')
+  await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [], sources: [{ state: 'SIGNED_OUT' }] }))
+  await once(() => expect(accounts.answers.at(-1)?.accounts).toMatchObject([{ origin: 'gog', state: 'SIGNED_OUT' }]))
+})
+
+test('a file is asked of the store it is from', async () => {
+  const download = vi.fn(async (file: string, part: string) => ({ url: `https://files.test/${file}/${part}` }))
+  const { change } = setup(shop('gog'), shop('itch', { download }))
+  expect((await change('download(file: "itch:a.b/1", part: "2") { url }')).data!.download).toMatchObject({ url: 'https://files.test/itch:a.b/1/2' })
+  expect((await change('download(file: "gog:1/1", part: "2") { url }')).data!.download).toBeNull()
+})

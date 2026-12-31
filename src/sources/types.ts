@@ -26,6 +26,8 @@ export type SourceContext = {
   fetch: Fetch
   /** For public pages of a site that answers no relay: from the person's own connection, or it throws a `NeedsExtension` refusal. */
   ownFetch: Fetch
+  /** Where the person is, ISO 3166, for the prices they would pay. */
+  country: string
   /** As the person signed in at this source, inside a page of its `account`. Throws a `SignedOut` refusal without one. */
   accountFetch: Fetch
 }

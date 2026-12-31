@@ -4,8 +4,9 @@ import { expect, test } from 'vite-plus/test'
 
 import { clusterRows } from '../../../src/worker/clusters.ts'
 
+const price = { amount: 5, fullAmount: 5, currency: 'USD' }
 const row = (uri: string, title: string, more: Partial<Row> = {}): Row =>
-  ({ uri, title, origin: uri.split(':')[0]!, isStore: !uri.startsWith('gamesdb:'), developers: ['Maddy Makes Games'], ...more })
+  ({ uri, title, origin: uri.split(':')[0]!, isStore: !uri.startsWith('gamesdb:'), developers: ['Maddy Makes Games'], listing: { url: '', price }, ...more })
 
 const uris = (rows: Row[], corrections?: Corrections) => clusterRows(rows, corrections).map(cluster => cluster.map(({ uri }) => uri))
 
@@ -42,12 +43,18 @@ test('what the person joined stays joined, whatever the names and stores say, an
   const other = row('gog:2', 'Mountain', { developers: ['Someone'] })
   const joined = [['gog:1', 'gog:2'], ['gog:1', 'itch:gone']]
   expect(uris([gog, other], { joined, apart: [] })).toHaveLength(1)
-  expect(uris([gog, other, row('itch:5', 'X', { ids: ['itch:5', 'gog:2'] })], { joined, apart: [] })).toHaveLength(1)
+  expect(uris([gog, other, row('itch:5', 'Mountain', { ids: ['itch:5', 'gog:2'], developers: ['Else'] })], { joined, apart: [] })).toHaveLength(1)
 })
 
 test('what the person parted stays apart, also over a third entry', () => {
   const known = row('gamesdb:7', 'Celeste', { ids: ['gamesdb:7', 'gog:1', 'itch:5'] })
   for (const cluster of uris([gog, itch, known], { joined: [], apart: [['itch:5', 'gog:1']] })) expect(cluster).not.toEqual(expect.arrayContaining(['gog:1', 'itch:5']))
+})
+
+test('an entry the person parted from the others leaves them together', () => {
+  const all = ['gog:1', 'epic:2', 'itch:5'].map(uri => row(uri, 'Celeste', { ids: [uri, 'steam:9'] }))
+  expect(uris(all)).toHaveLength(1)
+  expect(uris(all, { joined: [], apart: [['itch:5', 'gog:1'], ['itch:5', 'epic:2']] })).toEqual([['gog:1', 'epic:2'], ['itch:5']])
 })
 
 test('the order entries arrive in never decides who belongs together', () => {

@@ -1,6 +1,6 @@
 import type { GameRow } from '../sources/types.ts'
 
-import { sameByName, titleKey } from './same-name.ts'
+import { sameById, sameByName, titleKey } from './identity.ts'
 
 /** What one source said about one game, and whether that source is a store. */
 export type Row = GameRow & { origin: string, isStore: boolean }
@@ -25,8 +25,8 @@ const pairs = (rows: readonly Row[]) => rows.flatMap((one, index) => rows.slice(
  *
  * The person's word comes first, then ids, then names. A store does not sell one game twice: a demo or an edition is a
  * product of its own that a catalogue often files under the same game. So where links of one kind would put two entries of
- * a store into one game, or two that the person parted, none of the links that lead there count, and a weaker kind may
- * still settle it.
+ * a store into one game, none of the links that lead there count, and a weaker kind may still settle it. The same holds for
+ * two entries the person parted, whose own link never counts.
  */
 export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections = { joined: [], apart: [] }): Row[][] => {
   const byUri = new Map(rows.map(row => [row.uri, row]))
@@ -36,10 +36,13 @@ export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections
     return parent ? top(parent) : row
   }
 
+  const areApart = (uris: ReadonlySet<string>) => apart.some(pair => pair.every(uri => uris.has(uri)))
+
   const link = (links: readonly (readonly [Row, Row])[], oncePerStore: boolean) => {
     const before = new Map(parents)
     const topsBefore = new Map(rows.map(row => [row, top(row)]))
     for (const [one, other] of links) {
+      if (areApart(new Set([one.uri, other.uri]))) continue
       const [into, from] = [top(one), top(other)]
       if (into !== from) parents.set(from, into)
     }
@@ -47,7 +50,7 @@ export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections
       const uris = new Set(web.map(({ uri }) => uri))
       const twice = oncePerStore && group(web.filter(({ isStore }) => isStore).map(row => [row.origin, row]))
         .some(entries => new Set(entries.map(row => topsBefore.get(row))).size > 1)
-      if (!twice && !apart.some(pair => pair.every(uri => uris.has(uri)))) continue
+      if (!twice && !areApart(uris)) continue
       for (const row of web) {
         const parent = before.get(row)
         if (parent) parents.set(row, parent)
@@ -57,7 +60,7 @@ export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections
   }
 
   link(joined.flatMap(uris => pairs(uris.flatMap(uri => byUri.get(uri) ?? []))), false)
-  link(group(rows.flatMap(row => [...new Set([row.uri, ...row.ids ?? []])].map(id => [id, row] as const))).flatMap(pairs), true)
+  link(group(rows.flatMap(row => [...new Set([row.uri, ...row.ids ?? []])].map(id => [id, row] as const))).flatMap(pairs).filter(pair => sameById(...pair)), true)
   link(group(rows.map(row => [titleKey(row.title), row])).flatMap(pairs).filter(pair => sameByName(...pair)), true)
 
   return group(rows.map(row => [top(row), row]))

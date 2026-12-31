@@ -1,4 +1,4 @@
-import type { GamePage } from '../../../src/generated/schema/types.generated.ts'
+import type { Account, GamePage } from '../../../src/generated/schema/types.generated.ts'
 import type { GamePageQuestion, GameRow, Source } from '../../../src/sources/types.ts'
 import type { Choices } from '../../../src/worker/store.ts'
 
@@ -9,7 +9,7 @@ import { createQuestions, HOLD_MS, PAGE_SIZE } from '../../../src/worker/questio
 import { createStore } from '../../../src/worker/store.ts'
 
 const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
-const row = (uri: string, title: string, more: Partial<GameRow> = {}): GameRow => ({ uri, title, developers: ['Maker'], listing: { url: `https://store.test/${uri}` }, ...more })
+const row = (uri: string, title: string, more: Partial<GameRow> = {}): GameRow => ({ uri, title, developers: ['Maker'], listing: { url: `https://store.test/${uri}`, price: { amount: 5, fullAmount: 5, currency: 'USD' } }, ...more })
 
 const source = (id: string, more: Partial<Source>, isStore = true): Source => ({
   origin: { id, name: id, url: `https://${id}.test`, isStore },
@@ -36,8 +36,16 @@ const setup = (sources: Source[]) => {
   const choices = { joined: [] as string[][], apart: [] as [string, string][], follows: new Set<string>(), hides: new Set<string>() } satisfies Choices
   const store = createStore(sources, () => choices)
   const abort = new AbortController()
-  const questions = createQuestions({ store, sources: () => sources, contextOf: (_source, signal) => ({ fetch: async () => { signal.throwIfAborted(); return new Response() } }) as never })
-  return { store, choices, abort, questions }
+  const signals: AbortSignal[] = []
+  const accounts = new Map<string, Account>()
+  const questions = createQuestions({
+    store,
+    accounts: { of: origin => accounts.get(origin) },
+    sources: () => sources,
+    contextOf: (_source, signal) => { signals.push(signal); return {} as never },
+  })
+  const account = (origin: string, state: Account['state']) => { accounts.set(origin, { origin, state }); store.changed() }
+  return { store, choices, abort, questions, account, signals }
 }
 
 /** The titles of a list in their places, `_` for one still kept. */
@@ -177,10 +185,12 @@ test('a hidden game leaves the lists at once and keeps its page', async () => {
 
 test('the library is what the person owns anywhere or follows, as it is read', async () => {
   const owned = (uri: string) => row(uri, uri, { listing: { url: `https://store.test/${uri}`, isOwned: true } })
-  const { questions, abort, choices, store } = setup([
+  const { questions, abort, choices, store, account } = setup([
     source('gog', { library: async function* () { await wait(100); yield [owned('gog:1')]; await wait(100); yield [owned('gog:2')] } }),
     source('itch', { library: none(0, refusal('SignedOut')) }),
   ])
+  account('gog', 'SIGNED_IN')
+  account('itch', 'SIGNED_IN')
   store.put({ origin: { id: 'itch', name: '', url: '', isStore: true } }, [row('itch:followed', 'Followed'), row('itch:seen', 'Seen')])
   choices.follows.add('itch:followed')
   const answers = await within(1_000, questions.library(abort.signal))
@@ -189,16 +199,30 @@ test('the library is what the person owns anywhere or follows, as it is read', a
   expect(answers.map(({ games }) => games.length)).toEqual([1, 1, 2, 3])
 })
 
+test('a store is asked for the library of whoever is signed in, each time someone signs in', async () => {
+  const library = vi.fn(async function* () { yield [] })
+  const { questions, abort, account } = setup([source('gog', { library }), source('itch', { library })])
+  const given = await within(200, questions.library(abort.signal))
+  expect(library).not.toHaveBeenCalled()
+  account('gog', 'CHECKING')
+  account('itch', 'FAILED')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(given.at(-1)!.sources.map(({ state }) => state)).toEqual(['PENDING', 'FAILED'])
+  account('gog', 'SIGNED_IN')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(given.at(-1)!.sources.map(({ state }) => state)).toEqual(['ANSWERED', 'FAILED'])
+  expect(library).toHaveBeenCalledTimes(1)
+  account('gog', 'SIGNED_IN')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(library).toHaveBeenCalledTimes(2)
+})
+
 test('leaving a question ends its asks', async () => {
-  let left: AbortSignal | undefined
-  const { questions, abort } = setup([source('gog', { game: async function* (id) { yield row(id, 'One'); await wait(60_000) } })])
-  const contexts = vi.fn((_source: Source, signal: AbortSignal) => { left = signal; return {} as never })
-  const watched = createQuestions({ store: setup([]).store, sources: () => [source('gog', { game: none(60_000) })], contextOf: contexts })
-  void within(0, watched.game('gog:1', abort.signal))
+  const { questions, abort, signals } = setup([source('gog', { game: none(60_000) })])
   void within(0, questions.game('gog:1', abort.signal))
   await vi.advanceTimersByTimeAsync(100)
-  expect(left?.aborted).toBe(false)
+  expect(signals.map(({ aborted }) => aborted)).toEqual([false])
   abort.abort()
   await vi.advanceTimersByTimeAsync(100)
-  expect(left?.aborted).toBe(true)
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true])
 })
