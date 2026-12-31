@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact'
+import type { ComponentChildren, TargetedEvent } from 'preact'
 import type { AnswerState } from '../../generated/graphql.ts'
 import type { FullGame } from '../games.ts'
 
@@ -179,6 +179,9 @@ const Details = ({ game }: { game: FullGame }) => {
   )
 }
 
+/** Over the whole width a small picture is a blur of squares, and the soft cover behind it looks better. */
+const showLarge = ({ currentTarget: image }: TargetedEvent<HTMLImageElement>) => { image.style.visibility = image.naturalWidth < 800 ? 'hidden' : 'visible' }
+
 export const Game = ({ uri }: { uri: string }) => {
   const { data } = useLive(GAME, { uri })
   const { game, sources } = data?.game ?? { game: null, sources: [] }
@@ -198,7 +201,7 @@ export const Game = ({ uri }: { uri: string }) => {
     <main class="game" aria-busy={isPending}>
       <div class="banner">
         {cover && <img class="banner-soft" src={cover.preview ?? cover.url} alt="" />}
-        {picture && <img src={picture.url} alt="" />}
+        {picture && <img src={picture.url} alt="" onLoad={showLarge} />}
       </div>
       <Lead game={game} />
       <section>
