@@ -53,8 +53,10 @@ const plain = (title: string) => title.replace(/\s?[™®©]/g, '').trim()
  * A row as the schema has it. What does not fit is reported and left out alone, as if its source had not said it: a store
  * that changes one field costs that field, never the game. Undefined for a row without a title or an own uri.
  */
-export const checkRow = (row: GameRow, { origin }: Pick<Source, 'origin'>, report: Report = console.warn): GameRow | undefined => {
+export const checkRow = (row: GameRow, { origin }: Pick<Source, 'origin'>, tell: Report = console.warn): GameRow | undefined => {
   const path = String(row.uri)
+  // What `tell` gives back would stand in the row in place of the fault.
+  const report: Report = fault => { tell(fault) }
   const { title, ...rest } = givenFields(schema.getType('Game'), row, path, report)
   const isOwn = path.startsWith(`${origin.id}:`)
   if (!isOwn || !isText(title) || !plain(title)) {

@@ -49,6 +49,13 @@ test('an unknown field is no fault, and one thing of a list that does not fit le
   })
 })
 
+test('what the one who is told gives back never stands in the row', () => {
+  const faults: string[] = []
+  const row = checkRow({ uri: 'gog:1', title: 'Celeste', kind: 'PUZZLE', covers: [{}] } as unknown as GameRow, gog, fault => faults.push(fault))
+  expect(row).toEqual({ uri: 'gog:1', title: 'Celeste', covers: [] })
+  expect(faults).toHaveLength(2)
+})
+
 test('only a web address passes as one, and only a day, a month or a year as a day', () => {
   const links = ['https://a.test', 'http://b.test', 'javascript:alert(1)', 'data:text/html,x', '//c.test', 'https://', 'ftp://d.test'].map(url => ({ name: 'Home', url }))
   expect(left({ links }).links).toEqual(links.slice(0, 2))

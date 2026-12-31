@@ -56,7 +56,25 @@ test('the best offer comes first: owned, then cheapest, and two currencies are n
   expect(origins({ isOwned: true }, { price: usd(0) })).toEqual(['gog', 'itch'])
   expect(origins({}, { price: { ...usd(1), currency: 'EUR' } })).toEqual(['gog', 'itch'])
   expect(origins({}, { price: { ...usd(0), currency: 'EUR' } })).toEqual(['itch', 'gog'])
-  expect(origins({}, { price: undefined })).toEqual(['gog', 'itch'])
+})
+
+test('a store that asks no price comes after one that does, and among such stores the order stays', () => {
+  const origins = (...prices: (object | null | undefined)[]) =>
+    mergeRows([gog, itch].map((row, index) => ({ ...row, listing: { ...row.listing!, price: prices[index] as undefined } })), order, nobody).listings.map(({ origin }) => origin)
+  expect(origins(undefined, usd(9))).toEqual(['itch', 'gog'])
+  expect(origins(null, usd(9))).toEqual(['itch', 'gog'])
+  expect(origins(usd(9), undefined)).toEqual(['gog', 'itch'])
+  expect(origins(undefined, null)).toEqual(['gog', 'itch'])
+})
+
+test('a game is out as soon as one store has it, whatever the first of them says', () => {
+  const stage = (...stages: Row['stage'][]) => mergeRows([gog, itch, gamesdb].map((row, index) => ({ ...row, stage: stages[index] })), order, nobody).stage
+  expect(stage('UPCOMING')).toBe('UPCOMING')
+  expect(stage('UPCOMING', 'UPCOMING')).toBe('UPCOMING')
+  expect(stage('UPCOMING', 'EARLY')).toBe('EARLY')
+  expect(stage('EARLY', 'RELEASED')).toBe('EARLY')
+  expect(stage(undefined, 'UPCOMING')).toBe('UPCOMING')
+  expect(stage()).toBe('RELEASED')
 })
 
 test('owned, followed and hidden hold for the whole game, whichever entry they were said of', () => {

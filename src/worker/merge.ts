@@ -17,9 +17,10 @@ const listingOf = (row: Row): Listing[] => row.isStore && row.listing ? [{
   files: row.listing.files ?? [],
 }] : []
 
-/** What a person owns first, then the lowest price of one currency, then the order of the sources. */
+/** What a person owns first, then what has a price, the lowest of one currency first, then the order of the sources. */
 const byOffer = (one: Listing, other: Listing) =>
   Number(other.isOwned) - Number(one.isOwned)
+  || Number(!one.price) - Number(!other.price)
   || (one.price && other.price && (one.price.currency === other.price.currency || !one.price.amount || !other.price.amount)
     ? one.price.amount - other.price.amount : 0)
 
@@ -34,6 +35,7 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
   const every = <Item>(pick: (row: Row) => readonly Item[] | undefined, key?: (item: Item) => unknown) => unique(ranked.flatMap(row => pick(row) ?? []), key)
   const listings = ranked.flatMap(listingOf).sort(byOffer)
   const uris = rows.map(({ uri }) => uri)
+  const stages = ranked.flatMap(({ stage }) => stage ?? [])
 
   return {
     uri: (rows.find(({ isStore }) => isStore) ?? rows[0]!).uri,
@@ -43,7 +45,8 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
     developers: first('developers') ?? [],
     publishers: first('publishers') ?? [],
     releaseDate: first('releaseDate'),
-    stage: first('stage') ?? 'RELEASED',
+    // A game that one store still waits for is out as soon as another has it.
+    stage: stages.find(stage => stage !== 'UPCOMING') ?? stages[0] ?? 'RELEASED',
     summary: first('summary'),
     description: first('description') ?? [],
     covers: every(row => row.covers, ({ url }) => url),
