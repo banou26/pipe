@@ -37,7 +37,7 @@ export const Shelf = ({ title, href, children }: { title: string, href: string, 
           </>
         )}
       </header>
-      <div class="shelf-row" ref={row} onScroll={() => lefts.set(place, row.current!.scrollLeft)}>{children}</div>
+      <div class="shelf-row" ref={row} onScroll={({ currentTarget }) => lefts.set(place, currentTarget.scrollLeft)}>{children}</div>
     </section>
   )
 }

@@ -95,12 +95,13 @@ test('an address that came too late for the press waits for another one', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pixel 1')
 })
 
-test('on a phone the row of a store keeps the size of its file', async ({ page }) => {
+test('on a phone the row of a store keeps its systems and the size of its file', async ({ page }) => {
   await openStores(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/game/gog:2')
   await expect(page.locator('.store')).toContainText('GOG')
   await expect(page.locator('.store').getByText('616 MB')).toBeVisible()
+  await expect(page.locator('.store').getByText('Windows, Linux, macOS')).toBeVisible()
 })
 
 test('on a phone the facts of a file are whole, and clear of its button', async ({ page }) => {

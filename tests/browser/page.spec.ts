@@ -5,6 +5,8 @@ import { expect, test } from '@playwright/test'
 
 import { DEAR, many, openStores } from './stores.ts'
 
+test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
+
 const withExtension = (page: Page) => page.addInitScript(() => localStorage.setItem('fake.extension', 'yes'))
 const more = (page: Page) => page.getByRole('button', { name: 'More', exact: true })
 const rowsOf = (page: Page) => page.locator('.store-rows > li')
@@ -199,13 +201,14 @@ test('a hidden game is none of "Your games"', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Your games' })).toHaveCount(0)
 })
 
-test('Undo brings back a store that was separated, also the one the address names', async ({ page }) => {
+test('Separate takes away the store it stands at, also the one the address names, and Undo brings it back', async ({ page }) => {
   await openStores(page)
   await page.goto('/game/itch:ana-reis.moon-garden')
   await expect(rowsOf(page)).toHaveCount(3)
   await page.getByRole('button', { name: 'More at itch.io' }).click()
   await page.getByRole('button', { name: 'Separate' }).click()
-  await expect(rowsOf(page)).toHaveCount(1)
+  await expect(rowsOf(page)).toHaveCount(2)
+  await expect(rowsOf(page).filter({ hasText: 'itch.io' })).toHaveCount(0)
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(rowsOf(page)).toHaveCount(3)
 })
@@ -281,25 +284,36 @@ test('a shelf has arrows only where its window cuts it off', async ({ page }) =>
   }
 })
 
-test('whoever comes back to a list with the keyboard is at the game they left it by, and finds no place empty', async ({ page }) => {
-  await openStores(page)
-  await page.goto('/browse')
-  await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
-  const knight = page.locator('.grid').getByRole('link', { name: /^Knight 7 / })
-  await knight.focus()
-  await page.evaluate(() => {
-    document.body.dataset['empty'] = '0'
-    new MutationObserver(() => { if (document.querySelector('.cell-empty')) document.body.dataset['empty'] = '1' }).observe(document.body, { childList: true, subtree: true })
+for (const isMouse of [false, true]) {
+  test(`whoever comes back to a list with the keyboard is at the game they left it by${isMouse ? ', also in Firefox' : ', and finds no place empty'}`, async ({ page }) => {
+    // There the click that a key makes looks like one of a mouse.
+    if (isMouse) await page.addInitScript(() => { Object.defineProperty(UIEvent.prototype, 'detail', { get: () => 1 }) })
+    await openStores(page)
+    await page.goto('/browse')
+    await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
+    const knight = page.locator('.grid').getByRole('link', { name: /^Knight 7 / })
+    await knight.focus()
+    await page.evaluate(() => {
+      document.body.dataset['empty'] = '0'
+      new MutationObserver(() => { if (document.querySelector('.cell-empty')) document.body.dataset['empty'] = '1' }).observe(document.body, { childList: true, subtree: true })
+    })
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Knight 7')
+    await page.goBack()
+    await expect(knight).toBeFocused()
+    await expect(knight).toBeInViewport()
+    await expect(page.locator('.grid')).toHaveAttribute('aria-busy', 'false')
+    await expect(knight).toBeFocused()
+    expect(await page.evaluate(() => document.body.dataset['empty'])).toBe('0')
+    // Whoever goes on with the mouse has no such place.
+    await page.locator('.grid').getByRole('link', { name: /^Pixel 7 / }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pixel 7')
+    await page.goBack()
+    await expect(knight).toBeInViewport()
+    await page.waitForTimeout(200)
+    await expect(knight).not.toBeFocused()
   })
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Knight 7')
-  await page.goBack()
-  await expect(knight).toBeFocused()
-  await expect(knight).toBeInViewport()
-  await expect(page.locator('.grid')).toHaveAttribute('aria-busy', 'false')
-  await expect(knight).toBeFocused()
-  expect(await page.evaluate(() => document.body.dataset['empty'])).toBe('0')
-})
+}
 
 test('a list that is left in the moment it moves stands there when one comes back', async ({ page }) => {
   await openStores(page)
@@ -331,6 +345,40 @@ test('a list that is loaded again stands where it was, and another one at the sa
   await expect.poll(top).toBe(0)
   await page.goBack()
   await expect.poll(top).toBe(3_000)
+})
+
+test('a list that is loaded again shows the same games, also when a slow store leaves most of its places empty', async ({ page }) => {
+  // GOG has all of these too, and six of them for nothing, which are other products.
+  await openStores(page, { more: many('Knight', 2_000, 30, () => ({ steam: [19] })) })
+  let steam = Promise.withResolvers<void>()
+  await page.route(/api\.steampowered/, async route => { await steam.promise; return route.fallback() })
+  await page.goto('/browse?store=gog,steam')
+  const cells = page.locator('.grid').getByRole('link')
+  await expect(cells).toHaveCount(36)
+  steam.resolve()
+  await expect(cells).toHaveCount(43)
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(cells).toHaveCount(69)
+  await page.evaluate(() => scrollTo(0, 1_200))
+  const seen = () => page.evaluate(() => `${scrollY} ${[...document.querySelectorAll('.grid .cell')].find(cell => cell.getBoundingClientRect().top > 60)?.getAttribute('href')}`)
+  await expect.poll(seen).toMatch(/^1200 /)
+  const before = await seen()
+  steam = Promise.withResolvers()
+  await page.reload()
+  await expect(cells).toHaveCount(62)
+  await expect.poll(seen).toMatch(/^1200 /)
+  steam.resolve()
+  await expect(cells).toHaveCount(69)
+  await expect(page.locator('.cell-empty')).toHaveCount(0)
+  await expect.poll(seen).toBe(before)
+})
+
+test('a shelf that is left in the moment it moves is no fault', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Popular' }).getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+  await page.evaluate(() => { document.querySelector('.shelf-row')!.scrollLeft = 300; document.querySelector<HTMLElement>('header a[href="/browse"]')!.click() })
+  await expect(page.locator('.grid').getByRole('link').first()).toBeVisible()
 })
 
 test('an address with words that Pipe does not know shows the whole list', async ({ page }) => {

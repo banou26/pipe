@@ -3,9 +3,10 @@ import type { AnswerState } from '../../generated/graphql.ts'
 import type { FullGame } from '../games.ts'
 
 import { useState } from 'preact/hooks'
+import { useLocation } from 'wouter-preact'
 
 import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES } from '../formats.ts'
-import { beginning, fileFor, ownSystem, whenOf, wideCover } from '../games.ts'
+import { beginning, fileFor, ownSystem, pathOf, whenOf, wideCover } from '../games.ts'
 import { ask, useLive } from '../live.ts'
 import { Remedy, StoreNotes } from '../parts/account.tsx'
 import { Act, actionHere, Downloads } from '../parts/act.tsx'
@@ -101,8 +102,11 @@ const Store = ({ game, listing, state = 'ANSWERED', isOpen, setOpen, showFile }:
   const { nameOf } = usePlaces()
   const { uri, origin, title, url, rating, systems, files } = listing
   const file = fileFor(listing, ownSystem()) ?? files.find(({ kind }) => kind === 'GAME')
+  const [, navigate] = useLocation()
   const separate = async () => {
     await ask(SPLIT, { uris: [uri] })
+    // The page may stand at the address of the store that goes.
+    navigate(pathOf(game.listings.find(other => other.uri !== uri)!.uri), { replace: true })
     say('Separated', { label: 'Undo', run: () => void ask(JOIN, { uris: game.listings.map(({ uri }) => uri) }) })
   }
   return (

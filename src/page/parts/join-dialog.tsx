@@ -40,8 +40,8 @@ export const JoinDialog = ({ game, onClose }: { game: Pick<Card, 'uri' | 'title'
       <form class="search" role="search" onSubmit={event => { event.preventDefault(); setSearch(text.trim()) }}>
         <label>
           <Icon name="search" size={18} />
-          {/* In a field of the type `search` Escape would empty it and leave the window open. */}
-          <input role="searchbox" enterkeyhint="search" aria-label="Search" autofocus value={text} onFocus={({ currentTarget }) => currentTarget.select()} onInput={({ currentTarget }) => setText(currentTarget.value)} />
+          {/* In a field of the type `search` Escape would empty it and leave the window open. Safari takes a selection back that is made at once. */}
+          <input role="searchbox" enterkeyhint="search" aria-label="Search" autofocus value={text} onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.select())} onInput={({ currentTarget }) => setText(currentTarget.value)} />
         </label>
       </form>
       <StoreNotes sources={sources.filter(({ state }) => state !== 'ANSWERED' && state !== 'PENDING')} />
