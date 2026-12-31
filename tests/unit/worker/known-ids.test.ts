@@ -20,6 +20,11 @@ test('a game at GOG goes by its number, and by its name where GOG sells it no mo
   expect(knownIds('gog-slug:9_monkeys')).toEqual(['gog-slug:9_monkeys', 'steam:7'])
 })
 
+test('the table has a game whose enhanced edition Wikidata lists beside it', () => {
+  const knownIds = readKnownIds(readFileSync(new URL('../../../src/worker/known-ids.tsv', import.meta.url), 'utf8'))
+  expect(knownIds('steam:20900')).toEqual(['gog:1207658924', 'steam:20900'])
+})
+
 test('the table has every correction, and no other line about its ids', () => {
   const [table, corrections] = ['src/worker/known-ids.tsv', 'scripts/known-ids-fixes.tsv']
     .map(path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').trimEnd().split('\n').map(line => line.split('\t'))) as [string[][], string[][]]

@@ -6,6 +6,7 @@ import { askProducts } from './gog-catalogue.ts'
 
 const PROPERTIES = { P12813: 'itchId', P7294: 'itchUrl', P2725: 'gogSlug', P1733: 'steam' } as const
 type Field = (typeof PROPERTIES)[keyof typeof PROPERTIES]
+const FIELDS = ['itchId', 'itchUrl', 'gogSlug', 'steam'] as const satisfies Field[]
 
 const query = `SELECT ?item ?property ?value WHERE {
   { SELECT DISTINCT ?item WHERE { ?item wdt:P7294|wdt:P12813|wdt:P2725 [] } }
@@ -37,14 +38,19 @@ for (const line of (await response.text()).trim().split(/\r?\n/).slice(1)) {
   claims.set(`${field} ${id}`, (claims.get(`${field} ${id}`) ?? new Set()).add(item))
 }
 
-// An id that two items claim, or one of two in an item, is as often wrong as right.
-const lines = [...items.values()].flatMap(ids => {
-  const [itchId, itchUrl, gogSlug, steam] = (['itchId', 'itchUrl', 'gogSlug', 'steam'] as const).map(field => {
-    const own = [...ids[field]].filter(id => claims.get(`${field} ${id}`)!.size === 1)
-    return own.length === 1 ? own[0]! : ''
+// One of two ids in an item is as often wrong as right, and so is an id that two items claim, unless the other one only repeats
+// what this one says: a game and its enhanced edition are often two items.
+const lines = [...new Set([...items.values()].flatMap(ids => {
+  const isRepeated = (item: string) => FIELDS.every(field => items.get(item)![field].isSubsetOf(ids[field]))
+  const [itchId, itchUrl, gogSlug, steam] = FIELDS.map(field => {
+    const claimants = (id: string) => [...claims.get(`${field} ${id}`)!]
+    const own = [...ids[field]]
+    const alone = own.filter(id => claimants(id).length === 1)
+    const [id = '', ...more] = alone.length ? alone : own.filter(id => claimants(id).every(isRepeated))
+    return more.length ? '' : id
   })
   return [itchId || itchUrl, gogSlug, steam].filter(Boolean).length > 1 ? [[itchId, itchUrl, gogSlug, steam].join('\t')] : []
-})
+}))]
 if (lines.length < 9_000) throw Error(`Only ${lines.length} games, so something is missing`)
 
 /** Found by looking at the stores. A line replaces all that name one of its ids, and one with a single id only takes a wrong one away. */
