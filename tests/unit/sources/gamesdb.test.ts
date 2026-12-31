@@ -1,12 +1,13 @@
 import { expect, test } from 'vite-plus/test'
 
 import { gamesdb } from '../../../src/sources/gamesdb.ts'
-import { checked, every, fakeContext, saved, spoiled, taken, told } from './gog-context.ts'
+import { checked, fakeContext, spoiled, taken, told } from './context.ts'
+import { saved } from './gog-context.ts'
 
 const setup = (id: string, answer: object | number) => {
   const [platform, number] = id.split(/(?:-id)?:/)
   const { context, asked } = fakeContext({ [`gamesdb.gog.com/platforms/${platform}/external_releases/${number}`]: answer })
-  const given = () => every(gamesdb.game!(id, context))
+  const given = () => Array.fromAsync(gamesdb.game!(id, context))
   return { asked, given, rows: async () => checked(gamesdb, await given()) }
 }
 

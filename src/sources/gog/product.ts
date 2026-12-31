@@ -5,6 +5,7 @@ import type { Named } from './words.ts'
 
 import { textContent } from 'domutils'
 
+import { fieldsOf } from '../fields.ts'
 import { parseHtml, textBlocks, tidy } from '../html.ts'
 import { videoOf } from '../video.ts'
 import { askJson } from './ask.ts'
@@ -12,7 +13,7 @@ import { askFiles, filesOf } from './files.ts'
 import { gameIn, soldAs } from './packs.ts'
 import { priceOf } from './prices.ts'
 import {
-  coversOf, dayOf, entryOf, fieldsOf, kindOf, languageOf, namesOf, ratingOf, screenshotsOf, stageOf, storeUrl, systemsOf,
+  coversOf, dayOf, entryOf, kindOf, languageOf, namesOf, ratingOf, screenshotsOf, stageOf, storeUrl, systemsOf,
 } from './words.ts'
 
 type Linked = { _links: { self: { href: string } } }

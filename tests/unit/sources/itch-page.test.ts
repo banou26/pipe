@@ -1,17 +1,17 @@
 import { expect, test } from 'vite-plus/test'
 
 import { itch } from '../../../src/sources/itch/index.ts'
-import { checked, fakeContext, saved } from './itch-context.ts'
+import { checked, fakeContext, saved, UNPRICED } from './itch-context.ts'
 
 const picture = (path: string) => `https://img.itch.zone/${path}`
 
 type Change = (html: string) => string
 /** What a game's page alone gives, as if `data.json` had not answered. */
-const pageOf = async (name: string, change: Change = html => html) => {
+const pageOf = async (name: string, change: Change = html => html, faults?: string[]) => {
   const html = saved(`page-${name}.html`)
   const [, maker, game] = /content="https:\/\/([\w-]+)\.itch\.io\/([\w-]+)"/.exec(html)!
   const { context } = fakeContext({ [`own ${maker}.itch.io/${game}`]: change(html), [`fetch ${maker}.itch.io/${game}/data.json`]: 503 })
-  const [row, ...others] = checked(await Array.fromAsync(itch.game!(`itch:${maker}.${game}`, context)))
+  const [row, ...others] = checked(await Array.fromAsync(itch.game!(`itch:${maker}.${game}`, context)), faults)
   expect(others).toEqual([])
   return row!
 }
@@ -173,16 +173,17 @@ test('a link that leads nowhere is left out, and one to Steam is an id in each o
   expect((await pageOf('funkin')).ids).toEqual(['itch:ninja-muffin24.funkin', 'itch-id:792778'])
 })
 
-test('one odd part of a page costs that part alone', async () => {
+test('one odd part of a page costs that part alone, and is reported', async () => {
   const whole = await pageOf('celeste')
   const unpriced = { ...whole.listing, price: undefined }
-  const without: [Change, object][] = [
+  const unread = UNPRICED(whole.uri)
+  const without: [Change, object, string[]?][] = [
     [html => html.replace('"itch:path"', '"gone"'), { ids: ['itch:maddymakesgamesinc.celeste', 'steam:504230'] }],
     [html => html.replace('"games/216996"', '"games/"'), { ids: ['itch:maddymakesgamesinc.celeste', 'steam:504230'] }],
     // The address it was asked at says the same.
     [html => html.replace('"twitter:url"', '"gone"'), {}],
-    [html => html.replace(/(ld\+json">)[^<]*/g, '$1'), { listing: unpriced }],
-    [html => html.replace(/(ld\+json">)[^<]*/g, '$1Try again later'), { listing: unpriced }],
+    [html => html.replace(/(ld\+json">)[^<]*/g, '$1'), { listing: unpriced }, unread],
+    [html => html.replace(/(ld\+json">)[^<]*/g, '$1Try again later'), { listing: unpriced }, unread],
     [html => html.replace(/href="[^"]*lang-ja"/, 'href="/games"'), { languages: ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru'] }],
     [html => html.replace(/href="[^"]*lang-ja"/, ''), { languages: ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru'] }],
     // Left out, so that what `data.json` says of them stays.
@@ -191,7 +192,7 @@ test('one odd part of a page costs that part alone', async () => {
     // Here its genres would stay, which are tags there.
     [html => html.replace('>Tags<', '>Words<'), { tags: [] }],
   ]
-  for (const [change, rest] of without) expect(await pageOf('celeste', change)).toStrictEqual({ ...whole, ...rest })
+  for (const [change, rest, faults] of without) expect(await pageOf('celeste', change, faults)).toEqual({ ...whole, ...rest })
 })
 
 test('a page without its table of facts, such as that of a game taken down, is none', async () => {

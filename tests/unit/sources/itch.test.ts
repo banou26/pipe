@@ -4,7 +4,7 @@ import { expect, test } from 'vite-plus/test'
 
 import { itch } from '../../../src/sources/itch/index.ts'
 import { refusal } from '../../../src/sources/types.ts'
-import { checked, fakeContext, saved, savedData } from './itch-context.ts'
+import { checked, fakeContext, saved, savedData, UNPRICED } from './itch-context.ts'
 
 const CELESTE = 'itch:maddymakesgamesinc.celeste'
 const [DATA, PAGE] = ['fetch maddymakesgamesinc.itch.io/celeste/data.json', 'own maddymakesgamesinc.itch.io/celeste']
@@ -13,14 +13,14 @@ const COVER = 'aW1hZ2UvMjE2OTk2LzEwMjQyNTUucG5n/315x250%23c/BFXDdz.png'
 
 type Answers = Parameters<typeof fakeContext>[0]
 /** The rows for an id, and what went wrong behind them. */
-const rowsOf = async (id: string, answers: Answers) => {
+const rowsOf = async (id: string, answers: Answers, faults?: string[]) => {
   const { context, addresses } = fakeContext(answers)
   const rows: GameRow[] = []
   let error: Error | undefined
   try {
     for await (const row of itch.game!(id, context)) rows.push(row)
   } catch (thrown) { error = thrown as Error }
-  return { rows: checked(rows), error, addresses }
+  return { rows: checked(rows, faults), error, addresses }
 }
 const later = <Given>(given: Given) => new Promise<Given>(resolve => { setTimeout(resolve, 20, given) })
 
@@ -169,17 +169,17 @@ test('cards say what some games are now, under the address they were asked by to
   const { context, addresses } = fakeContext({ 'fetch maker.itch.io/old-name/data.json': savedData('celeste'), 'fetch maker.itch.io/gone/data.json': 404, 'fetch maker.itch.io/seventh/data.json': savedData('celeste') })
   const uris = ['old-name', ...Array<string>(5).fill('gone'), 'seventh'].map(name => `itch:maker.${name}`)
   const rows = await Array.fromAsync(itch.cards!(uris, context))
-  expect(rows.map(checked)).toMatchObject([[{ uri: CELESTE, listing: { price: { amount: 19.99 } } }], [{ uri: CELESTE }]])
+  expect(rows.map(some => checked(some))).toMatchObject([[{ uri: CELESTE, listing: { price: { amount: 19.99 } } }], [{ uri: CELESTE }]])
   expect(rows.flat().map(({ ids }) => ids!.at(-1))).toEqual(['itch:maker.old-name', 'itch:maker.seventh'])
   expect(addresses()).toHaveLength(7)
 })
 
 /** What the open data of a game give, `change` applied to them. */
-const dataOf = async (game: string, change: object = {}) => {
+const dataOf = async (game: string, change: object = {}, faults?: string[]) => {
   const data = { ...savedData(game), ...change }
   const [, maker, name] = /https:\/\/([\w-]+)\.itch\.io\/([\w-]+)/.exec(data.links.self)!
   const address = `${maker}.itch.io/${name}`
-  return (await rowsOf(`itch:${maker}.${name}`, { [`fetch ${address}/data.json`]: data, [`own ${address}`]: 503 })).rows[0]!
+  return (await rowsOf(`itch:${maker}.${name}`, { [`fetch ${address}/data.json`]: data, [`own ${address}`]: 503 }, faults)).rows[0]!
 }
 
 test('the open data tell a price by its sign, and none for a free game', async () => {
@@ -206,13 +206,16 @@ test('what the open data lack is left out, and what nobody sees in their words i
   expect((await dataOf('funkin')).covers).toStrictEqual([{ url: picture('aW1nLzQ1MjMxODcuZ2lm/original/5%2BUV5L.gif') }])
 })
 
-test('one odd part of the open data costs that part alone', async () => {
+test('one odd part of the open data costs that part alone, and is reported', async () => {
   const whole = await dataOf('celeste')
   const parts = [['authors', 'developers'], ['tags', 'tags'], ['screenshots', 'screenshots'], ['cover_image', 'covers']] as const
   for (const [part, field] of parts) {
-    for (const given of [undefined, null, {}]) expect(await dataOf('celeste', { [part]: given })).toStrictEqual({ ...whole, [field]: undefined })
+    for (const given of [undefined, null, {}]) {
+      const isLacking = !given && (part === 'screenshots' || part === 'cover_image')
+      expect(await dataOf('celeste', { [part]: given }, isLacking ? [] : [`${CELESTE}.${field} is no list`])).toEqual({ ...whole, [field]: undefined })
+    }
   }
-  expect(await dataOf('celeste', { price: 19.99 })).toStrictEqual({ ...whole, listing: { ...whole.listing, price: undefined } })
+  expect(await dataOf('celeste', { price: 19.99 }, UNPRICED(CELESTE))).toEqual({ ...whole, listing: { ...whole.listing, price: undefined } })
   expect(await dataOf('celeste', { id: undefined })).toStrictEqual({ ...whole, ids: [CELESTE] })
   // It is the game that was asked for.
   const { context } = fakeContext({ [DATA]: { ...savedData('celeste'), links: undefined }, [PAGE]: 503 })

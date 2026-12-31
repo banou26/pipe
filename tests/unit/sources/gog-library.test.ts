@@ -1,9 +1,10 @@
-import type { Answers } from './gog-context.ts'
+import type { Answers } from './context.ts'
 
 import { expect, test } from 'vite-plus/test'
 
 import { gog } from '../../../src/sources/gog/index.ts'
-import { checked, every, fakeContext, saved, spoiled, taken } from './gog-context.ts'
+import { checked, fakeContext, spoiled, taken } from './context.ts'
+import { saved } from './gog-context.ts'
 
 // The answers to somebody signed in are written by hand, after what other programs read there: nobody has looked at them yet.
 
@@ -36,7 +37,7 @@ test('whoever is sent to the sign-in is signed out, and any other failure is one
   for (const answer of [403, SIGN_IN_PAGE]) {
     const { context } = setup({ [WHO]: answer, [LIST]: answer })
     await expect(gog.account!.check(context)).rejects.toMatchObject({ name: 'SignedOut' })
-    await expect(every(gog.library!(context))).rejects.toMatchObject({ name: 'SignedOut' })
+    await expect(Array.fromAsync(gog.library!(context))).rejects.toMatchObject({ name: 'SignedOut' })
   }
   await expect(gog.account!.check(setup({ [WHO]: 500 }).context)).rejects.toMatchObject({ name: 'Error', message: 'www.gog.com answered 500' })
 })
@@ -48,7 +49,7 @@ test('a library comes page after page, with the price and makers by which the sa
   const { context, asked, askedSignedIn } = setup({
     [LIST]: ({ searchParams }) => ({ totalPages: 3, products: pages[Number(searchParams.get('page')) - 1]! }),
   })
-  const rows = await every(gog.library!(context))
+  const rows = await Array.fromAsync(gog.library!(context))
   expect(rows).toHaveLength(3)
   for (const page of rows) checked(gog, page)
   expect(rows.flat().map(({ uri, developers, listing }) => [uri, developers, listing!.price?.fullAmount, listing!.isOwned])).toEqual([
@@ -66,7 +67,7 @@ test('a library comes page after page, with the price and makers by which the sa
 test('cards ask the shop for up to a hundred games at once, by what it sells them as', async () => {
   const { context, asked } = setup({})
   const many = Array.from({ length: 99 }, (_, index) => `gog:${index + 1}`)
-  const pages = await every(gog.cards!(['gog:1495134320', ...many, 'gog:1207658787'], context))
+  const pages = await Array.fromAsync(gog.cards!(['gog:1495134320', ...many, 'gog:1207658787'], context))
   expect(checked(gog, pages[0]!)).toContainEqual(expect.objectContaining({ uri: 'gog:1495134320', stage: 'RELEASED', listing: expect.objectContaining({ price: expect.objectContaining({ fullAmount: 6600 }) }) }))
   const questions = asked.filter(({ host }) => host === 'catalog.gog.com').map(({ searchParams }) => searchParams.get('offerIds')!.split(','))
   expect(questions.map(ids => [ids.length, ids[0]])).toEqual([[100, 'in:1640424747'], [1, 'in:1207658787']])
@@ -84,12 +85,12 @@ test('a game the catalogue does not know shows what the library tells, also when
   }
   const list = { [LIST]: { totalPages: 1, products: OWNED } }
   const { context, asked } = setup(list)
-  const [[heroes, unknown]] = await every(gog.library!(context)) as [[object, object]]
+  const [[heroes, unknown]] = await Array.fromAsync(gog.library!(context)) as [[object, object]]
   expect(unknown).toEqual(tournament)
   expect(heroes).toMatchObject({ publishers: ['Ubisoft'], covers: [{ width: 342 }, { width: 1080 }], listing: { rating: { score: 96 } } })
   expect(asked.at(-1)!.searchParams.get('offerIds')).toBe('in:1207658787,1207658691')
   expect(asked.at(-1)!.searchParams.get('limit')).toBe('100')
-  const [rows] = await every(gog.library!(setup({ ...list, [CATALOGUE]: 500 }).context))
+  const [rows] = await Array.fromAsync(gog.library!(setup({ ...list, [CATALOGUE]: 500 }).context))
   expect(rows).toHaveLength(2)
   expect(rows![1]).toEqual(tournament)
   expect(rows![0]).toMatchObject({ uri: 'gog:1207658787', listing: { isOwned: true } })
@@ -97,7 +98,7 @@ test('a game the catalogue does not know shows what the library tells, also when
 
 test('whatever one field of an owned game turns into, the library stays', async () => {
   const list = { totalPages: 1, products: [OWNED[1], OWNED[0]] }
-  const libraryOf = async (answer: object) => taken(gog, (await every(gog.library!(setup({ [LIST]: answer }).context))).flat()).rows
+  const libraryOf = async (answer: object) => taken(gog, (await Array.fromAsync(gog.library!(setup({ [LIST]: answer }).context))).flat()).rows
   const [tournament, heroes] = await libraryOf(list)
   for (const { field, copy, change } of spoiled(list, ({ products }) => products[0]!)) {
     const rows = await libraryOf(copy)
@@ -108,13 +109,13 @@ test('whatever one field of an owned game turns into, the library stays', async 
   expect(await libraryOf({ ...list, products: [null, 5, {}, OWNED[0]] })).toEqual([heroes])
   // Nor does one odd game of the catalogue cost the others their price.
   const products = [null, ...saved('catalogue').products]
-  const rows = await every(gog.library!(setup({ [LIST]: list, [CATALOGUE]: { ...catalogue(), products } }).context))
+  const rows = await Array.fromAsync(gog.library!(setup({ [LIST]: list, [CATALOGUE]: { ...catalogue(), products } }).context))
   expect(taken(gog, rows.flat()).rows).toEqual([tournament, heroes])
 })
 
 test('an empty library is one', async () => {
   // Asked for no product at all, the catalogue could name any.
-  expect((await every(gog.library!(setup({ [LIST]: { totalPages: 0, products: [] } }).context))).flat()).toEqual([])
+  expect((await Array.fromAsync(gog.library!(setup({ [LIST]: { totalPages: 0, products: [] } }).context))).flat()).toEqual([])
 })
 
 test('a file is had from the address that leads a signed in browser to it', async () => {

@@ -2,11 +2,12 @@ import type { System } from '../../generated/schema/types.generated.ts'
 import type { GamePageQuestion, GameRow, SourceContext } from '../types.ts'
 import type { Named } from './words.ts'
 
+import { fieldsOf } from '../fields.ts'
 import { askJson } from './ask.ts'
 import { soldAs } from './packs.ts'
 import { marketOf } from './prices.ts'
 import {
-  coversOf, dayOf, entryOf, fieldsOf, kindOf, namesOf, ratingOf, rowsOf, screenshotsOf, stageOf, storeUrl, systemsOf,
+  coversOf, dayOf, entryOf, kindOf, namesOf, ratingOf, rowsOf, screenshotsOf, stageOf, storeUrl, systemsOf,
 } from './words.ts'
 
 type Money = { amount: string, currency: string }

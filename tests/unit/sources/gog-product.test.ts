@@ -1,10 +1,12 @@
 import type { GameRow } from '../../../src/sources/types.ts'
-import type { Answers, Part } from './gog-context.ts'
+import type { Answers } from './context.ts'
+import type { Part } from './gog-context.ts'
 
 import { expect, test } from 'vite-plus/test'
 
 import { gog } from '../../../src/sources/gog/index.ts'
-import { askProduct, checked, every, fakeContext, lastRow, lastTaken, saved, spoiled, STARDEW, stardew, told, UNKNOWN } from './gog-context.ts'
+import { checked, fakeContext, spoiled, told } from './context.ts'
+import { askProduct, lastRow, lastTaken, saved, STARDEW, stardew, UNKNOWN } from './gog-context.ts'
 
 const picture = (hash: string, formatter: string) => `https://images.gog-statics.com/${hash}_${formatter}.webp`
 
@@ -70,7 +72,7 @@ test('a product tells everything about a game', async () => {
 
 test('a product is asked for at four addresses at once, in English and for the country', async () => {
   const { asked, rows } = askProduct(STARDEW, stardew())
-  await every(rows())
+  await Array.fromAsync(rows())
   expect(asked.map(({ href }) => href)).toEqual([
     'https://api.gog.com/v2/games/1453375253?locale=en-US',
     'https://api.gog.com/products/1453375253?expand=downloads&locale=en-US',
@@ -166,13 +168,13 @@ test('a name comes from whichever answer has it', async () => {
 })
 
 test('an id GOG does not know gives nothing, and no answer at all is a failure', async () => {
-  expect(await every(askProduct('999999999', UNKNOWN).rows())).toEqual([])
+  expect(await Array.fromAsync(askProduct('999999999', UNKNOWN).rows())).toEqual([])
   // Neither the price nor the rating could name a game.
-  expect(await every(askProduct('999999999', { ...UNKNOWN, price: 500, rating: 500 }).rows())).toEqual([])
-  await expect(every(askProduct('999999999', { ...UNKNOWN, shown: 500 }).rows())).rejects.toThrow(/^api\.gog\.com answered 500$/)
-  await expect(every(askProduct('999999999', { ...UNKNOWN, files: 500 }).rows())).rejects.toThrow(/^api\.gog\.com answered 500$/)
+  expect(await Array.fromAsync(askProduct('999999999', { ...UNKNOWN, price: 500, rating: 500 }).rows())).toEqual([])
+  await expect(Array.fromAsync(askProduct('999999999', { ...UNKNOWN, shown: 500 }).rows())).rejects.toThrow(/^api\.gog\.com answered 500$/)
+  await expect(Array.fromAsync(askProduct('999999999', { ...UNKNOWN, files: 500 }).rows())).rejects.toThrow(/^api\.gog\.com answered 500$/)
   const nothing = { shown: 500, files: 500, price: 500, rating: 500 }
-  await expect(every(askProduct(STARDEW, nothing).rows())).rejects.toThrow(/^api\.gog\.com answered 500$/)
+  await expect(Array.fromAsync(askProduct(STARDEW, nothing).rows())).rejects.toThrow(/^api\.gog\.com answered 500$/)
 })
 
 test('a pack on sale costs what it costs now, and its store page tells until when', async () => {
@@ -214,7 +216,7 @@ test('a pack of one game is that game, with the page and the price of the pack a
       'api.gog.com/products/1495134320': files,
     })
     expect(gog.asksFor!([`gog:${number}`, 'gog:1495134320', 'steam:292030'])).toEqual(['gog:1495134320'])
-    const row = checked(gog, await every(gog.game!(`gog:${number}`, context))).at(-1)!
+    const row = checked(gog, await Array.fromAsync(gog.game!(`gog:${number}`, context))).at(-1)!
     expect(row).toMatchObject({
       uri: 'gog:1495134320',
       ids: ['gog:1495134320', 'gog:1640424747', 'gog-slug:the_witcher_3_wild_hunt_game_of_the_year_edition'],
@@ -232,7 +234,7 @@ test('a pack of one game is that game, with the page and the price of the pack a
 
 test('the store page is not read outside of a sale', async () => {
   const { asked, rows } = askProduct(STARDEW, stardew())
-  await every(rows())
+  await Array.fromAsync(rows())
   expect(asked.filter(({ host }) => host === 'www.gog.com')).toEqual([])
 })
 

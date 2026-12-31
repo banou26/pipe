@@ -1,7 +1,8 @@
 import type { GameRow, SourceContext } from '../types.ts'
 
+import { fieldsOf } from '../fields.ts'
 import { attribute, one, parseHtml, textOf, tidy } from '../html.ts'
-import { addressOf, attempt, coverOf, currencyOf, FREE, idsOf, priceOf, systemsOf, textAt, uriOf } from './read.ts'
+import { addressOf, coverOf, currencyOf, FREE, idsOf, priceOf, systemsOf, textAt, uriOf } from './read.ts'
 
 type Data = {
   id: number
@@ -35,12 +36,13 @@ export const dataRow = async (address: string, { fetch }: SourceContext): Promis
     uri,
     ids: idsOf(uri, data.id),
     title: tidy(data.title) ?? '',
-    // itch.io writes an empty list as `{}` in places, so far only that of `rewards`.
-    developers: attempt(() => data.authors.flatMap(({ name }) => tidy(name) ?? [])),
-    covers: attempt(() => data.cover_image ? [coverOf(data.cover_image)] : undefined),
-    screenshots: attempt(() => data.screenshots?.map(url => ({ url }))),
-    tags: attempt(() => data.tags.map(tag => tag.replaceAll('-', ' '))),
-    listing: { url, price: attempt(() => priceIn(data)) },
+    ...fieldsOf({
+      developers: () => data.authors.flatMap(({ name }) => tidy(name) ?? []),
+      covers: () => data.cover_image ? [coverOf(data.cover_image)] : undefined,
+      screenshots: () => data.screenshots?.map(url => ({ url })),
+      tags: () => data.tags.map(tag => tag.replaceAll('-', ' ')),
+    }),
+    listing: { url, ...fieldsOf({ price: () => priceIn(data) }) },
   }
 }
 

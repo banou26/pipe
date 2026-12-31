@@ -2,7 +2,8 @@ import type { GameRow } from '../../../src/sources/types.ts'
 
 import { expect, test } from 'vite-plus/test'
 
-import { lastRow, lastTaken, saved, spoiled, STARDEW, stardew, told, UNKNOWN } from './gog-context.ts'
+import { spoiled, told } from './context.ts'
+import { lastRow, lastTaken, saved, STARDEW, stardew, UNKNOWN } from './gog-context.ts'
 
 test('files name their language and their parts in the order in which they follow each other', async () => {
   const parts = (row: GameRow) => row.listing!.files!.map(({ language, parts }) => [language, parts.map(({ id }) => id)])

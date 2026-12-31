@@ -1,8 +1,9 @@
 import type { Source } from './types.ts'
 
+import { fieldsOf } from './fields.ts'
 import { askJson } from './gog/ask.ts'
 import { gameIds } from './gog/packs.ts'
-import { dayOf, fieldsOf, namesOf, pictures } from './gog/words.ts'
+import { dayOf, namesOf, pictures } from './gog/words.ts'
 import { textBlocks, tidy } from './html.ts'
 
 type Words = { '*': string }

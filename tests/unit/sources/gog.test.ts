@@ -1,11 +1,12 @@
 import type { GamePageQuestion } from '../../../src/sources/types.ts'
-import type { Answers } from './gog-context.ts'
+import type { Answers } from './context.ts'
 
 import { expect, test, vi } from 'vite-plus/test'
 
 import { GENRES } from '../../../src/sources/genres.ts'
 import { gog } from '../../../src/sources/gog/index.ts'
-import { checked, fakeContext, saved, spoiled, taken, told } from './gog-context.ts'
+import { checked, fakeContext, spoiled, taken, told } from './context.ts'
+import { saved } from './gog-context.ts'
 
 const PRICES = 'api.gog.com/products/1453375253/prices'
 const CATALOGUE = 'catalog.gog.com/v1/catalog'

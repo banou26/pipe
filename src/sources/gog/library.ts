@@ -1,9 +1,10 @@
 import type { GameRow, Source, SourceContext } from '../types.ts'
 
+import { fieldsOf } from '../fields.ts'
 import { askAccount } from './ask.ts'
 import { cards } from './catalogue.ts'
 import { askFiles } from './files.ts'
-import { coversOf, entryOf, fieldsOf, rowsOf, storeUrl, systemsOf } from './words.ts'
+import { coversOf, entryOf, rowsOf, storeUrl, systemsOf } from './words.ts'
 
 export const account: Source['account'] = {
   signInUrl: 'https://auth.gog.com/auth?client_id=46755278331571209&response_type=code&redirect_uri=https%3A%2F%2Fwww.gog.com%2Fon_login_success%3FreturnTo%3D%2Fen%2Fgames',

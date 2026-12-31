@@ -28,11 +28,6 @@ export const addressOf = (uri: string) => {
   return game && `https://${maker}.itch.io/${game}`
 }
 
-/** What `read` makes of a part of an answer, undefined for a part it cannot read: that costs one field, and not the game. */
-export const attempt = <Value>(read: () => Value) => {
-  try { return read() } catch { return undefined }
-}
-
 /** The day in UTC of `25 January 2018 @ 18:30 UTC`, or of a date as mails write it. */
 export const dayOf = (text: string | undefined) => {
   const date = new Date(text?.replace(' @', '') ?? NaN)

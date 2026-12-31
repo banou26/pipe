@@ -1,6 +1,7 @@
 import type { GameKind, Image, Price, Rating, Stage, System } from '../../generated/schema/types.generated.ts'
 import type { GameRow } from '../types.ts'
 
+import { fieldsOf } from '../fields.ts'
 import { tidy } from '../html.ts'
 import { gameIn, soldAs } from './packs.ts'
 
@@ -38,15 +39,6 @@ export const languageOf = (code: string) => LANGUAGES[code] ?? code
 export const dayOf = (date: string | null | undefined) => date?.slice(0, 10).replaceAll('.', '-').replace('-01-01', '')
 
 export const storeUrl = (slug: string) => `https://www.gog.com/en/game/${slug}`
-
-/**
- * Reads each field on its own. One that GOG suddenly writes another way stands as the error it gave: the check that every
- * row passes reports it and leaves it out, so it costs neither the row nor the page.
- */
-export const fieldsOf = <Fields extends object>(reads: { [Name in keyof Fields]: () => Fields[Name] }) =>
-  Object.fromEntries(Object.entries<() => unknown>(reads).map(([name, read]) => {
-    try { return [name, read()] } catch (error) { return [name, error] }
-  })) as Fields
 
 export const entryOf = (product: string | number, slug: string, title: string) => {
   const id = gameIn(String(product))

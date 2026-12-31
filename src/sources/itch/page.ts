@@ -2,10 +2,11 @@ import type { Document } from 'domhandler'
 import type { GameKind, Stage } from '../../generated/schema/types.generated.ts'
 import type { GameRow, SourceContext } from '../types.ts'
 
+import { fieldsOf } from '../fields.ts'
 import { all, attribute, one, parseHtml, textBlocks, textOf, tidy } from '../html.ts'
 import { videoOf } from '../video.ts'
 import { filesOf, playerOf } from './files.ts'
-import { attempt, dayOf, FREE, idsOf, isDemo, priceOf, ratingOf, SYSTEMS, textAt, uriOf } from './read.ts'
+import { dayOf, FREE, idsOf, isDemo, priceOf, ratingOf, SYSTEMS, textAt, uriOf } from './read.ts'
 
 const STAGES: Record<string, Stage> = { Released: 'RELEASED', 'In development': 'EARLY', Prototype: 'EARLY' }
 /** Only what is no game has a row `Category`: `Tool`, `Assets`, `Book` and so on. */
@@ -37,7 +38,7 @@ export const readPage = (html: string, address: string): GameRow | undefined => 
   const [uri, title] = [uriOf(url), textOf(one('.game_title', page))]
   if (!rows.size || !uri || !title) return undefined
 
-  const price = attempt(() => priceIn(page))
+  const { price } = fieldsOf({ price: () => priceIn(page) })
   const isFree = price?.fullAmount === 0
   const [files, webPlayer] = [filesOf(page, uri, isFree), playerOf(page)]
   // Who sells a game elsewhere often has a page here for its demo alone.

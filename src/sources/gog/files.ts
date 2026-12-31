@@ -1,8 +1,9 @@
 import type { FileKind, GameFile } from '../../generated/schema/types.generated.ts'
 import type { SourceContext } from '../types.ts'
 
+import { fieldsOf } from '../fields.ts'
 import { askJson } from './ask.ts'
-import { fieldsOf, languageOf, systemsOf } from './words.ts'
+import { languageOf, systemsOf } from './words.ts'
 
 type Part = { id: string | number, size: number }
 type Download = {

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { expect } from 'vite-plus/test'
 
 import { itch } from '../../../src/sources/itch/index.ts'
-import { checkRow } from '../../../src/worker/check.ts'
+import { taken } from './context.ts'
 
 /** A saved page, feed or card. */
 export const saved = (name: string) => readFileSync(new URL(`../../fixtures/itch/${name}`, import.meta.url), 'utf8')
@@ -35,10 +35,11 @@ export const fakeContext = (answers: Record<string, Answer>) => {
   return { context, asked, addresses: () => asked.map(({ url }) => url) }
 }
 
-/** The rows, once each field of them is as the schema has it. */
-export const checked = <Row extends GameRow>(rows: readonly Row[]) => {
-  const faults: string[] = []
-  for (const row of rows) checkRow(row, itch, fault => faults.push(fault))
-  expect(faults).toEqual([])
-  return rows
+/** The rows, once each field of them is as the schema has it, or as the app takes them in where `faults` are expected. */
+export const checked = (rows: readonly GameRow[], faults: string[] = []) => {
+  const given = taken(itch, rows)
+  expect(given.faults).toEqual(faults)
+  return faults.length ? given.rows : rows
 }
+/** What the check reports of a game whose price it cannot read. */
+export const UNPRICED = (uri: string) => ['amount', 'fullAmount', 'currency'].map(part => `${uri}.listing.price.${part} is missing`)
