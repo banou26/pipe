@@ -7,7 +7,7 @@ import { createBus } from '../../fanout/index.ts'
 import { checkRow } from './check.ts'
 import { clusterRows } from './clusters.ts'
 import { withKnownIds } from './known-ids.ts'
-import { mergeRows } from './merge.ts'
+import { mergeRows, unique } from './merge.ts'
 
 /** The person's own choices about games, by entry uri. */
 export type Choices = Corrections & { follows: ReadonlySet<string>, hides: ReadonlySet<string> }
@@ -20,6 +20,8 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
   const bus = createBus<{ changed: undefined }>()
   const order = sources.map(({ origin }) => origin.id)
   const rows = new Map<string, Row>()
+  /** The entry that has a game's own number, such as `itch-id:7`, which stays when its maker gives it another address. */
+  const numbered = new Map<string, string>()
   let clusters: Map<string, Row[]> | undefined
   let games = new WeakMap<Row[], Game>()
 
@@ -51,16 +53,39 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
     return game
   }
 
+  /** The entry a row belongs to. One that got another address keeps its first uri here, by which the person chose it. */
+  const uriOf = ({ uri, ids = [] }: GameRow, origin: string) => {
+    const number = ids.find(id => id.startsWith(`${origin}-id:`)) ?? ''
+    const first = ids.find(id => id !== uri && rows.get(id)?.origin === origin) ?? numbered.get(number) ?? uri
+    if (number) numbered.set(number, first)
+    return first
+  }
+
   /** Of what a source said twice about an entry the later word counts, and what it left out the second time stays. */
   const add = ({ origin }: Pick<Source, 'origin'>, given: readonly GameRow[], isLater: boolean) => {
-    const fitting = given.flatMap(row => checkRow(row, { origin }) ?? [])
-    for (const row of fitting) {
-      const known = rows.get(row.uri) ?? row
+    let isNews = false
+    for (const row of given.flatMap(row => checkRow(row, { origin }) ?? [])) {
+      const uri = uriOf(row, origin.id)
+      if (uri !== row.uri) isNews = rows.delete(row.uri) || isNews
+      const known: GameRow & Partial<Row> = rows.get(uri) ?? row
       const [before, after] = isLater ? [known, row] : [row, known]
       const listing = (before.listing || after.listing) && { ...before.listing, ...after.listing } as Row['listing']
-      rows.set(row.uri, { ...before, ...after, ...listing && { listing }, origin: origin.id, isStore: origin.isStore })
+      const next: Row = {
+        ...before,
+        ...after,
+        uri,
+        ids: unique([...known.ids ?? [], row.uri, ...row.ids ?? []]),
+        makers: unique([...known.makers ?? [], ...row.developers ?? [], ...row.publishers ?? []]),
+        ...listing && { listing },
+        origin: origin.id,
+        isStore: origin.isStore,
+      }
+      // A library is read again at every start, and most often says what its copy said.
+      if (JSON.stringify(next) === JSON.stringify(rows.get(uri))) continue
+      rows.set(uri, next)
+      isNews = true
     }
-    if (fitting.length) changed()
+    if (isNews) changed()
   }
 
   return {
@@ -74,10 +99,9 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
     games: () => [...new Set([...rows.keys()].map(uri => gameOf(uri)!))],
     /** Of a store's entries the person owns only `owned`. */
     disown: (origin: string, owned: ReadonlySet<string> = new Set()) => {
-      for (const row of rows.values()) {
-        if (row.origin === origin && row.listing?.isOwned && !owned.has(row.uri)) rows.set(row.uri, { ...row, listing: { ...row.listing, isOwned: false } })
-      }
-      changed()
+      const gone = [...rows.values()].filter(row => row.origin === origin && row.listing?.isOwned && !row.ids!.some(id => owned.has(id)))
+      for (const row of gone) rows.set(row.uri, { ...row, listing: { ...row.listing!, isOwned: false } })
+      if (gone.length) changed()
     },
     /** For a change the store cannot see: the person's choices, or more known ids. */
     changed,

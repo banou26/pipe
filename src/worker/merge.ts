@@ -17,12 +17,22 @@ const listingOf = (row: Row): Listing[] => row.isStore && row.listing ? [{
   files: row.listing.files ?? [],
 }] : []
 
-/** What a person owns first, then what has a price, the lowest of one currency first, then the order of the sources. */
-const byOffer = (one: Listing, other: Listing) =>
-  Number(other.isOwned) - Number(one.isOwned)
-  || Number(!one.price) - Number(!other.price)
-  || (one.price && other.price && (one.price.currency === other.price.currency || !one.price.amount || !other.price.amount)
-    ? one.price.amount - other.price.amount : 0)
+/**
+ * What a person owns first, then what costs nothing, then the lowest price of each currency after the other, in the order of
+ * the sources, and last what has no price.
+ */
+const byOffer = (listings: readonly Listing[]) => {
+  const currencies = listings.map(({ price }) => price?.currency)
+  const rank = ({ isOwned, price }: Listing): [group: number, amount: number] => {
+    if (isOwned) return [-2, 0]
+    if (!price) return [Infinity, 0]
+    return price.amount ? [currencies.indexOf(price.currency), price.amount] : [-1, 0]
+  }
+  return listings.toSorted((one, other) => {
+    const [[group, amount], [otherGroup, otherAmount]] = [rank(one), rank(other)]
+    return group === otherGroup ? amount - otherAmount : group - otherGroup
+  })
+}
 
 /**
  * One game out of its entries, `rows` in the order they came. `order` names the sources whose word on a field counts most
@@ -33,9 +43,10 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
   const first = <Field extends keyof Row>(field: Field) =>
     ranked.map(row => row[field]).find(value => Array.isArray(value) ? value.length : value !== undefined && value !== null && value !== '')
   const every = <Item>(pick: (row: Row) => readonly Item[] | undefined, key?: (item: Item) => unknown) => unique(ranked.flatMap(row => pick(row) ?? []), key)
-  const listings = ranked.flatMap(listingOf).sort(byOffer)
+  const listings = byOffer(ranked.flatMap(listingOf))
   const uris = rows.map(({ uri }) => uri)
   const stages = ranked.flatMap(({ stage }) => stage ?? [])
+  const inLibrary = rows.filter(({ uri, listing }) => listing?.isOwned || follows.has(uri)).map(({ uri }) => uri)
 
   return {
     uri: (rows.find(({ isStore }) => isStore) ?? rows[0]!).uri,
@@ -61,6 +72,7 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
     links: every<Link>(row => row.links, ({ name }) => name),
     isOwned: listings.some(({ isOwned }) => isOwned),
     isFollowed: uris.some(uri => follows.has(uri)),
-    isHidden: uris.some(uri => hides.has(uri)),
+    // Who hid one of two entries before Pipe found them to be one game wants to keep the other.
+    isHidden: inLibrary.length ? inLibrary.every(uri => hides.has(uri)) : uris.some(uri => hides.has(uri)),
   }
 }

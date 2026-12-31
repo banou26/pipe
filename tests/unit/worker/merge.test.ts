@@ -24,6 +24,8 @@ const gamesdb: Row = {
   links: [{ name: 'Steam', url: 'steam' }], listing: { url: 'never shown' },
 }
 
+const owned = (row: Row): Row => ({ ...row, listing: { ...row.listing!, isOwned: true } })
+
 test('the preferred source has the word on a field, and the next one where it says nothing', () => {
   const game = mergeRows([itch, gog, gamesdb], order, nobody)
   expect(game).toMatchObject({
@@ -58,6 +60,13 @@ test('the best offer comes first: owned, then cheapest, and two currencies are n
   expect(origins({}, { price: { ...usd(0), currency: 'EUR' } })).toEqual(['itch', 'gog'])
 })
 
+test('of three stores the cheapest of one currency comes first, wherever a price in another one stands', () => {
+  const at = (origin: string, amount: number, currency: string): Row =>
+    ({ uri: `${origin}:1`, origin, isStore: true, title: 'Moon', listing: { url: '', price: { amount, fullAmount: amount, currency } } })
+  const { listings } = mergeRows([at('gog', 19.99, 'EUR'), at('steam', 9.99, 'EUR'), at('itch', 15, 'USD')], ['gog', 'itch', 'steam'], nobody)
+  expect(listings.map(({ origin }) => origin)).toEqual(['steam', 'gog', 'itch'])
+})
+
 test('a store that asks no price comes after one that does, and among such stores the order stays', () => {
   const origins = (...prices: (object | null | undefined)[]) =>
     mergeRows([gog, itch].map((row, index) => ({ ...row, listing: { ...row.listing!, price: prices[index] as undefined } })), order, nobody).listings.map(({ origin }) => origin)
@@ -79,8 +88,15 @@ test('a game is out as soon as one store has it, whatever the first of them says
 
 test('owned, followed and hidden hold for the whole game, whichever entry they were said of', () => {
   expect(mergeRows([itch, gog], order, nobody)).toMatchObject({ isOwned: false, isFollowed: false, isHidden: false })
-  expect(mergeRows([{ ...itch, listing: { ...itch.listing!, isOwned: true } }, gog], order, { follows: new Set(['gog:1']), hides: new Set(['itch:maddy.celeste']) }))
-    .toMatchObject({ isOwned: true, isFollowed: true, isHidden: true })
+  expect(mergeRows([itch, gog], order, { follows: new Set(), hides: new Set(['gog:1']) })).toMatchObject({ isHidden: true })
+  expect(mergeRows([owned(itch), gog], order, { follows: new Set(['gog:1']), hides: new Set() })).toMatchObject({ isOwned: true, isFollowed: true, isHidden: false })
+})
+
+test('who hid one of two entries they own keeps the other once both are one game, and an entry that nobody owns brings no game back', () => {
+  const isHidden = (rows: Row[], ...hides: string[]) => mergeRows(rows, order, { follows: new Set(), hides: new Set(hides) }).isHidden
+  expect(isHidden([owned(itch), owned(gog)], 'itch:maddy.celeste')).toBe(false)
+  expect(isHidden([owned(itch), owned(gog)], 'itch:maddy.celeste', 'gog:1')).toBe(true)
+  expect(isHidden([owned(itch), gog, gamesdb], 'itch:maddy.celeste')).toBe(true)
 })
 
 test('a lone entry that says little still makes a game', () => {

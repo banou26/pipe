@@ -50,6 +50,44 @@ test('a game is found by any id an entry of it knows, and an entry by its own fi
   expect(store.game('gog:3')).toBeUndefined()
 })
 
+test('a game that got another address at its store stays one entry, under the uri it was chosen by', () => {
+  for (const ids of [['itch:a.moon', 'itch-id:5'], ['itch:a.moon']]) {
+    const { store, choices } = setup()
+    choices.follows.add('itch:a.moon')
+    store.put(origin('itch'), [{ uri: 'itch:a.moon', ids, title: 'Moon', listing: { url: 'https://a.test/moon' } }])
+    // A shelf knows no number. The game's own page does, and names the address it was asked by.
+    store.put(origin('itch'), [{ uri: 'itch:a.new-moon', title: 'New Moon', listing: { url: 'https://a.test/new-moon' } }])
+    store.put(origin('itch'), [{ uri: 'itch:a.new-moon', ids: ['itch:a.new-moon', 'itch-id:5', ...ids[1] ? [] : ['itch:a.moon']], title: 'New Moon', listing: { url: 'https://a.test/new-moon', isOwned: true } }])
+    store.disown('itch', new Set(['itch:a.new-moon']))
+    expect(store.games()).toMatchObject([{ uri: 'itch:a.moon', title: 'New Moon', isFollowed: true, isOwned: true, listings: [{ url: 'https://a.test/new-moon' }] }])
+    expect(store.game('itch:a.new-moon')).toBe(store.game('itch:a.moon'))
+  }
+})
+
+test('a maker that a page named still counts when a shelf names another, so the same answers make the same games in any order', () => {
+  const { store } = setup()
+  const price = { amount: 5, fullAmount: 5, currency: 'USD' }
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Moon', developers: ['Maker'], listing: { url: 'https://a', price } }])
+  const [page, shelf] = ['Maker', 'account77'].map(maker => ({ uri: 'itch:a.moon', title: 'Moon', developers: [maker], listing: { url: 'https://b', price } }))
+  store.put(origin('itch'), [page!])
+  store.put(origin('itch'), [shelf!])
+  expect(store.games()).toHaveLength(1)
+})
+
+test('an answer that says nothing new wakes nobody', () => {
+  const { store } = setup()
+  const [page, card] = [{ uri: 'gog:1', title: 'One', summary: 'Climb.', listing: { url: 'https://a', isOwned: true } }, { uri: 'gog:1', title: 'One', listing: { url: 'https://a' } }]
+  store.put(origin('gog'), [page])
+  const heard = vi.fn()
+  store.onChange(heard)
+  store.put(origin('gog'), [card])
+  store.put(origin('gog'), [page])
+  store.disown('gog', new Set(['gog:1']))
+  expect(heard).not.toHaveBeenCalled()
+  store.disown('gog')
+  expect(heard).toHaveBeenCalledTimes(1)
+})
+
 test('a row that is none of its source changes nothing and wakes nobody', () => {
   const { store } = setup()
   const heard = vi.fn()

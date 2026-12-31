@@ -38,7 +38,13 @@ const isLonger = (title: string, other: string) => {
 const isGame = ({ kind }: Row) => !kind || kind === 'GAME' || kind === 'PACK'
 
 /** Undefined while the store has told no price. A sale never makes a game free. */
-const isFree = ({ listing }: Row) => listing?.price ? listing.price.fullAmount === 0 : undefined
+const isFree = ({ origin, listing }: Row) => {
+  if (listing?.price) return listing.price.fullAmount === 0
+  // Lists of what a person owns leave the price out.
+  if (listing?.isOwned) return false
+  // And so does a search at itch.io for what is free.
+  return listing && origin === 'itch' ? true : undefined
+}
 
 /**
  * A free page beside a paid product is nearly always a demo, an old build or nothing at all. A price is unknown of a game to
@@ -69,7 +75,7 @@ const isSameMaker = (one: string, other: string) => {
   const [short, long] = [words(one).join(''), words(other).join('')].sort((a, b) => a.length - b.length) as [string, string]
   return short !== '' && (short === long || (short.length >= 5 && long.includes(short)))
 }
-const makers = ({ developers, publishers }: Row) => [...developers ?? [], ...publishers ?? []]
+const makers = ({ makers, developers, publishers }: Row) => [...makers ?? [], ...developers ?? [], ...publishers ?? []]
 
 /** Six years is the shortest time after which a maker is known to have used a title again, for a remake. */
 const YEARS_APART = 5

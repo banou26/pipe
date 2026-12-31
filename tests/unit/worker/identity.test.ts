@@ -20,13 +20,14 @@ const rowOf = ({ makers, free, year, ...side }: Side): Row => withKnownIds({
   ...year && { releaseDate: `${year}-06-01` },
   listing: { url: '', ...free !== null && { price: { amount: free ? 0 : 5, fullAmount: free ? 0 : 5, currency: 'USD' } } },
 }, knownIds)
+const isOneGame = (rows: Row[]) => clusterRows(rows).length === 1
 /**
  * Entries labelled by hand, by outside witnesses and by their pages, `page-only` being a page without the game: first those of
  * itch.io and GOG, then those of Steam with either, most of them different games of one title.
  */
 const [among, withSteam] = ['identity-pairs', 'identity-pairs-steam'].map(name => (JSON.parse(file(`../../fixtures/${name}.json`)) as [string, Label, Side, Side][])
-  .map(([, label, one, other]) => ({ isOne: label === 'same', title: one.title, isMerged: clusterRows([rowOf(one), rowOf(other)]).length === 1 }))) as [Pair[], Pair[]]
-type Pair = { isOne: boolean, title: string, isMerged: boolean }
+  .map(([, label, ...sides]) => ({ isOne: label === 'same', title: sides[0].title, sides, isMerged: isOneGame(sides.map(rowOf)) }))) as [Pair[], Pair[]]
+type Pair = { isOne: boolean, title: string, sides: [Side, Side], isMerged: boolean }
 
 test.each([['itch.io and GOG', among, 384], ['Steam and either', withSteam, 376]] as const)('no two games of %s are merged', (_, pairs, count) => {
   const different = pairs.filter(({ isOne }) => !isOne)
@@ -38,6 +39,18 @@ test.each([['itch.io and GOG', among, 228, 211], ['Steam and either', withSteam,
   const same = pairs.filter(({ isOne }) => isOne)
   expect(same).toHaveLength(count)
   expect(same.filter(({ isMerged }) => isMerged).length).toBeGreaterThanOrEqual(found)
+})
+
+test('a search at itch.io tells no price of a free page, and merges it with no paid game either', () => {
+  const inSearch = (side: Side): Row => ({ ...rowOf(side), ...side.free && side.uri.startsWith('itch:') && { listing: { url: '' } } })
+  expect(among.filter(({ isOne, sides }) => !isOne && isOneGame(sides.map(inSearch))).map(({ title }) => title)).toEqual([])
+})
+
+test('of the games somebody bought at two stores nearly all are found, though a list of purchases tells no price', () => {
+  const inLibrary = (side: Side): Row => ({ ...rowOf(side), listing: { url: '', isOwned: true } })
+  const bought = [...among, ...withSteam].filter(({ isOne, sides }) => isOne && sides.every(({ free }) => free === false))
+  expect(bought).toHaveLength(437)
+  expect(bought.filter(({ sides }) => isOneGame(sides.map(inLibrary))).length).toBeGreaterThanOrEqual(421)
 })
 
 test('an id is a store\'s own by the whole name before its number', () => {
