@@ -11,15 +11,7 @@ export type Row = GameRow & { origin: string, isStore: boolean, known?: Readonly
 /** What the person said against the grouping: pairs of entries that are one game, and pairs that are not. */
 export type Corrections = { joined: readonly (readonly string[])[], apart: readonly (readonly string[])[] }
 
-const group = <Key>(entries: Iterable<readonly [Key, Row]>) => {
-  const groups = new Map<Key, Row[]>()
-  for (const [key, row] of entries) {
-    const found = groups.get(key)
-    if (found) found.push(row)
-    else groups.set(key, [row])
-  }
-  return [...groups.values()]
-}
+const group = (rows: readonly Row[], keyOf: (row: Row) => unknown) => [...Map.groupBy(rows, keyOf).values()]
 
 const pairs = (rows: readonly Row[]) => rows.flatMap((one, index) => rows.slice(index + 1).map(other => [one, other] as const))
 
@@ -49,9 +41,9 @@ export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections
       const [into, from] = [top(one), top(other)]
       if (into !== from) parents.set(from, into)
     }
-    for (const web of group(rows.map(row => [top(row), row]))) {
+    for (const web of group(rows, top)) {
       const uris = new Set(web.map(({ uri }) => uri))
-      const twice = oncePerStore && group(web.filter(({ isStore }) => isStore).map(row => [row.origin, row]))
+      const twice = oncePerStore && group(web.filter(({ isStore }) => isStore), ({ origin }) => origin)
         .some(entries => new Set(entries.map(row => topsBefore.get(row))).size > 1)
       if (!twice && !areApart(uris)) continue
       for (const row of web) {
@@ -65,7 +57,7 @@ export const clusterRows = (rows: readonly Row[], { joined, apart }: Corrections
   link(joined.flatMap(uris => pairs(uris.flatMap(uri => byUri.get(uri) ?? []))), false)
   const byId = Map.groupBy(rows.flatMap(row => [...new Set([row.uri, ...row.ids ?? []])].map(id => ({ id, row }))), ({ id }) => id)
   link([...byId].flatMap(([id, named]) => pairs(named.map(({ row }) => row)).filter(pair => sameById(...pair, id))), true)
-  link(group(rows.map(row => [titleKey(row.title), row])).flatMap(pairs).filter(pair => sameByName(...pair)), true)
+  link(group(rows, ({ title }) => titleKey(title)).flatMap(pairs).filter(pair => sameByName(...pair)), true)
 
-  return group(rows.map(row => [top(row), row]))
+  return group(rows, top)
 }

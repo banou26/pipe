@@ -1,7 +1,6 @@
 import type { Account, Download, GameAnswer, GamePage, Library } from '../../../src/generated/schema/types.generated.ts'
 import type { GameRow, Source, SourceContext } from '../../../src/sources/types.ts'
 
-import { pipe, subscribe } from 'wonka'
 import { expect, test, vi } from 'vite-plus/test'
 
 import { createLiveClient } from '../../../fanout/page.ts'
@@ -34,10 +33,10 @@ const setup = (...sources: Source[]) => {
   /** Every answer so far, and what leaves the question. */
   const watch = (query: string, variables = {}) => {
     const answers: Partial<Answers>[] = []
-    const subscription = pipe(client.subscription<Partial<Answers>>(query, variables), subscribe(({ data, error }) => {
+    const subscription = client.subscription<Partial<Answers>>(query, variables).subscribe(({ data, error }) => {
       if (error) throw error
       if (data) answers.push(data)
-    }))
+    })
     return { answers, leave: () => subscription.unsubscribe() }
   }
   const change = async (fields: string) => (await client.mutation<Partial<Answers>>(`mutation { ${fields} }`, {}).toPromise())
@@ -185,7 +184,7 @@ test('a followed game that is separated is two games, and what a place says of o
   }
   const about: Source = {
     origin: { id: 'gamesdb', name: 'GamesDB', url: 'https://gamesdb.test', isStore: false },
-    asksFor: ids => ids.filter(id => /^itch-id:/.test(id)),
+    asksFor: ids => ids.filter(id => id.startsWith('itch-id:')),
     game: async function* (id) { yield { uri: 'gamesdb:itch.5', title: 'Moon', ids: [id], summary: 'Told.' } },
   }
   const { watch, change } = setup(found('gog', 'gog:1', []), found('itch', 'itch:a.moon', ['itch-id:5']), about)

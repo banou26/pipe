@@ -21,6 +21,11 @@ test('entries are one game over a third place that names both, and not over what
   expect(uris([one, other, about('gog:1', 'steam:9')])).toEqual([['gog:1', 'gamesdb:7'], ['itch:5']])
 })
 
+test('two entries of a place that sells nothing keep no game apart', () => {
+  const [about, more] = [row('gamesdb:gog.1', 'Celeste', { ids: ['gog:1'] }), row('gamesdb:itch.5', 'Celeste', { ids: ['itch:5'] })]
+  expect(uris([gog, itch, about, more])).toEqual([['gog:1', 'itch:5', 'gamesdb:gog.1', 'gamesdb:itch.5']])
+})
+
 test('the same title by the same maker in two stores is one game, by another maker it is not', () => {
   expect(uris([gog, itch])).toEqual([['gog:1', 'itch:5']])
   expect(uris([gog, row('itch:6', 'Celeste', { developers: ['Someone Else'] })])).toHaveLength(2)

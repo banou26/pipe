@@ -11,18 +11,20 @@ const client = createLiveClient(handleRequest)
 /** The last answer to each question of late, so that a page one comes back to is there at once, and stands where it was. */
 const answers = new Map<number, unknown>()
 const KEPT = 60
+/** What draws each part of the page anew, and the question it asks, whose answer has to stay for the next part that asks it. */
+const askers = new Map<() => void, number>()
 const keep = (key: number, answer: unknown) => {
   answers.delete(key)
   answers.set(key, answer)
-  if (answers.size > KEPT) answers.delete(answers.keys().next().value!)
+  const asked = new Set(askers.values())
+  if (answers.size > KEPT) answers.delete([...answers.keys()].find(old => !asked.has(old))!)
 }
 
-const askers = new Set<() => void>()
 let round = 0
 /** Asks every question on the page anew, those that failed too. */
 export const askAgain = () => {
   round++
-  for (const ask of askers) ask()
+  for (const ask of askers.keys()) ask()
 }
 
 /**
@@ -34,9 +36,9 @@ export const useLive = <Data, Variables extends AnyVariables>(query: TypedDocume
   const [, redraw] = useReducer<number, void>(count => count + 1, 0)
   const last = useRef<Data>(undefined)
   useEffect(() => {
-    askers.add(redraw)
+    askers.set(redraw, key)
     return () => { askers.delete(redraw) }
-  }, [])
+  }, [key])
   useEffect(() => {
     if (!isAsked) return
     const subscription = client.subscription(query, variables).subscribe(({ data, error }) => {
