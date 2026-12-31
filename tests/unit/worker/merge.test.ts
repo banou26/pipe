@@ -2,7 +2,7 @@ import type { Row } from '../../../src/worker/clusters.ts'
 
 import { expect, test } from 'vite-plus/test'
 
-import { entryUris, gameUri, mergeRows } from '../../../src/worker/merge.ts'
+import { mergeRows } from '../../../src/worker/merge.ts'
 
 const nobody = { follows: new Set<string>(), hides: new Set<string>() }
 const order = ['gog', 'gamesdb', 'itch']
@@ -27,7 +27,7 @@ const gamesdb: Row = {
 test('the preferred source has the word on a field, and the next one where it says nothing', () => {
   const game = mergeRows([itch, gog, gamesdb], order, nobody)
   expect(game).toMatchObject({
-    _id: 'itch:maddy.celeste', uri: 'ag:(gamesdb:7,gog:1,itch:maddy.celeste)', title: 'Celeste', developers: ['Maddy Makes Games'],
+    title: 'Celeste', developers: ['Maddy Makes Games'],
     summary: 'Help Madeline.', releaseDate: '2018-01-25', screenshots: [{ url: '1.png' }], isUnfinished: false,
   })
 })
@@ -70,9 +70,9 @@ test('a lone entry that says little still makes a game', () => {
   expect(game).toMatchObject({ uri: 'itch:a.b', kind: 'GAME', developers: [], covers: [], listings: [], systems: [], isUnfinished: false })
 })
 
-test('a uri names its entries, in one form whatever their order', () => {
-  expect(gameUri(['itch:a.b', 'gog:1'])).toBe('ag:(gog:1,itch:a.b)')
-  expect(gameUri(['gog:1'])).toBe('gog:1')
-  expect(entryUris('ag:(gog:1,itch:a.b)')).toEqual(['gog:1', 'itch:a.b'])
-  expect(entryUris('gog:1')).toEqual(['gog:1'])
+test('a game goes by the first store entry that came, which a later entry never changes', () => {
+  const uris = (...rows: Row[]) => mergeRows(rows, order, nobody).uri
+  expect(uris(itch, gog)).toBe('itch:maddy.celeste')
+  expect(uris(gamesdb, gog, itch)).toBe('gog:1')
+  expect(uris(gamesdb)).toBe('gamesdb:7')
 })

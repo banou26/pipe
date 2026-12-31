@@ -1,13 +1,8 @@
 import type { Game, Link, Listing } from '../generated/schema/types.generated.ts'
 import type { Row } from './clusters.ts'
 
-/** `ag:(gog:1,itch:maddy.celeste)`, or the entry's own uri where there is one alone. */
-export const gameUri = (uris: readonly string[]) => uris.length === 1 ? uris[0]! : `ag:(${[...uris].sort().join(',')})`
-
-/** Every entry a game's uri names. */
-export const entryUris = (uri: string) => uri.match(/^ag:\((.*)\)$/)?.[1]?.split(',') ?? [uri]
-
-const unique = <Item>(items: readonly Item[], key: (item: Item) => unknown = item => item) => {
+/** Each thing once, the first of those with one `key`. */
+export const unique = <Item>(items: readonly Item[], key: (item: Item) => unknown = item => item) => {
   const seen = new Set()
   return items.filter(item => !seen.has(key(item)) && seen.add(key(item)))
 }
@@ -41,8 +36,7 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
   const uris = rows.map(({ uri }) => uri)
 
   return {
-    _id: uris[0]!,
-    uri: gameUri(uris),
+    uri: (rows.find(({ isStore }) => isStore) ?? rows[0]!).uri,
     ids: every(row => [row.uri, ...row.ids ?? []]),
     title: ranked[0]!.title,
     kind: first('kind') ?? 'GAME',

@@ -1,14 +1,15 @@
+import type { GamePage } from '../../../src/generated/schema/types.generated.ts'
 import type { GamePageQuestion, GameRow, Source } from '../../../src/sources/types.ts'
 import type { Choices } from '../../../src/worker/store.ts'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { refusal } from '../../../src/sources/types.ts'
-import { createQuestions, HOLD_MS } from '../../../src/worker/questions.ts'
+import { createQuestions, HOLD_MS, PAGE_SIZE } from '../../../src/worker/questions.ts'
 import { createStore } from '../../../src/worker/store.ts'
 
 const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
-const row = (uri: string, title: string, more: Partial<GameRow> = {}): GameRow => ({ uri, title, developers: ['Maker'], listing: { url: `https://${uri}` }, ...more })
+const row = (uri: string, title: string, more: Partial<GameRow> = {}): GameRow => ({ uri, title, developers: ['Maker'], listing: { url: `https://store.test/${uri}` }, ...more })
 
 const source = (id: string, more: Partial<Source>, isStore = true): Source => ({
   origin: { id, name: id, url: `https://${id}.test`, isStore },
@@ -39,6 +40,9 @@ const setup = (sources: Source[]) => {
   return { store, choices, abort, questions }
 }
 
+/** The titles of a list in their places, `_` for one still kept. */
+const titles = ({ games }: GamePage) => games.map(game => game?.title ?? '_')
+
 /** Every answer given within `ms`. */
 const within = async <Answer>(ms: number, answers: AsyncIterable<Answer>) => {
   const given: Answer[] = []
@@ -51,16 +55,18 @@ beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
 test('a game fills in as sources answer, and an id one of them knows is asked of the next', async () => {
+  const byName = vi.fn(async () => null)
   const itch = vi.fn(async function* (id: string) { await wait(300); yield row('itch:maker.celeste', 'Celeste', { ids: ['itch:maker.celeste', id], developers: ['Else'] }) })
   const { questions, abort } = setup([
     source('gog', { game: async function* (id) { await wait(10); yield row(id, 'Celeste'); await wait(500); yield row(id, 'Celeste', { summary: 'Climb.' }) } }),
     source('gamesdb', { asksFor: ids => ids.filter(id => id.startsWith('gog:')), game: async function* () { await wait(100); yield { uri: 'gamesdb:7', title: 'Celeste', ids: ['gog:1', 'itch-id:5'] } } }, false),
-    source('itch', { asksFor: ids => ids.filter(id => id.startsWith('itch-id:')), game: itch }),
+    source('itch', { asksFor: ids => ids.filter(id => id.startsWith('itch-id:')), game: itch, gamePage: byName }),
   ])
   const answers = await within(2_000, questions.game('gog:1', abort.signal))
   expect(answers[0]).toMatchObject({ uri: 'gog:1', settled: false })
   expect(itch.mock.calls.map(([id]) => id)).toEqual(['itch-id:5'])
-  expect(answers.at(-1)).toMatchObject({ _id: 'gog:1', uri: 'ag:(gamesdb:7,gog:1,itch:maker.celeste)', summary: 'Climb.', settled: true })
+  expect(byName).not.toHaveBeenCalled()
+  expect(answers.at(-1)).toMatchObject({ uri: 'gog:1', summary: 'Climb.', settled: true })
   expect(answers.at(-1)!.listings.map(({ origin }) => origin)).toEqual(['gog', 'itch'])
 })
 
@@ -73,31 +79,60 @@ test('a game nobody knows is said to be none only once everyone answered', async
   expect(given).toEqual([null])
 })
 
-test('entries named together in an address are one game', async () => {
-  const known = (id: string) => source(id, { game: async function* (uri) { yield row(uri, id) } })
-  const { questions, abort, store } = setup([known('gog'), known('itch')])
-  const answers = await within(200, questions.game('ag:(gog:1,itch:a.b)', abort.signal))
-  expect(answers.at(-1)).toMatchObject({ uri: 'ag:(gog:1,itch:a.b)', settled: true })
-  expect(store.games()).toHaveLength(1)
+test('a store no id leads to is asked for the title, once the others are through', async () => {
+  const asked = vi.fn()
+  const byName = (id: string, titles: string[], more: Partial<Source> = {}) => source(id, {
+    gamePage: async question => { asked(id, question); await wait(100); return { games: titles.map(title => row(`${id}:${title}`, title)), hasMore: true } },
+    ...more,
+  })
+  const page = vi.fn(async function* (id: string) { yield row(id, 'Moon', { summary: 'From its page.' }) })
+  const { questions, abort } = setup([
+    byName('gog', ['Moon'], { game: async function* (id) { await wait(300); yield row(id, 'Moon') } }),
+    byName('itch', ['Moon Hunters', 'Moon'], { game: page }),
+    byName('shut', [], { gamePage: async () => { throw refusal('NeedsExtension') } }),
+    byName('gamesdb', ['Moon'], { origin: { id: 'gamesdb', name: '', url: '', isStore: false } }),
+  ])
+  const given = await within(400, questions.game('gog:1', abort.signal))
+  expect(given.at(-1)).toMatchObject({ settled: false, listings: [{ origin: 'gog' }] })
+  expect(asked.mock.calls).toEqual([['itch', { search: 'Moon', page: 1 }]])
+  await vi.advanceTimersByTimeAsync(500)
+  expect(given.at(-1)).toMatchObject({ settled: true, summary: 'From its page.', listings: [{ origin: 'gog' }, { origin: 'itch', uri: 'itch:Moon' }] })
+  expect(page.mock.calls.map(([id]) => id)).toEqual(['itch:Moon'])
+  expect(asked).toHaveBeenCalledTimes(1)
 })
 
 test('a list takes one game of each store in turn, with a game in both once', async () => {
   const { questions, abort } = setup([shop('gog', [['One', 'Shared', 'Three']]), shop('itch', [['Uno', 'Dos', 'Tres', 'Shared']], 50)])
   const answers = await within(400, questions.gamePage({}, abort.signal))
-  expect(answers).toHaveLength(1)
-  expect(answers[0]!.games.map(({ title }) => title)).toEqual(['One', 'Uno', 'Shared', 'Dos', 'Three', 'Tres'])
-  expect(answers[0]!.games[2]!.uri).toBe('ag:(gog:shared,itch:shared)')
-  expect(answers[0]!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'ANSWERED' }])
+  expect(titles(answers.at(-1)!)).toEqual(['One', 'Uno', 'Shared', 'Dos', 'Three', 'Tres'])
+  expect(answers.at(-1)!.games[2]!.listings.map(({ uri }) => uri)).toEqual(['gog:shared', 'itch:shared'])
+  expect(answers.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'ANSWERED' }])
 })
 
-test('a slow store holds a list back for a moment only, and says it is still out', async () => {
-  const { questions, abort } = setup([shop('gog', [['One']]), shop('itch', [['Uno']], 5_000)])
-  const given = await within(HOLD_MS - 100, questions.gamePage({}, abort.signal))
+test('a shelf keeps the places of a store that is still out, so that nothing moves when it answers', async () => {
+  const { questions, abort } = setup([shop('gog', [['One', 'Two']]), shop('itch', [['Uno', 'Dos']], 5_000)])
+  const given = await within(200, questions.gamePage({}, abort.signal))
+  expect(titles(given[0]!)).toEqual(Array(2 * PAGE_SIZE).fill('_'))
+  expect(titles(given.at(-1)!).slice(0, 5)).toEqual(['One', '_', 'Two', '_', '_'])
+  expect(given.at(-1)!.games).toHaveLength(2 + PAGE_SIZE)
+  expect(given.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'PENDING' }])
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(titles(given.at(-1)!)).toEqual(['One', 'Uno', 'Two', 'Dos'])
+})
+
+test('a search waits for its stores a moment, and what comes after that goes behind what was shown', async () => {
+  const stores = (ms: number) => [shop('gog', [['Moonlight', 'Sun']]), shop('itch', [['Moon', 'Moonrise']], ms)]
+  const inTime = setup(stores(HOLD_MS - 100))
+  const given = await within(HOLD_MS - 200, inTime.questions.gamePage({ search: 'moon' }, inTime.abort.signal))
   expect(given).toEqual([])
   await vi.advanceTimersByTimeAsync(300)
-  expect(given.at(-1)).toMatchObject({ games: [{ title: 'One' }], sources: [{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'PENDING' }] })
+  expect(given.map(titles)).toEqual([['Moon', 'Moonlight', 'Moonrise', 'Sun']])
+
+  const late = setup(stores(5_000))
+  const answers = await within(HOLD_MS + 100, late.questions.gamePage({ search: 'moon' }, late.abort.signal))
+  expect(titles(answers.at(-1)!)).toEqual(['Moonlight', 'Sun'])
   await vi.advanceTimersByTimeAsync(5_000)
-  expect(given.at(-1)!.games.map(({ title }) => title)).toEqual(['One', 'Uno'])
+  expect(titles(answers.at(-1)!)).toEqual(['Moonlight', 'Sun', 'Moon', 'Moonrise'])
 })
 
 test('a further page is added at the end, and there is more while one store has more', async () => {
@@ -106,8 +141,8 @@ test('a further page is added at the end, and there is more while one store has 
   const first = (await within(200, questions.gamePage({ pages: 1 }, abort.signal))).at(-1)!
   const second = (await within(200, questions.gamePage({ pages: 2 }, abort.signal))).at(-1)!
   const third = (await within(200, questions.gamePage({ pages: 3 }, abort.signal))).at(-1)!
-  expect(first.games.map(({ title }) => title)).toEqual(['One', 'Uno', 'Dos'])
-  expect(second.games.map(({ title }) => title)).toEqual(['One', 'Uno', 'Dos', 'Two'])
+  expect(titles(first)).toEqual(['One', 'Uno', 'Dos'])
+  expect(titles(second)).toEqual(['One', 'Uno', 'Dos', 'Two'])
   expect([first.hasMore, second.hasMore, third.hasMore]).toEqual([true, true, false])
 })
 
@@ -118,7 +153,7 @@ test('a store that fails, refuses or cannot take the question says which, and th
     source('narrow', { gamePage: async () => null }), shop('gog', [['One']]), source('silent', {}),
   ])
   const page = (await within(200, questions.gamePage({}, abort.signal))).at(-1)!
-  expect(page.games.map(({ title }) => title)).toEqual(['One'])
+  expect(titles(page)).toEqual(['One'])
   expect(page.sources.map(({ origin, state }) => `${origin} ${state}`)).toEqual(['down FAILED', 'closed NEEDS_EXTENSION', 'private SIGNED_OUT', 'narrow ANSWERED', 'gog ANSWERED'])
 })
 
@@ -126,7 +161,7 @@ test('a search shows the closest titles first, and asks only the stores it names
   const asked = vi.fn()
   const { questions, abort } = setup([shop('gog', [['Moonlight', 'Under the Moon', 'Sun']]), shop('itch', [['MOON!', 'Moon Hunters']]), source('other', { gamePage: async () => { asked(); return null } })])
   const page = (await within(200, questions.gamePage({ search: 'moon', origins: ['gog', 'itch'] }, abort.signal))).at(-1)!
-  expect(page.games.map(({ title }) => title)).toEqual(['MOON!', 'Moonlight', 'Moon Hunters', 'Under the Moon', 'Sun'])
+  expect(titles(page)).toEqual(['MOON!', 'Moonlight', 'Moon Hunters', 'Under the Moon', 'Sun'])
   expect(asked).not.toHaveBeenCalled()
 })
 
@@ -136,12 +171,12 @@ test('a hidden game leaves the lists at once and keeps its page', async () => {
   choices.hides.add('gog:one')
   store.changed()
   await vi.advanceTimersByTimeAsync(200)
-  expect(given.map(({ games }) => games.length)).toEqual([2, 1])
+  expect(given.map(titles).slice(-2)).toEqual([['One', 'Two'], ['Two']])
   expect((await within(100, questions.game('gog:one', abort.signal))).at(-1)).toMatchObject({ title: 'One', isHidden: true })
 })
 
 test('the library is what the person owns anywhere or follows, as it is read', async () => {
-  const owned = (uri: string) => row(uri, uri, { listing: { url: uri, isOwned: true } })
+  const owned = (uri: string) => row(uri, uri, { listing: { url: `https://store.test/${uri}`, isOwned: true } })
   const { questions, abort, choices, store } = setup([
     source('gog', { library: async function* () { await wait(100); yield [owned('gog:1')]; await wait(100); yield [owned('gog:2')] } }),
     source('itch', { library: none(0, refusal('SignedOut')) }),

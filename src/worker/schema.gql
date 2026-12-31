@@ -1,6 +1,9 @@
 """A day, `2027-01-31`."""
 scalar Date
 
+"""An address on the web, `https:` or `http:` and nothing else, so that it can be opened as it is."""
+scalar Url
+
 enum System {
   WINDOWS
   MACOS
@@ -25,21 +28,21 @@ enum GameKind {
 type Origin {
   id: String!
   name: String!
-  url: String!
+  url: Url!
   """Sells or gives games, so a game can have a listing here. A place that only knows games has none."""
   isStore: Boolean!
 }
 
 type Image {
-  url: String!
+  url: Url!
   width: Int
   height: Int
 }
 
 type Video {
   """A page made to stand in a frame."""
-  embedUrl: String!
-  thumbnail: String
+  embedUrl: Url!
+  thumbnail: Url
 }
 
 """One part of a description, with exactly one of its fields. Never HTML."""
@@ -47,12 +50,12 @@ type TextBlock {
   heading: String
   paragraph: String
   items: [String!]
-  image: String
+  image: Url
 }
 
 type Link {
   name: String!
-  url: String!
+  url: Url!
 }
 
 type Price {
@@ -112,7 +115,7 @@ type FilePart {
 
 """A game that plays in a frame of the page."""
 type WebPlayer {
-  url: String!
+  url: Url!
   width: Int
   height: Int
 }
@@ -122,7 +125,7 @@ type Listing {
   """`origin:id`"""
   uri: String!
   origin: String!
-  url: String!
+  url: Url!
   """The store's own title, which can name an edition."""
   title: String!
   """Null where the store tells no price."""
@@ -141,9 +144,9 @@ A game. A source answers with its own entry, which names the game's other ids it
 the same game in one.
 """
 type Game {
-  """The same for as long as the app is open, whatever entries join later."""
-  _id: String!
-  """`origin:id` of one entry, `ag:(origin:id,origin:id)` of a game with several."""
+  """
+  `origin:id` of one of its entries, the same for as long as the app is open. Any other entry's names the game as well.
+  """
   uri: String!
   """
   Every id that names exactly this game, its own first: `gog:1207658924`, `steam:20900`. Entries that share one are the
@@ -223,7 +226,8 @@ input GamePageInput {
 }
 
 type GamePage {
-  games: [Game!]!
+  """Null at the place of a game whose store is still to answer, so that nothing moves when it does."""
+  games: [Game]!
   """Whether a source has a further page."""
   hasMore: Boolean!
   sources: [SourceAnswer!]!
@@ -251,7 +255,7 @@ type Account {
 
 type Download {
   """Where the browser gets the file, good for a minute at least."""
-  url: String!
+  url: Url!
 }
 
 type Query {

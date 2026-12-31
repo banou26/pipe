@@ -4,12 +4,15 @@ import type { GameRow, Source, SourceContext } from '../sources/types.ts'
 import type { Store } from './store.ts'
 
 import { createWakes, liveAnswers, openFanout } from '../../fanout/index.ts'
+import { unique } from './merge.ts'
 import { titleKey } from './same-name.ts'
 
 /** How often a page is told of news while many answers arrive. */
 const BATCH_MS = 60
-/** How long a list waits for all of its stores before it shows those that answered, so that it is not shuffled in view. */
-export const HOLD_MS = 700
+/** How long a search waits for all of its stores before it shows what it has, the closest title first. */
+export const HOLD_MS = 1_500
+/** The most games a store gives for one page. */
+export const PAGE_SIZE = 36
 
 const STATES: Record<string, AnswerState> = { NeedsExtension: 'NEEDS_EXTENSION', SignedOut: 'SIGNED_OUT' }
 
@@ -42,51 +45,66 @@ export const createQuestions = ({ store, sources, contextOf }: {
   }
 
   const game = (uri: string, signal: AbortSignal) => {
-    store.address(uri)
     const asked = new Map<string, Source>()
-    return live<Game | null, GameRow>(signal, (key, row) => store.put(asked.get(key)!, [row]), fanout => {
-      const ids = store.ids(uri)
+    return live<Game | null, GameRow | GameRow[]>(signal, (key, given) => store.put(asked.get(key)!, [given].flat()), fanout => {
+      const ask = (source: Source, what: string, answers: (context: SourceContext) => AsyncIterable<GameRow | GameRow[]>) => {
+        const key = `${source.origin.id} ${what}`
+        if (asked.has(key)) return
+        asked.set(key, source)
+        fanout.ask(key, left => answers(contextOf(source, left)))
+      }
+      const found = store.game(uri)
       for (const source of sources()) {
-        for (const id of source.game && source.asksFor?.(ids) || []) {
-          const key = `${source.origin.id} ${id}`
-          if (asked.has(key)) continue
-          asked.set(key, source)
-          fanout.ask(key, left => source.game!(id, contextOf(source, left)))
+        for (const id of source.game && source.asksFor?.([...new Set([uri, ...found?.ids ?? []])]) || []) {
+          ask(source, id, context => source.game!(id, context))
         }
       }
+      // A store that no id leads to can still have the game, under its name.
+      for (const source of found && fanout.settled() ? sources() : []) {
+        if (!source.gamePage || !source.origin.isStore || found!.ids.some(id => id.startsWith(`${source.origin.id}:`))) continue
+        ask(source, `"${found!.title}"`, async function* (context) {
+          yield (await source.gamePage!({ search: found!.title, page: 1 }, context))?.games ?? []
+        })
+      }
       const settled = fanout.settled()
-      const found = store.game(uri)
       return found ? { ...found, settled } : settled ? null : undefined
     }).answers
   }
 
-  const gamePage = ({ pages, origins, ...input }: GamePageInput, signal: AbortSignal) => {
+  const gamePage = ({ pages, origins, ...question }: GamePageInput, signal: AbortSignal) => {
+    const { search } = question
     const asked = sources().filter(({ origin, gamePage }) => gamePage && (!origins || origins.includes(origin.id)))
     const numbers = Array.from({ length: pages ?? 1 }, (_, index) => index + 1)
     const found = new Map<string, { uris: string[], hasMore: boolean }>()
     const key = (source: Source, page: number) => `${source.origin.id} ${page}`
-    let held = true
+    let held = Boolean(search)
+    let shown: (string | undefined)[] = []
 
     const { wakes, fanout, answers } = live<GamePage, { uris: string[], hasMore: boolean }>(signal, (key, answer) => { found.set(key, answer) }, ({ settled, states }) => {
       if (held && !settled()) return undefined
-      const uris = numbers.flatMap(page => {
-        const games = interleave(asked.map(source => found.get(key(source, page))?.uris ?? [])).flatMap(uri => store.game(uri) ?? [])
-        return input.search ? games.sort((one, other) => closeness(one.title, input.search!) - closeness(other.title, input.search!)) : games
-      })
       const byKey = new Map(states())
+      const distance = (uri: string | undefined) => closeness(store.game(uri ?? '')?.title ?? '', search ?? '')
+      const places = numbers.flatMap(page => {
+        // A shelf keeps the places of a store that is still out. Nobody knows how many games a search will find.
+        const isOut = (source: Source) => !search && byKey.get(key(source, page))?.state === 'pending'
+        const uris = interleave(asked.map(source => found.get(key(source, page))?.uris ?? Array<undefined>(isOut(source) ? PAGE_SIZE : 0).fill(undefined)))
+        return search ? uris.sort((one, other) => distance(one) - distance(other)) : uris
+      })
+      // What a search has shown keeps its place, and what comes late goes behind it.
+      shown = search ? [...new Set([...shown, ...places])] : places
+      const games = shown.flatMap(uri => uri ? store.game(uri) ?? [] : [null])
       return {
-        games: [...new Map(uris.map(game => [game._id, game])).values()].filter(({ isHidden }) => !isHidden),
+        games: unique(games, game => game?.uri ?? Symbol()).filter(game => !game?.isHidden),
         hasMore: asked.some(source => found.get(key(source, numbers.length))?.hasMore),
         sources: asked.map(({ origin }) => ({ origin: origin.id, state: answerState(numbers.flatMap(page => byKey.get(`${origin.id} ${page}`) ?? [])) })),
       }
     })
-    const timer = setTimeout(() => { held = false; wakes.wake() }, HOLD_MS)
-    signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+    setTimeout(() => { held = false; wakes.wake() }, HOLD_MS)
 
     for (const source of asked) {
       for (const page of numbers) {
         fanout.ask(key(source, page), async function* (left) {
-          const answer = await source.gamePage!({ ...input, page }, contextOf(source, left))
+          const answer = await source.gamePage!({ ...question, page }, contextOf(source, left))
           if (!answer) return
           store.put(source, answer.games)
           yield { uris: answer.games.map(({ uri }) => uri), hasMore: answer.hasMore }

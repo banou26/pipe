@@ -10,10 +10,10 @@ const setup = () => {
 
 test('what a later answer leaves out stays what an earlier one said', () => {
   const { store } = setup()
-  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', summary: 'Climb.', listing: { url: 'a', price: { amount: 5, fullAmount: 20, currency: 'USD' }, version: '1.4' } }])
-  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', summary: undefined, tags: ['hard'], listing: { url: 'b', version: undefined } }])
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', summary: 'Climb.', listing: { url: 'https://a', price: { amount: 5, fullAmount: 20, currency: 'USD' }, version: '1.4' } }])
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', summary: undefined, tags: ['hard'], listing: { url: 'https://b', version: undefined } }])
   store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste' }])
-  expect(store.game('gog:1')).toMatchObject({ summary: 'Climb.', tags: ['hard'], listings: [{ url: 'b', price: { amount: 5 }, version: '1.4' }] })
+  expect(store.game('gog:1')).toMatchObject({ summary: 'Climb.', tags: ['hard'], listings: [{ url: 'https://b', price: { amount: 5 }, version: '1.4' }] })
 })
 
 test('a choice counts from the moment the store is told', () => {
@@ -27,13 +27,24 @@ test('a choice counts from the moment the store is told', () => {
   choices.follows.add('itch:a.b')
   store.changed()
   expect(heard).toHaveBeenCalledTimes(1)
-  expect(store.games()).toMatchObject([{ uri: 'ag:(gog:1,itch:a.b)', isFollowed: true }])
+  expect(store.games()).toMatchObject([{ uri: 'gog:1', isFollowed: true }])
+  expect(store.game('itch:a.b')).toBe(store.game('gog:1'))
 })
 
-test('the ids of a game are those of its address and those its entries know', () => {
+test('a game is found by any id an entry of it knows, and an entry by its own first', () => {
   const { store } = setup()
-  expect(store.ids('ag:(gog:1,itch:a.b)')).toEqual(['gog:1', 'itch:a.b'])
-  store.put(origin('gog'), [{ uri: 'gog:1', title: 'One', ids: ['gog:1', 'steam:9'] }])
-  expect(store.ids('ag:(gog:1,itch:a.b)')).toEqual(['gog:1', 'itch:a.b', 'steam:9'])
-  expect(store.game('itch:a.b')).toBeUndefined()
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'One', ids: ['gog:1', 'gog:2', 'steam:9'] }, { uri: 'gog:2', title: 'One: Demo' }])
+  expect(store.game('steam:9')!.title).toBe('One')
+  expect(store.game('gog:2')!.title).toBe('One: Demo')
+  expect(store.game('gog:3')).toBeUndefined()
+})
+
+test('a row that is none of its source changes nothing and wakes nobody', () => {
+  const { store } = setup()
+  const heard = vi.fn()
+  store.onChange(heard)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  store.put(origin('gog'), [{ uri: 'itch:a.b', title: 'Other' }])
+  expect(store.games()).toEqual([])
+  expect(heard).not.toHaveBeenCalled()
 })
