@@ -48,14 +48,14 @@ test('nobody is asked again for someone who left', async () => {
   expect(waited).toEqual([])
 })
 
-test('the browser asks the listed origins itself, without cookies, and the relay asks the rest', async () => {
+test('the browser asks the named addresses itself, without cookies, and the relay asks the rest', async () => {
   const relay = vi.fn(async () => new Response('relay'))
   const browser = vi.fn(async () => new Response('browser'))
-  const fetch = withDirectFetch(relay, browser, new Set(['https://open.test']))
+  const fetch = withDirectFetch(relay, browser, url => url.origin === 'https://open.test' && url.pathname !== '/closed')
   const by = async (input: RequestInfo | URL) => (await fetch(input, { credentials: 'include' })).text()
   expect(await by('https://open.test/a')).toBe('browser')
   expect(await by(new URL('https://open.test/b'))).toBe('browser')
   expect(await by(new Request('https://open.test/c'))).toBe('browser')
   expect(browser).toHaveBeenLastCalledWith(expect.anything(), { credentials: 'omit' })
-  for (const other of ['https://open.test.evil.test/', 'https://sub.open.test/', 'http://open.test/', 'not a url']) expect(await by(other), other).toBe('relay')
+  for (const other of ['https://open.test/closed', 'https://open.test.evil.test/', 'https://sub.open.test/', 'http://open.test/', 'not a url']) expect(await by(other), other).toBe('relay')
 })

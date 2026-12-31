@@ -32,19 +32,20 @@ export const withBackoff = (
     }
   }
 
-const originOf = (input: RequestInfo | URL) => {
+const urlOf = (input: RequestInfo | URL) => {
   try {
-    return new URL(input instanceof Request ? input.url : input).origin
+    return new URL(input instanceof Request ? input.url : input)
   } catch {
     return undefined
   }
 }
 
 /**
- * The person's own browser asks the origins of `direct`, whose CORS lets it, and `relay` asks every other. Whole origins, no
- * suffixes. A direct request carries no cookie, whatever the caller asked.
+ * The person's own browser asks what `isDirect` names, where CORS lets it, and `relay` asks the rest. A direct request
+ * carries no cookie, whatever the caller asked.
  */
-export const withDirectFetch = (relay: Fetch, browser: Fetch, direct: ReadonlySet<string>): Fetch =>
-  (input, init) => direct.has(originOf(input) ?? '')
-    ? browser(input, { ...init, credentials: 'omit' })
-    : relay(input, init)
+export const withDirectFetch = (relay: Fetch, browser: Fetch, isDirect: (url: URL) => boolean): Fetch =>
+  (input, init) => {
+    const url = urlOf(input)
+    return url && isDirect(url) ? browser(input, { ...init, credentials: 'omit' }) : relay(input, init)
+  }
