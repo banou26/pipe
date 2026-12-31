@@ -194,7 +194,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .file > :first-child::first-letter { text-transform: uppercase; }
 .file button { height: 32px; overflow: visible; }
 .file > .buttons { grid-column: 1 / -1; margin-bottom: 12px; overflow: visible; }
-.pictures { display: flex; gap: 12px; margin: -6px calc(-1 * var(--side)); padding: 6px var(--side); overflow-x: auto; overscroll-behavior-x: contain; }
+.pictures { display: flex; gap: 12px; margin: -6px calc(-1 * var(--side)); padding: 6px var(--side); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .pictures button { position: relative; flex: none; width: 260px; height: 146px; padding: 0; overflow: hidden; border: 0; background: var(--surface); }
 .pictures img { width: 100%; height: 100%; object-fit: cover; }
 .pictures .icon { position: absolute; inset: 0; margin: auto; padding: 8px; border-radius: 50%; background: var(--page); fill: currentColor; }
@@ -231,7 +231,8 @@ dt { color: var(--text-2); }
   button, .button, .choice select { height: 44px; }
   .choice .icon { top: 14px; }
   .square { width: 44px; }
-  .top { gap: 0; }
+  /* The last sign ends where the page does, and the first one is clear of FKN's bar. */
+  .top { gap: 0; padding-right: 4px; }
   .top .logo { margin-right: auto; }
   .top nav { gap: 0; }
   .top a:not(.logo), .top .icon-only { width: 44px; height: 44px; justify-content: center; padding: 0; }
