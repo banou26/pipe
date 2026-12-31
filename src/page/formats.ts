@@ -1,4 +1,4 @@
-import type { Price } from '../generated/graphql.ts'
+import type { Price, System } from '../generated/graphql.ts'
 
 // Everything is written in English, with the digits 0 to 9 and without marks between thousands.
 const LOCALE = 'en'
@@ -41,3 +41,5 @@ export const languageText = (tag: string) => {
 }
 
 export const SYSTEM_NAMES = { WINDOWS: 'Windows', MACOS: 'macOS', LINUX: 'Linux', ANDROID: 'Android', WEB: 'Browser' } as const
+/** Each store has an order of its own, and here they stand below each other. */
+export const systemsText = (systems: readonly System[]) => Object.entries(SYSTEM_NAMES).flatMap(([system, name]) => systems.includes(system as System) ? [name] : []).join(', ')

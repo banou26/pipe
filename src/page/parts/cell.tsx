@@ -2,7 +2,7 @@ import type { Card } from '../games.ts'
 
 import { Link } from 'wouter-preact'
 
-import { moneyText, SYSTEM_NAMES } from '../formats.ts'
+import { moneyText, systemsText } from '../formats.ts'
 import { factOf, pathOf } from '../games.ts'
 import { usePlaces } from '../places.ts'
 import { Cover } from './cover.tsx'
@@ -48,7 +48,7 @@ export const GameLine = ({ game }: { game: Card }) => (
     <Cover game={game} />
     <span class="cell-title">{game.title}</span>
     <span class="line-more">{game.developers[0]}</span>
-    <span class="line-more">{game.systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span>
+    <span class="line-more">{systemsText(game.systems)}</span>
     <span class="cell-facts"><Marks game={game} /><Fact game={game} isLibrary /></span>
   </Link>
 )

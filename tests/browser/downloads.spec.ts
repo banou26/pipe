@@ -116,7 +116,7 @@ test('on a phone the row of a store keeps its systems and the size of its file',
   await page.goto('/game/gog:2')
   await expect(page.locator('.store')).toContainText('GOG')
   await expect(page.locator('.store').getByText('616 MB')).toBeVisible()
-  await expect(page.locator('.store').getByText('Windows, Linux, macOS')).toBeVisible()
+  await expect(page.locator('.store').getByText('Windows, macOS, Linux')).toBeVisible()
 })
 
 test('on a phone the facts of a file are whole, and clear of its button', async ({ page }) => {

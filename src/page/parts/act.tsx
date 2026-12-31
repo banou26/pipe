@@ -2,7 +2,7 @@ import type { FullGame } from '../games.ts'
 
 import { useState } from 'preact/hooks'
 
-import { languageText, SYSTEM_NAMES } from '../formats.ts'
+import { languageText, systemsText } from '../formats.ts'
 import { actionOf, ownSystem } from '../games.ts'
 import { ask } from '../live.ts'
 import { usePlaces } from '../places.ts'
@@ -40,7 +40,7 @@ const DownloadButton = ({ origin, file, part, label, name, class: look }: { orig
 
 /** What there is to press for a file in a list: a browser takes one part for each press. */
 export const Downloads = ({ origin, file }: { origin: string, file: File }) => {
-  const name = [file.name, ...file.systems.map(system => SYSTEM_NAMES[system]), file.language && languageText(file.language)].filter(Boolean).join(', ')
+  const name = [file.name, systemsText(file.systems), file.language && languageText(file.language)].filter(Boolean).join(', ')
   if (file.parts.length === 1) return <DownloadButton origin={origin} file={file} part={file.parts[0]!.id} label="Download" name={`Download ${name}`} />
   return (
     <p class="buttons">

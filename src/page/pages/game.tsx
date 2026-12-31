@@ -5,7 +5,7 @@ import type { FullGame } from '../games.ts'
 import { useState } from 'preact/hooks'
 import { useLocation } from 'wouter-preact'
 
-import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES } from '../formats.ts'
+import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES, systemsText } from '../formats.ts'
 import { beginning, fileFor, ownSystem, pathOf, whenOf, wideCover } from '../games.ts'
 import { ask, useLive } from '../live.ts'
 import { Remedy, StoreNotes } from '../parts/account.tsx'
@@ -82,7 +82,7 @@ const Files = ({ listing: { origin, files, isOwned } }: { listing: Listing }) =>
             <div class="file" key={file.uri} id={file.uri}>
               <span>{file.name}</span>
               <span class="facts dim">
-                <span>{file.systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span>
+                <span>{systemsText(file.systems)}</span>
                 <span>{file.language && languageText(file.language)}</span>
                 <span>{file.version}</span>
                 <span>{file.size && sizeText(file.size)}</span>
@@ -113,7 +113,7 @@ const Store = ({ game, listing, state = 'ANSWERED', isOpen, setOpen, showFile }:
     <li>
       <div class="store">
         <span class="store-name"><StoreMark origin={origin} size={24} /><b>{nameOf(origin)}</b></span>
-        <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span><Remedy origin={origin} state={state} page={url} /></span>
+        <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systemsText(systems)}</span><Remedy origin={origin} state={state} page={url} /></span>
         <span class="dim" title={rating?.count ? `${rating.count} ratings` : undefined}>{rating && <><span class="unseen">Rating </span>{Math.round(rating.score)}%</>}</span>
         <span class="dim">{file?.version ?? listing.version}</span>
         <span class="dim size">{file?.size && sizeText(file.size)}</span>
@@ -174,7 +174,7 @@ const Details = ({ game }: { game: FullGame }) => {
     ['Developer', game.developers.join(', ')],
     ['Publisher', game.publishers.join(', ')],
     ['Released', game.stage !== 'UPCOMING' && game.releaseDate && dayText(game.releaseDate)],
-    ['Systems', game.systems.map(system => SYSTEM_NAMES[system]).join(', ')],
+    ['Systems', systemsText(game.systems)],
     ['Genres', game.genres.join(', ')],
     ['Tags', game.tags.join(', ')],
     ['Languages', game.languages.map(languageText).join(', ')],

@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 
-import { dayText, languageText, moneyText, saleText, sizeText, soonText } from '../../../src/page/formats.ts'
+import { dayText, languageText, moneyText, saleText, sizeText, soonText, systemsText } from '../../../src/page/formats.ts'
 
 test('a price is written as its country does, without empty cents or marks between thousands', () => {
   expect([[4.99, 'USD'], [20, 'USD'], [1480, 'JPY'], [19.9, 'EUR'], [2.5, 'CAD'], [0, 'EUR']].map(([amount, currency]) => moneyText(amount as number, currency as string)))
@@ -32,4 +32,8 @@ test('a size is short and never less than its unit', () => {
 
 test('a language has its name, and an unknown tag stays as it is', () => {
   expect(['en', 'pt-BR', 'zh-Hans', 'ja', 'qqq', 'not a tag'].map(languageText)).toEqual(['English', 'Brazilian Portuguese', 'Simplified Chinese', 'Japanese', 'qqq', 'not a tag'])
+})
+
+test('systems are named in one order, whatever that of the store is', () => {
+  expect([['WINDOWS', 'LINUX', 'MACOS'], ['MACOS', 'WINDOWS'], ['WEB'], []].map(systems => systemsText(systems as []))).toEqual(['Windows, macOS, Linux', 'Windows, macOS', 'Browser', ''])
 })
