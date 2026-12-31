@@ -90,7 +90,7 @@ test('a search shows what it finds, and a store that needs the extension asks fo
 
 test('an account brings its games, which can be filed, followed and hidden, and takes them along', async ({ page }) => {
   await openStores(page, { library: [1, 100, 102] })
-  await page.goto('/library')
+  await page.goto('/library?tab=none')
   await page.getByRole('button', { name: 'Connect GOG' }).click()
   const games = page.locator('main').getByRole('link')
   await expect(games).toHaveText([/Knight 1/, /Knight 3/, /Moon Garden/])
@@ -120,6 +120,16 @@ test('an account brings its games, which can be filed, followed and hidden, and 
   await store.getByRole('button', { name: 'Disconnect' }).click()
   await page.getByRole('link', { name: 'Library' }).click()
   await expect(games).toHaveText([/Harbor/])
+})
+
+test('a library without a game has nothing to choose among, and offers the stores that are not connected', async ({ page }) => {
+  await openStores(page, { library: [] })
+  await page.goto('/library')
+  const connect = page.getByRole('button', { name: /^Connect/ })
+  await expect(connect).toHaveText(['Connect GOG', 'Connect itch.io'])
+  await expect(page.getByRole('group')).toHaveCount(0)
+  await connect.first().click()
+  await expect(connect).toHaveText(['Connect itch.io'])
 })
 
 test('a list goes on as one scrolls, and stands where it was when one comes back', async ({ page }) => {

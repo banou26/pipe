@@ -33,8 +33,9 @@ export const Library = () => {
     setRows(on)
   }
   const { games, sources } = data?.library ?? { games: [], sources: [] }
-  const isBusy = !data || sources.some(({ state }) => state === 'PENDING')
-  const tab = TABS.find(({ id }) => id === (params.get('tab') ?? ''))!
+  const isAsking = sources.some(({ state }) => state === 'PENDING')
+  const isDone = data && !isAsking
+  const tab = TABS.find(({ id }) => id === params.get('tab')) ?? TABS[0]!
   const stores = storesOf(params)
   const shown = games
     .filter(game => tab.has(game) && (!stores || game.listings.some(({ origin, isOwned }) => stores.includes(origin) && (isOwned || !game.isOwned))))
@@ -42,27 +43,32 @@ export const Library = () => {
   return (
     <main>
       <h1 class="unseen">Library</h1>
-      <div class="tabs" role="group" aria-label="Show">
-        {TABS.map(({ id, name, has }) => (
-          <button key={id} aria-pressed={id === tab.id} onClick={() => setParams(params => { if (id) params.set('tab', id); else params.delete('tab'); return params }, { replace: true })}>
-            {name} <span class="dim">{games.filter(has).length}</span>
-          </button>
-        ))}
-      </div>
-      <div class="choices">
-        <StoreChoice />
-        <Choice name="sort" label="Sort" options={[['', SORTS.title.name], ['newest', SORTS.newest.name]]} />
-        <span class="views">
-          <button class="square" aria-label="Grid" aria-pressed={!isRows} onClick={() => showRows(false)}><Icon name="grid" /></button>
-          <button class="square" aria-label="Rows" aria-pressed={isRows} onClick={() => showRows(true)}><Icon name="rows" /></button>
-        </span>
-      </div>
+      {(games.length > 0 || isAsking) && (
+        <>
+          <div class="tabs" role="group" aria-label="Show">
+            {TABS.map(({ id, name, has }) => (
+              <button key={id} aria-pressed={id === tab.id} onClick={() => setParams(params => { if (id) params.set('tab', id); else params.delete('tab'); return params }, { replace: true })}>
+                {name} <span class="dim">{games.filter(has).length}</span>
+              </button>
+            ))}
+          </div>
+          <div class="choices">
+            <StoreChoice />
+            <Choice name="sort" label="Sort" options={[['', SORTS.title.name], ['newest', SORTS.newest.name]]} />
+            <span class="views">
+              <button class="square" aria-label="Grid" aria-pressed={!isRows} onClick={() => showRows(false)}><Icon name="grid" /></button>
+              <button class="square" aria-label="Rows" aria-pressed={isRows} onClick={() => showRows(true)}><Icon name="rows" /></button>
+            </span>
+          </div>
+        </>
+      )}
       <StoreNotes sources={sources} />
       {isRows
         ? <div class="lines">{shown.map(game => <GameLine key={game.uri} game={game} />)}</div>
         : <div class="grid">{shown.map(game => <GameCell key={game.uri} game={game} isLibrary />)}</div>}
-      {!isBusy && !shown.length && (games.length ? <p class="none">No games</p> : <ConnectStores />)}
-      {isBusy && <div class="busy" />}
+      {isDone && !shown.length && <p class="none">No games</p>}
+      {isDone && !games.length && <ConnectStores />}
+      {!isDone && <div class="busy" />}
     </main>
   )
 }

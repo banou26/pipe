@@ -57,8 +57,11 @@ export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = fa
   )
 }
 
-/** A way into every store there is. */
-export const ConnectStores = () => <p class="buttons">{useAccounts().map(account => <ConnectButton key={account.origin} account={account} isBig />)}</p>
+/** A way into every store that is not connected yet. */
+export const ConnectStores = () => {
+  const accounts = useAccounts().filter(({ isLinked }) => !isLinked)
+  return <p class="buttons">{accounts.map(account => <ConnectButton key={account.origin} account={account} isBig />)}</p>
+}
 
 export const disconnect = async (origin: string) => {
   await ask(DISCONNECT, { origin })
