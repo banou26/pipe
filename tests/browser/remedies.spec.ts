@@ -111,6 +111,22 @@ for (const [what, address] of [['who is signed in', 'userData.json'], ['what the
   })
 }
 
+test('Get the extension in the library asks a store again that lets nobody in without it', async ({ page }) => {
+  await openStores(page, { library: [1, 100] })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  const games = page.locator('main').getByRole('link')
+  await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
+  const hasExtension = () => page.evaluate(() => localStorage.getItem('fake.extension') !== null)
+  await page.route(url => url.pathname === '/account', async route => await hasExtension() ? route.fallback() : look(route))
+  await page.reload()
+  await expect(itemOf(page, 'GOG')).toHaveText('GOGNo accessGet the extension')
+  await page.getByRole('button', { name: 'Get the extension' }).click()
+  await expect(page.getByText('No access')).toHaveCount(0)
+  await expect(page.locator('main > .notes')).toHaveText('GOG')
+  await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
+})
+
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 320, height: 640 } })
   /** Where the longest line may end. */

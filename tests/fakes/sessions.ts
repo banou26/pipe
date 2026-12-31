@@ -4,13 +4,16 @@ import type { createSessions as real } from '../../src/page/sessions.ts'
 
 import { letIn } from '../../src/page/extension.ts'
 import { refusal } from '../../src/sources/types.ts'
+import { isExtensionHere } from './fkn.ts'
 
 const session = (origin: string) => `fake.session.${origin}`
 
 export const createSessions: typeof real = () => ({
   accountFetch: async (origin, input, init) => {
     if (!localStorage.getItem(session(origin))) throw refusal('SignedOut')
-    return letIn(await fetch(`/account?${encodeURIComponent(String(input))}`, init))
+    const answer = await fetch(`/account?${encodeURIComponent(String(input))}`, init)
+    if (!isExtensionHere() && answer.headers.has('cf-mitigated')) throw refusal('NeedsExtension')
+    return letIn(answer)
   },
   signIn: async origin => {
     localStorage.setItem(session(origin), 'yes')
