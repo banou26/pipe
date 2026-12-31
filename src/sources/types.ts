@@ -34,6 +34,9 @@ export type SourceContext = {
 
 export type GamePageQuestion = Omit<GamePageInput, 'pages' | 'origins'> & { page: number }
 
+/** Where a person signs in at a store, and a light page of it whose session answers `accountFetch`. */
+export type SignIn = { signInUrl: string, sessionUrl: string, domains: string[] }
+
 export type Source = {
   origin: Origin
   /** Which addresses the browser may ask itself, since their CORS allows any page. */
@@ -44,11 +47,7 @@ export type Source = {
   game?: (id: string, context: SourceContext) => AsyncIterable<GameRow>
   /** Null for a question it has no way to answer, such as a filter the store does not know. */
   gamePage?: (question: GamePageQuestion, context: SourceContext) => Promise<{ games: GameRow[], hasMore: boolean } | null>
-  /** Where a person signs in, and a light page of the store whose session answers `accountFetch`. */
-  account?: {
-    signInUrl: string
-    sessionUrl: string
-    domains: string[]
+  account?: SignIn & {
     /** Who is signed in, or null for nobody. */
     check: (context: SourceContext) => Promise<{ name?: string | undefined } | null>
   }

@@ -1,4 +1,4 @@
-import type { Account, GamePage } from '../../../src/generated/schema/types.generated.ts'
+import type { GamePage } from '../../../src/generated/schema/types.generated.ts'
 import type { GamePageQuestion, GameRow, Source } from '../../../src/sources/types.ts'
 import type { Choices } from '../../../src/worker/store.ts'
 
@@ -37,15 +37,12 @@ const setup = (sources: Source[]) => {
   const store = createStore(sources, () => choices)
   const abort = new AbortController()
   const signals: AbortSignal[] = []
-  const accounts = new Map<string, Account>()
   const questions = createQuestions({
     store,
-    accounts: { of: origin => accounts.get(origin) },
     sources: () => sources,
     contextOf: (_source, signal) => { signals.push(signal); return {} as never },
   })
-  const account = (origin: string, state: Account['state']) => { accounts.set(origin, { origin, state }); store.changed() }
-  return { store, choices, abort, questions, account, signals }
+  return { store, choices, abort, questions, signals }
 }
 
 /** The titles of a list in their places, `_` for one still kept. */
@@ -182,40 +179,6 @@ test('a hidden game leaves the lists at once and keeps its page', async () => {
   await vi.advanceTimersByTimeAsync(200)
   expect(given.map(titles).slice(-2)).toEqual([['One', 'Two'], ['Two']])
   expect((await within(100, questions.game('gog:one', abort.signal))).at(-1)!.game).toMatchObject({ title: 'One', isHidden: true })
-})
-
-test('the library is what the person owns anywhere or follows, as it is read', async () => {
-  const owned = (uri: string) => row(uri, uri, { listing: { url: `https://store.test/${uri}`, isOwned: true } })
-  const { questions, abort, choices, store, account } = setup([
-    source('gog', { library: async function* () { await wait(100); yield [owned('gog:1')]; await wait(100); yield [owned('gog:2')] } }),
-    source('itch', { library: none(0, refusal('SignedOut')) }),
-  ])
-  account('gog', 'SIGNED_IN')
-  account('itch', 'SIGNED_IN')
-  store.put({ origin: { id: 'itch', name: '', url: '', isStore: true } }, [row('itch:followed', 'Followed'), row('itch:seen', 'Seen')])
-  choices.follows.add('itch:followed')
-  const answers = await within(1_000, questions.library(abort.signal))
-  expect(answers.at(-1)!.games.map(({ uri }) => uri)).toEqual(['itch:followed', 'gog:1', 'gog:2'])
-  expect(answers.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'SIGNED_OUT' }])
-  expect(answers.map(({ games }) => games.length)).toEqual([1, 1, 2, 3])
-})
-
-test('a store is asked for the library of whoever is signed in, each time someone signs in', async () => {
-  const library = vi.fn(async function* () { yield [] })
-  const { questions, abort, account } = setup([source('gog', { library }), source('itch', { library })])
-  const given = await within(200, questions.library(abort.signal))
-  expect(library).not.toHaveBeenCalled()
-  account('gog', 'CHECKING')
-  account('itch', 'FAILED')
-  await vi.advanceTimersByTimeAsync(200)
-  expect(given.at(-1)!.sources.map(({ state }) => state)).toEqual(['PENDING', 'FAILED'])
-  account('gog', 'SIGNED_IN')
-  await vi.advanceTimersByTimeAsync(200)
-  expect(given.at(-1)!.sources.map(({ state }) => state)).toEqual(['ANSWERED', 'FAILED'])
-  expect(library).toHaveBeenCalledTimes(1)
-  account('gog', 'SIGNED_IN')
-  await vi.advanceTimersByTimeAsync(200)
-  expect(library).toHaveBeenCalledTimes(2)
 })
 
 test('leaving a question ends its asks', async () => {

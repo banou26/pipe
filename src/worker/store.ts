@@ -46,27 +46,31 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
     return game
   }
 
+  /** Of what a source said twice about an entry the later word counts, and what it left out the second time stays. */
+  const add = ({ origin }: Pick<Source, 'origin'>, given: readonly GameRow[], isLater: boolean) => {
+    const fitting = given.flatMap(row => checkRow(row, { origin }) ?? [])
+    for (const row of fitting) {
+      const known = rows.get(row.uri) ?? row
+      const [before, after] = isLater ? [known, row] : [row, known]
+      const listing = (before.listing || after.listing) && { ...before.listing, ...after.listing } as Row['listing']
+      rows.set(row.uri, { ...before, ...after, ...listing && { listing }, origin: origin.id, isStore: origin.isStore })
+    }
+    if (fitting.length) changed()
+  }
+
   return {
-    /** What a source leaves out of a row stays what it said before. */
-    put: ({ origin }: Pick<Source, 'origin'>, given: readonly GameRow[]) => {
-      const fitting = given.flatMap(row => checkRow(row, { origin }) ?? [])
-      for (const row of fitting) {
-        const before = rows.get(row.uri)
-        const listing = row.listing && { ...before?.listing, ...row.listing }
-        rows.set(row.uri, { ...before, ...row, ...listing && { listing }, origin: origin.id, isStore: origin.isStore })
-      }
-      if (fitting.length) changed()
-    },
-    has: (uri: string) => rows.has(uri),
+    put: (source: Pick<Source, 'origin'>, given: readonly GameRow[]) => add(source, given, true),
+    /** Takes in what a source said on an earlier visit. */
+    recall: (source: Pick<Source, 'origin'>, given: readonly GameRow[]) => add(source, given, false),
     /** The game that has this entry, or is known by this id. */
     game: gameOf,
     /** What each source said about that game. */
     entries: (id: string): readonly Row[] => clusterOf(id) ?? [],
     games: () => [...new Set([...rows.keys()].map(uri => gameOf(uri)!))],
-    /** The person has left their account at a store, so nothing there is theirs any more. */
-    disown: (origin: string) => {
+    /** Of a store's entries the person owns only `owned`. */
+    disown: (origin: string, owned: ReadonlySet<string> = new Set()) => {
       for (const row of rows.values()) {
-        if (row.origin === origin && row.listing?.isOwned) rows.set(row.uri, { ...row, listing: { ...row.listing, isOwned: false } })
+        if (row.origin === origin && row.listing?.isOwned && !owned.has(row.uri)) rows.set(row.uri, { ...row, listing: { ...row.listing, isOwned: false } })
       }
       changed()
     },

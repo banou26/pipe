@@ -1,8 +1,9 @@
 import type { Fetch } from '../../fanout/index.ts'
 import type { Resolvers } from '../generated/schema/types.generated.ts'
-import type { Source, SourceContext } from '../sources/types.ts'
+import type { SignIn, Source, SourceContext } from '../sources/types.ts'
 import type { Kept } from './choices.ts'
 import type { KnownIds } from './known-ids.ts'
+import type { LibraryCopies } from './library.ts'
 
 import { createSchema, createYoga } from 'graphql-yoga'
 
@@ -10,9 +11,10 @@ import { createWakes, liveAnswers, withBackoff, withDirectFetch, withMemory } fr
 import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
 import { GENRES } from '../sources/genres.ts'
 import { createAccounts } from './accounts.ts'
-import { choicesOf, follow, hide, join, mergeKept, parseKept, serializeKept, split } from './choices.ts'
+import { choicesOf, follow, hide, join, link, mergeKept, parseKept, serializeKept, split } from './choices.ts'
 import { viewerCountry } from './country.ts'
 import { readKnownIds } from './known-ids.ts'
+import { createLibrary, deviceCopies } from './library.ts'
 import { createQuestions } from './questions.ts'
 import { createStore } from './store.ts'
 
@@ -27,10 +29,11 @@ export type PageFunctions = {
 type Context = { request: Request }
 
 /** The GraphQL server the page asks. `sources` stand in the order in which their word counts. */
-export const createServer = ({ sources, page, browserFetch = (...request) => fetch(...request) }: {
+export const createServer = ({ sources, page, browserFetch = (...request) => fetch(...request), copies = deviceCopies }: {
   sources: readonly Source[]
   page: PageFunctions
   browserFetch?: Fetch
+  copies?: LibraryCopies
 }) => {
   const country = viewerCountry()
   const fetches = new Map(sources.map(source => [source, {
@@ -50,15 +53,19 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
   let knownIds: KnownIds = () => []
   const store = createStore(sources, () => choices, id => knownIds(id))
   const accounts = createAccounts(sources, contextOf)
-  const questions = createQuestions({ store, accounts, sources: () => sources, contextOf })
-  accounts.onChange(({ origin, state }) => state === 'SIGNED_OUT' ? store.disown(origin) : store.changed())
+  const questions = createQuestions({ store, sources: () => sources, contextOf })
+  const library = createLibrary({ sources, accounts, store, contextOf, copies })
 
+  const take = (next: Kept) => {
+    kept = next
+    choices = choicesOf(kept)
+    store.changed()
+    for (const { origin } of sources) accounts.link(origin.id, choices.links.has(origin.id))
+  }
   /** Takes in choices from the page's storage, or from another tab or device, and gives back what that copy lacks. */
   const learnChoices = async (text: string) => {
-    kept = mergeKept(kept, parseKept(text))
-    choices = choicesOf(kept)
-    for (const source of sources) store.put(source, choices.rows.filter(({ uri }) => sourceOf(uri) === source && !store.has(uri)))
-    store.changed()
+    take(mergeKept(kept, parseKept(text)))
+    for (const source of sources) store.recall(source, choices.rows.filter(({ uri }) => sourceOf(uri) === source))
     if (Object.keys(kept).length && serializeKept(kept) !== text) await page.keepChoices(serializeKept(kept))
   }
   /** Takes in the table of ids, which need not be there for the first page. */
@@ -67,9 +74,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     store.changed()
   }
   const choose = async (next: Kept) => {
-    kept = next
-    choices = choicesOf(kept)
-    store.changed()
+    take(next)
     await page.keepChoices(serializeKept(kept))
     return true
   }
@@ -87,7 +92,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     Subscription: {
       game: live(({ uri }: { uri: string }, signal) => questions.game(uri, signal)),
       gamePage: live(({ input }: { input: Parameters<typeof questions.gamePage>[0] }, signal) => questions.gamePage(input, signal)),
-      library: live((_args, signal) => questions.library(signal)),
+      library: live((_args, signal) => library(signal)),
       accounts: live((_args, signal) => liveAnswers(createWakes(accounts.onChange, { signal }), accounts.all, () => {})),
     },
     Mutation: {
@@ -99,7 +104,12 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
         const source = sourceOf(file)
         return await source?.download?.(file, part, contextOf(source, request.signal)) ?? null
       },
-      checkAccount: (_parent, { origin }) => accounts.check(origin),
+      connect: async (_parent, { origin }) => {
+        const account = await accounts.check(origin)
+        if (account?.state === 'SIGNED_IN') await choose(link(kept, origin, true))
+        return accounts.of(origin) ?? null
+      },
+      disconnect: (_parent, { origin }) => choose(link(kept, origin, false)),
     },
   } satisfies Resolvers
 
@@ -113,6 +123,12 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     handleRequest: async (input: RequestInfo | URL, init?: RequestInit) => yoga.handleRequest(new Request(input, init), {}),
     learnChoices,
     learnIds,
-    checkAccount: accounts.check,
+    /** Where a person signs in at each store that has accounts. */
+    places: Object.fromEntries(sources.flatMap(({ origin, account }): [string, SignIn][] => {
+      if (!account) return []
+      const { signInUrl, sessionUrl, domains } = account
+      return [[origin.id, { signInUrl, sessionUrl, domains }]]
+    })),
+    isSignedIn: async (origin: string) => (await accounts.look(origin, AbortSignal.timeout(20_000))).state === 'SIGNED_IN',
   }
 }

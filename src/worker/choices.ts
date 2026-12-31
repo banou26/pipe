@@ -6,11 +6,11 @@ type Said = { on: boolean, at: number, row?: GameRow }
 
 /**
  * The person's choices as kept in their storage, each under what it is about: `follow gog:1`, `hide gog:1`,
- * `same gog:1 itch:a.b`, `apart gog:1 itch:a.b`. Of two copies, the later word on each counts.
+ * `same gog:1 itch:a.b`, `apart gog:1 itch:a.b`, `link gog`. Of two copies, the later word on each counts.
  */
 export type Kept = Record<string, Said>
 
-const KEY = /^(?:follow|hide) \S+$|^(?:same|apart) \S+ \S+$/
+const KEY = /^(?:follow|hide|link) \S+$|^(?:same|apart) \S+ \S+$/
 
 const isSaid = (value: unknown): value is Said => {
   const { on, at } = (value ?? {}) as Partial<Said>
@@ -54,6 +54,9 @@ export const follow = (kept: Kept, entries: readonly GameRow[], on: boolean, now
 export const hide = (kept: Kept, uris: readonly string[], on: boolean, now = Date.now()) =>
   say(kept, Object.fromEntries(uris.map(uri => [`hide ${uri}`, { on }])), now)
 
+/** Whether what the person owns at this store belongs in their library. */
+export const link = (kept: Kept, origin: string, on: boolean, now = Date.now()) => say(kept, { [`link ${origin}`]: { on } }, now)
+
 /** These entries are one game, whatever was said of any two of them. Every pair is said, so that one can leave alone. */
 export const join = (kept: Kept, uris: readonly string[], now = Date.now()) =>
   say(kept, Object.fromEntries(uris.flatMap((one, index) => uris.slice(index + 1).flatMap(other => [
@@ -68,7 +71,7 @@ export const split = (kept: Kept, uri: string, others: readonly string[], now = 
     ...kept[pairKey('same', uri, other)] ? [[pairKey('same', uri, other), { on: false }]] : [],
   ])), now)
 
-export const choicesOf = (kept: Kept): Choices & { rows: GameRow[] } => {
+export const choicesOf = (kept: Kept): Choices & { rows: GameRow[], links: ReadonlySet<string> } => {
   const on = Object.entries(kept).filter(([, said]) => said.on).map(([key, { row }]) => ({ words: key.split(' '), row }))
   const about = (what: string) => on.filter(({ words }) => words[0] === what)
   return {
@@ -77,5 +80,6 @@ export const choicesOf = (kept: Kept): Choices & { rows: GameRow[] } => {
     joined: about('same').map(({ words }) => words.slice(1)),
     apart: about('apart').map(({ words }) => [words[1]!, words[2]!] as const),
     rows: about('follow').flatMap(({ row }) => row ?? []),
+    links: new Set(about('link').map(({ words }) => words[1]!)),
   }
 }

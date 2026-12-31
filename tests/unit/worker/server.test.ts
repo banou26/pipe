@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vite-plus/test'
 import { createLiveClient } from '../../../fanout/page.ts'
 import { createServer } from '../../../src/worker/server.ts'
 
-type Answers = { game: GameAnswer, gamePage: GamePage, library: Library, accounts: Account[], download: Download | null, checkAccount: Account }
+type Answers = { game: GameAnswer, gamePage: GamePage, library: Library, accounts: Account[], download: Download | null, connect: Account | null }
 
 const GAME = 'uri title isFollowed isHidden isOwned listings { uri }'
 const ANSWER = `{ game { ${GAME} } sources { origin state } }`
@@ -28,7 +28,7 @@ const setup = (...sources: Source[]) => {
     keepChoices: vi.fn(async (_text: string) => {}),
   }
   const browserFetch = vi.fn(async () => new Response('browser'))
-  const server = createServer({ sources, page, browserFetch })
+  const server = createServer({ sources, page, browserFetch, copies: { read: async () => [], write: async () => {} } })
   const client = createLiveClient(server.handleRequest)
   /** Every answer so far, and what leaves the question. */
   const watch = (query: string, variables = {}) => {
@@ -177,20 +177,42 @@ test('a game split from several entries joins all of them again, named by any on
 })
 
 test('whoever signs in sees what they own, and nothing of it stays when they leave', async () => {
-  let person: { name: string } | null = { name: 'Ada' }
-  const { watch, change } = setup(shop('gog', {
-    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => person },
+  let person: { name: string } | null = null
+  const { watch, change, page, server } = setup(shop('gog', {
+    account: { signInUrl: 'https://gog.test/login', sessionUrl: 'https://gog.test/light', domains: ['gog.test'], check: async () => person },
     library: async function* () { yield [row('gog:1', { listing: { url: 'https://store.test', isOwned: true } })] },
   }))
   const library = watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
-  const accounts = watch('subscription { accounts { origin state name } }')
+  const accounts = watch('subscription { accounts { origin state name isLinked } }')
   await once(() => expect(library.answers.at(-1)?.library?.sources).toMatchObject([{ state: 'SIGNED_OUT' }]))
-  expect((await change('checkAccount(origin: "gog") { state name }')).data!.checkAccount).toMatchObject({ state: 'SIGNED_IN', name: 'Ada' })
+  expect(server.places).toEqual({ gog: { signInUrl: 'https://gog.test/login', sessionUrl: 'https://gog.test/light', domains: ['gog.test'] } })
+  const connect = async () => (await change('connect(origin: "gog") { state name isLinked }')).data!.connect
+  expect(await connect()).toMatchObject({ state: 'SIGNED_OUT', isLinked: false })
+  expect(page.keepChoices).not.toHaveBeenCalled()
+  expect(await server.isSignedIn('gog')).toBe(false)
+  person = { name: 'Ada' }
+  expect(await server.isSignedIn('gog')).toBe(true)
+  expect(await connect()).toMatchObject({ state: 'SIGNED_IN', name: 'Ada', isLinked: true })
+  expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('"link gog":{"on":true')
   await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [{ uri: 'gog:1', isOwned: true }], sources: [{ state: 'ANSWERED' }] }))
-  person = null
-  await change('checkAccount(origin: "gog") { state }')
+  await change('disconnect(origin: "gog")')
+  expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('"link gog":{"on":false')
   await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [], sources: [{ state: 'SIGNED_OUT' }] }))
-  await once(() => expect(accounts.answers.at(-1)?.accounts).toMatchObject([{ origin: 'gog', state: 'SIGNED_OUT' }]))
+  await once(() => expect(accounts.answers.at(-1)?.accounts).toMatchObject([{ origin: 'gog', state: 'SIGNED_OUT', isLinked: false }]))
+  expect((await change('connect(origin: "nowhere") { state }')).data!.connect).toBeNull()
+})
+
+test('a store that was linked is read again at the next start, and one that another tab takes out goes at once', async () => {
+  const { watch, server } = setup(shop('gog', {
+    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => ({ name: 'Ada' }) },
+    library: async function* () { yield [row('gog:1', { listing: { url: 'https://store.test', isOwned: true } })] },
+  }))
+  const kept = (on: boolean, at: number) => JSON.stringify({ version: 1, choices: { 'link gog': { on, at } } })
+  await server.learnChoices(kept(true, 1))
+  const library = watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
+  await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [{ uri: 'gog:1', isOwned: true }], sources: [{ state: 'ANSWERED' }] }))
+  await server.learnChoices(kept(false, 2))
+  await once(() => expect(library.answers.at(-1)?.library).toMatchObject({ games: [], sources: [{ state: 'SIGNED_OUT' }] }))
 })
 
 test('a file is asked of the store it is from', async () => {

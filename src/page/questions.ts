@@ -37,11 +37,12 @@ export const GAME = gql(`subscription Game($uri: String!) {
   }
 }`)
 
-export const ACCOUNTS = gql(`subscription Accounts { accounts { origin state name } }`)
+export const ACCOUNTS = gql(`subscription Accounts { accounts { origin state name isLinked } }`)
 
 export const FOLLOW = gql(`mutation Follow($uri: String!, $on: Boolean!) { follow(uri: $uri, on: $on) }`)
 export const HIDE = gql(`mutation Hide($uri: String!, $on: Boolean!) { hide(uri: $uri, on: $on) }`)
 export const JOIN = gql(`mutation Join($uris: [String!]!) { join(uris: $uris) }`)
 export const SPLIT = gql(`mutation Split($uri: String!) { split(uri: $uri) }`)
 export const DOWNLOAD = gql(`mutation Download($file: String!, $part: String!) { download(file: $file, part: $part) { url } }`)
-export const CHECK_ACCOUNT = gql(`mutation CheckAccount($origin: String!) { checkAccount(origin: $origin) { origin state name } }`)
+export const CONNECT = gql(`mutation Connect($origin: String!) { connect(origin: $origin) { origin state name isLinked } }`)
+export const DISCONNECT = gql(`mutation Disconnect($origin: String!) { disconnect(origin: $origin) }`)

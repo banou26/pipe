@@ -272,6 +272,8 @@ enum AccountState {
   CHECKING
   """The store did not say."""
   FAILED
+  """The store tells it only to a browser with FKN's extension, or to FKN Desktop."""
+  NEEDS_EXTENSION
 }
 
 """The person's account at a store, on this device."""
@@ -279,6 +281,8 @@ type Account {
   origin: String!
   state: AccountState!
   name: String
+  """The person wants what they own there in their library, at every start."""
+  isLinked: Boolean!
 }
 
 type Download {
@@ -313,6 +317,8 @@ type Mutation {
   split(uri: String!): Boolean!
   """A fresh address for one part of a file. Null when the store gives none to this person."""
   download(file: String!, part: String!): Download
-  """Asks the store who is signed in, after a person signed in or out there."""
-  checkAccount(origin: String!): Account
+  """Asks the store who is signed in, and links the account when somebody is. Null for a place without accounts."""
+  connect(origin: String!): Account
+  """Takes a store's games out of the library again."""
+  disconnect(origin: String!): Boolean!
 }
