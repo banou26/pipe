@@ -5,42 +5,67 @@ import { expect, test } from 'vite-plus/test'
 import { clusterRows } from '../../../src/worker/clusters.ts'
 
 const row = (uri: string, title: string, more: Partial<Row> = {}): Row =>
-  ({ uri, title, origin: uri.split(':')[0]!, isStore: true, developers: ['Maddy Makes Games'], ...more })
+  ({ uri, title, origin: uri.split(':')[0]!, isStore: !uri.startsWith('gamesdb:'), developers: ['Maddy Makes Games'], ...more })
 
 const uris = (rows: Row[], corrections?: Corrections) => clusterRows(rows, corrections).map(cluster => cluster.map(({ uri }) => uri))
 
 const gog = row('gog:1', 'Celeste')
-const itch = row('itch:maddy.celeste', 'Celeste')
+const itch = row('itch:5', 'Celeste')
 
 test('entries that share an id are one game, over a third place that knows both', () => {
-  const [one, other] = [row('gog:1', 'Celeste', { developers: ['A'] }), row('itch:maddy.celeste', 'CELESTE (PC)', { ids: ['itch:maddy.celeste', 'itch-id:216996'], developers: ['B'] })]
-  expect(uris([one, other])).toEqual([['gog:1'], ['itch:maddy.celeste']])
-  expect(uris([one, other, row('gamesdb:7', 'Celeste', { isStore: false, ids: ['gamesdb:7', 'gog:1', 'itch-id:216996'] })]))
-    .toEqual([['gog:1', 'itch:maddy.celeste', 'gamesdb:7']])
+  const [one, other] = [row('gog:1', 'Celeste', { developers: ['A'] }), row('itch:5', 'CELESTE (PC)', { ids: ['itch:5', 'steam:9'], developers: ['B'] })]
+  expect(uris([one, other])).toEqual([['gog:1'], ['itch:5']])
+  expect(uris([one, other, row('gamesdb:7', 'Celeste', { ids: ['gog:1', 'steam:9'], developers: [] })])).toEqual([['gog:1', 'itch:5', 'gamesdb:7']])
 })
 
 test('the same title by the same maker in two stores is one game, by another maker it is not', () => {
-  expect(uris([gog, itch])).toEqual([['gog:1', 'itch:maddy.celeste']])
-  expect(uris([gog, row('itch:else.celeste', 'Celeste', { developers: ['Someone Else'] })])).toHaveLength(2)
-  expect(uris([gog, row('itch:else.celeste', 'Celeste', { developers: [] })])).toHaveLength(2)
-  expect(uris([gog, row('gog:2', 'Celeste', { developers: ['Someone Else'] }), itch])).toEqual([['gog:1', 'itch:maddy.celeste'], ['gog:2']])
+  expect(uris([gog, itch])).toEqual([['gog:1', 'itch:5']])
+  expect(uris([gog, row('itch:6', 'Celeste', { developers: ['Someone Else'] })])).toHaveLength(2)
+  expect(uris([gog, row('itch:6', 'Celeste', { developers: [] })])).toHaveLength(2)
+  expect(uris([gog, row('gog:2', 'Celeste', { developers: ['Someone Else'] }), itch])).toEqual([['gog:1', 'itch:5'], ['gog:2']])
 })
 
-test('a name alone never gives a game two entries in one store', () => {
+test('a demo sold as a product of its own never shares the game a catalogue files both under', () => {
+  const game = row('gog:1', 'Ghost on the Shore')
+  const demo = row('gog:2', 'Ghost on the Shore Demo')
+  const known = row('gamesdb:7', 'Ghost on the Shore', { ids: ['gamesdb:7', 'gog:1', 'gog:2', 'itch:5'] })
+  const other = row('itch:5', 'Ghost on the Shore')
+  expect(uris([demo, game, known, other])).toEqual([['gog:2'], ['gog:1', 'gamesdb:7', 'itch:5']])
+})
+
+test('a name that fits two entries of one store settles nothing', () => {
   expect(uris([gog, row('gog:2', 'Celeste')])).toHaveLength(2)
-  expect(uris([gog, itch, row('itch:maddy.celeste-2', 'Celeste')])).toEqual([['gog:1', 'itch:maddy.celeste'], ['itch:maddy.celeste-2']])
-  expect(uris([gog, row('gog:2', 'Celeste', { ids: ['gog:2', 'steam:5'] }), row('gamesdb:7', 'Celeste', { isStore: false, ids: ['gog:1', 'steam:5'] })])).toHaveLength(1)
+  expect(uris([gog, itch, row('itch:6', 'Celeste')])).toHaveLength(3)
 })
 
-test('what the person joined stays joined, whatever the names say', () => {
-  const other = row('itch:someone.mountain', 'Mountain', { developers: ['Someone'] })
-  expect(uris([gog, other], { joined: [['gog:1', 'itch:gone.game', 'itch:someone.mountain']], apart: [] })).toHaveLength(1)
+test('what the person joined stays joined, whatever the names and stores say, and ids still add to it', () => {
+  const other = row('gog:2', 'Mountain', { developers: ['Someone'] })
+  const joined = [['gog:1', 'gog:2'], ['gog:1', 'itch:gone']]
+  expect(uris([gog, other], { joined, apart: [] })).toHaveLength(1)
+  expect(uris([gog, other, row('itch:5', 'X', { ids: ['itch:5', 'gog:2'] })], { joined, apart: [] })).toHaveLength(1)
 })
 
 test('what the person parted stays apart, also over a third entry', () => {
-  const known = row('gamesdb:7', 'Celeste', { isStore: false, ids: ['gamesdb:7', 'gog:1', 'itch:maddy.celeste'] })
-  const apart = [['itch:maddy.celeste', 'gog:1']] as const
-  const clusters = uris([gog, itch, known], { joined: [], apart })
-  expect(clusters).toHaveLength(2)
-  expect(clusters.find(cluster => cluster.includes('gog:1'))).not.toContain('itch:maddy.celeste')
+  const known = row('gamesdb:7', 'Celeste', { ids: ['gamesdb:7', 'gog:1', 'itch:5'] })
+  for (const cluster of uris([gog, itch, known], { joined: [], apart: [['itch:5', 'gog:1']] })) expect(cluster).not.toEqual(expect.arrayContaining(['gog:1', 'itch:5']))
+})
+
+test('the order entries arrive in never decides who belongs together', () => {
+  // A small generator with a fixed seed, so that a failure can be had again.
+  let seed = 7
+  const pick = (below: number) => { seed = (seed * 48_271) % 2_147_483_647; return seed % below }
+  const some = <Item>(items: Item[], chance: number) => items.filter(() => pick(100) < chance)
+  let merged = 0
+  for (let round = 0; round < 250; round++) {
+    const all = ['gog:1', 'gog:2', 'itch:1', 'itch:2', 'epic:1', 'gamesdb:1', 'gamesdb:2']
+    const rows = all.map(uri => row(uri, ['One', 'Two'][pick(2)]!, { ids: some([...all, 'steam:1'], 14), developers: some(['A', 'B'], 60) }))
+    const corrections = { joined: some([['gog:1', 'gog:2'], ['itch:1', 'epic:1']], 15), apart: some([['gog:1', 'itch:1'], ['gog:2', 'epic:1']], 15) }
+    const together = (given: Row[]) => uris(given, corrections).map(cluster => cluster.sort().join()).sort()
+    const expected = together(rows)
+    merged += all.length - expected.length
+    for (let order = 0; order < 6; order++) {
+      expect(together(rows.map(one => [pick(1_000), one] as const).sort(([one], [other]) => one - other).map(([, one]) => one)), `round ${round}`).toEqual(expected)
+    }
+  }
+  expect(merged).toBeGreaterThan(300)
 })
