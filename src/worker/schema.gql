@@ -1,0 +1,11 @@
+scalar Date
+
+type Origin {
+  id: String!
+  name: String!
+  url: String!
+}
+
+type Query {
+  origins: [Origin!]!
+}
