@@ -4,7 +4,7 @@ import { createBus, createWakes, liveAnswers } from '../../../fanout/index.ts'
 
 type Events = { changed: { uris: string[] } }
 
-const setup = ({ batchMs = 0 } = {}) => {
+const setup = ({ batchMs }: { batchMs?: () => number } = {}) => {
   const bus = createBus<Events>()
   const abort = new AbortController()
   const close = vi.fn()
@@ -47,7 +47,7 @@ test('a change while nobody waits is not lost, and many of them are one wake', a
 test('a stream of changes cannot hold a wake back', async () => {
   vi.useFakeTimers()
   try {
-    const { bus, wakes, abort } = setup({ batchMs: 100 })
+    const { bus, wakes, abort } = setup({ batchMs: () => 100 })
     const woken = vi.fn()
     void wakes.next().then(woken)
     for (let elapsed = 0; elapsed < 200; elapsed += 20) {

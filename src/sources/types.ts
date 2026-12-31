@@ -51,6 +51,8 @@ export type Source = {
   game?: (id: string, context: SourceContext) => AsyncIterable<GameRow>
   /** Null for a question it has no way to answer, such as a filter the store does not know. */
   gamePage?: (question: GamePageQuestion, context: SourceContext) => Promise<{ games: GameRow[], hasMore: boolean } | null>
+  /** What cards say now of these entries of its own, some at a time. */
+  cards?: (uris: readonly string[], context: SourceContext) => AsyncIterable<GameRow[]>
   account?: SignIn & {
     /** Who is signed in, or null for nobody. */
     check: (context: SourceContext) => Promise<{ name?: string | undefined } | null>

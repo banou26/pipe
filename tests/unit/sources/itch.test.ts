@@ -165,6 +165,15 @@ test('a renamed game has its new address, and still answers to the old one', asy
   for (const { ids } of rows) expect(ids).toContain('itch:maker.old-name')
 })
 
+test('cards say what some games are now, under the address they were asked by too, and leave out those that are gone', async () => {
+  const { context, addresses } = fakeContext({ 'fetch maker.itch.io/old-name/data.json': savedData('celeste'), 'fetch maker.itch.io/gone/data.json': 404, 'fetch maker.itch.io/seventh/data.json': savedData('celeste') })
+  const uris = ['old-name', ...Array<string>(5).fill('gone'), 'seventh'].map(name => `itch:maker.${name}`)
+  const rows = await Array.fromAsync(itch.cards!(uris, context))
+  expect(rows.map(checked)).toMatchObject([[{ uri: CELESTE, listing: { price: { amount: 19.99 } } }], [{ uri: CELESTE }]])
+  expect(rows.flat().map(({ ids }) => ids!.at(-1))).toEqual(['itch:maker.old-name', 'itch:maker.seventh'])
+  expect(addresses()).toHaveLength(7)
+})
+
 /** What the open data of a game give, `change` applied to them. */
 const dataOf = async (game: string, change: object = {}) => {
   const data = { ...savedData(game), ...change }

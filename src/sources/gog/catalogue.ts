@@ -3,6 +3,7 @@ import type { GamePageQuestion, GameRow, SourceContext } from '../types.ts'
 import type { Named } from './words.ts'
 
 import { askJson } from './ask.ts'
+import { soldAs } from './packs.ts'
 import { marketOf } from './prices.ts'
 import {
   coversOf, dayOf, entryOf, fieldsOf, kindOf, namesOf, ratingOf, rowsOf, screenshotsOf, stageOf, storeUrl, systemsOf,
@@ -72,10 +73,14 @@ const rowOf = (product: Product): GameRow => ({
   },
 })
 
-/** Those of the products that GOG sells, at most 100, by their uri. A game sold only inside a pack is none of them. */
-export const soldProducts = async (ids: readonly string[], context: SourceContext) => {
-  const { products } = await askCatalogue({ offerIds: `in:${ids.join(',')}`, limit: '100' }, context)
-  return new Map(rowsOf(products, rowOf).map(row => [row.uri, row]))
+const AT_ONCE = 100
+/** What the shop says of these games. One that it no longer sells, or sells only inside a pack, is left out. */
+export async function* cards(uris: readonly string[], context: SourceContext) {
+  for (let start = 0; start < uris.length; start += AT_ONCE) {
+    const ids = uris.slice(start, start + AT_ONCE).map(uri => soldAs(uri.slice('gog:'.length)))
+    const { products } = await askCatalogue({ offerIds: `in:${ids.join(',')}`, limit: String(AT_ONCE) }, context)
+    yield rowsOf(products, rowOf)
+  }
 }
 
 /** Every free game, the best known first. GOG's own orders begin with those nobody knows, and its tag misses one demo in ten. */

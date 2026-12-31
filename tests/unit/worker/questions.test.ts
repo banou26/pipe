@@ -152,6 +152,21 @@ test('a further page is added at the end, and there is more while one store has 
   expect([first.hasMore, second.hasMore, third.hasMore]).toEqual([true, true, false])
 })
 
+test('a further page takes nothing away that is shown, while its stores are asked anew', async () => {
+  const { questions, abort } = setup([shop('gog', [['One', 'Two'], ['Five']], 300), shop('itch', [['Uno', 'Dos'], ['Cinco']], 400)])
+  const [first] = (await within(1_000, questions.gamePage({ pages: 1 }, abort.signal))).slice(-1)
+  const further = await within(1_000, questions.gamePage({ pages: 2 }, abort.signal))
+  expect(titles(first!)).toEqual(['One', 'Uno', 'Two', 'Dos'])
+  expect(further.map(titles)).toEqual([['One', 'Uno', 'Two', 'Dos', 'Five', 'Cinco']])
+})
+
+test('what a search has shown keeps its place on a further page', async () => {
+  const { questions, abort } = setup([shop('gog', [['Moonlight', 'Under the Moon'], ['Moon Hunters']]), shop('itch', [['Moon', 'Moonrise']], HOLD_MS + 500)])
+  const ask = async (pages: number) => titles((await within(5_000, questions.gamePage({ search: 'moon', pages }, abort.signal))).at(-1)!)
+  expect(await ask(1)).toEqual(['Moonlight', 'Under the Moon', 'Moon', 'Moonrise'])
+  expect(await ask(2)).toEqual(['Moonlight', 'Under the Moon', 'Moon', 'Moonrise', 'Moon Hunters'])
+})
+
 test('a store that fails, refuses or cannot take the question says which, and the others still show', async () => {
   const refuses = (id: string, error: Error) => source(id, { gamePage: async () => { throw error } })
   const { questions, abort } = setup([

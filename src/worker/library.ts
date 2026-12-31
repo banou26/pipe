@@ -6,8 +6,8 @@ import type { Store } from './store.ts'
 import { createBus, createWakes, liveAnswers } from '../../fanout/index.ts'
 import { failureOf } from './accounts.ts'
 
-/** How often a page is told of news while a library is read. */
-const BATCH_MS = 200
+/** How long news waits for more while a library is read. Each time costs the page the more, the more games there are. */
+const batchMs = (games: number) => 200 + games / 3
 
 /** The last library of each store on this device. */
 export type LibraryCopies = {
@@ -91,14 +91,35 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
     return state === 'SIGNED_IN' ? readings.get(source)!.state : state === 'CHECKING' ? 'PENDING' : state
   }
 
+  const linked = () => libraries.filter(({ origin }) => accounts.of(origin.id)?.isLinked)
+
+  const asked = new Set<string>()
+  /** What a followed game costs, and whether it is out, is not among the choices. Its store is asked once. */
+  const askFollowed = async (source: Source, signal: AbortSignal) => {
+    const uris = store.games().filter(({ isFollowed }) => isFollowed).flatMap(({ listings }) => listings)
+      .filter(({ origin, uri }) => origin === source.origin.id && !asked.has(uri)).map(({ uri }) => uri)
+    if (!uris.length || !source.cards) return
+    for (const uri of uris) asked.add(uri)
+    try {
+      for await (const rows of source.cards(uris, contextOf(source, signal))) store.put(source, rows)
+    } catch {
+      for (const uri of uris) asked.delete(uri)
+    }
+  }
+
   return (signal: AbortSignal): AsyncGenerator<Library> => {
+    for (const source of sources) void askFollowed(source, signal)
+    // Whoever looks again gives a store that failed another try.
+    for (const source of linked()) if (/FAILED|NEEDS_EXTENSION/.test(stateOf(source))) void accounts.check(source.origin.id)
+    let count = 0
     const wakes = createWakes(wake => {
       const stops = [store.onChange(wake), accounts.onChange(wake), bus.listen('changed', wake)]
       return () => { for (const stop of stops) stop() }
-    }, { signal, batchMs: BATCH_MS })
-    return liveAnswers(wakes, () => ({
-      games: store.games().filter(({ isOwned, isFollowed, isHidden }) => isOwned || isFollowed || isHidden),
-      sources: libraries.filter(({ origin }) => accounts.of(origin.id)?.isLinked).map(source => ({ origin: source.origin.id, state: stateOf(source) })),
-    }), () => {})
+    }, { signal, batchMs: () => batchMs(count) })
+    return liveAnswers(wakes, () => {
+      const games = store.games().filter(({ isOwned, isFollowed, isHidden }) => isOwned || isFollowed || isHidden)
+      count = games.length
+      return { games, sources: linked().map(source => ({ origin: source.origin.id, state: stateOf(source) })) }
+    }, () => {})
   }
 }

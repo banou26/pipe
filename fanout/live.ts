@@ -1,12 +1,12 @@
 export type Wakes = AsyncIterableIterator<void> & { wake: () => void }
 
 /**
- * Yields once for everything that called `wake` since the last yield, at most every `batchMs`. It ends with `signal`, which
+ * Yields once for everything that called `wake` since the last yield, `batchMs()` after the first of it. It ends with `signal`, which
  * a generator waiting on it needs: a `return()` alone stays queued behind the wait.
  */
 export const createWakes = (
   subscribe: (wake: () => void) => () => void,
-  { signal, batchMs = 0 }: { signal?: AbortSignal, batchMs?: number } = {},
+  { signal, batchMs = () => 0 }: { signal?: AbortSignal, batchMs?: () => number } = {},
 ): Wakes => {
   let woken = false
   let ended = false
@@ -23,7 +23,7 @@ export const createWakes = (
     else woken = true
   }
   const wake = () => {
-    if (!ended) timer ??= setTimeout(fire, batchMs)
+    if (!ended) timer ??= setTimeout(fire, batchMs())
   }
   const unsubscribe = subscribe(wake)
   const end = () => {

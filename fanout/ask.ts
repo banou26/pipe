@@ -47,7 +47,6 @@ export const openFanout = <Answer>({ onAnswer, onState, boundMs = ASK_BOUND_MS }
 
   return {
     ask,
-    asked: (key: string) => asks.has(key),
     states: (): [string, AskState][] => [...asks],
     settled: () => [...asks.values()].every(({ state }) => state !== 'pending'),
     /** Leaves every place. Nothing is called after it. */

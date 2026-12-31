@@ -63,6 +63,15 @@ test('a library comes page after page, with the price and makers by which the sa
   expect(questions.map(({ searchParams }) => searchParams.get('offerIds'))).toEqual(['in:1207658787', 'in:1640424747', 'in:1361243432'])
 })
 
+test('cards ask the shop for up to a hundred games at once, by what it sells them as', async () => {
+  const { context, asked } = setup({})
+  const many = Array.from({ length: 99 }, (_, index) => `gog:${index + 1}`)
+  const pages = await every(gog.cards!(['gog:1495134320', ...many, 'gog:1207658787'], context))
+  expect(checked(gog, pages[0]!)).toContainEqual(expect.objectContaining({ uri: 'gog:1495134320', stage: 'RELEASED', listing: expect.objectContaining({ price: expect.objectContaining({ fullAmount: 6600 }) }) }))
+  const questions = asked.filter(({ host }) => host === 'catalog.gog.com').map(({ searchParams }) => searchParams.get('offerIds')!.split(','))
+  expect(questions.map(ids => [ids.length, ids[0]])).toEqual([[100, 'in:1640424747'], [1, 'in:1207658787']])
+})
+
 test('a game the catalogue does not know shows what the library tells, also when the catalogue fails', async () => {
   const wide = `https://images.gog-statics.com/${PICTURE}`
   const tournament = {

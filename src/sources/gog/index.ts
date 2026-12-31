@@ -1,6 +1,6 @@
 import type { Source } from '../types.ts'
 
-import { gamePage } from './catalogue.ts'
+import { cards, gamePage } from './catalogue.ts'
 import { account, download, library } from './library.ts'
 import { gameIds } from './packs.ts'
 import { game } from './product.ts'
@@ -10,6 +10,7 @@ export const gog: Source = {
   asksFor: gameIds,
   game,
   gamePage,
+  cards,
   account,
   library,
   download,

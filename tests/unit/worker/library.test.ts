@@ -13,12 +13,14 @@ import { createStore } from '../../../src/worker/store.ts'
 const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
 const owned = (uri: string, title = uri): GameRow => ({ uri, title, listing: { url: `https://store.test/${uri}`, isOwned: true } })
 
-const setup = (libraries: Record<string, NonNullable<Source['library']>>, kept: Record<string, GameRow[]> = {}) => {
+const setup = (libraries: Record<string, NonNullable<Source['library']>>, kept: Record<string, GameRow[]> = {}, cards?: Source['cards']) => {
   let isSignedIn = true
+  let refused: Error | undefined
   const sources = Object.entries(libraries).map(([id, library]): Source => ({
     origin: { id, name: id, url: `https://${id}.test`, isStore: true },
-    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => { await wait(10); return isSignedIn ? {} : null } },
+    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => { await wait(10); if (refused) throw refused; return isSignedIn ? {} : null } },
     library,
+    ...cards && { cards },
   }))
   const signals: AbortSignal[] = []
   const contextOf = (_source: Source, signal: AbortSignal) => { signals.push(signal); return {} as never }
@@ -37,7 +39,7 @@ const setup = (libraries: Record<string, NonNullable<Source['library']>>, kept: 
     void (async () => { for await (const answer of library(abort.signal)) given.push(answer) })()
     return given
   }
-  return { sources, store, choices, accounts, copies, kept, abort, watch, signals, signOut: () => { isSignedIn = false } }
+  return { sources, store, choices, accounts, copies, kept, abort, watch, signals, signOut: () => { isSignedIn = false }, refuse: (error?: Error) => { refused = error } }
 }
 const uris = (library: Library | undefined) => library?.games.map(({ uri }) => uri)
 const states = (library: Library | undefined) => library?.sources.map(({ origin, state }) => `${origin} ${state}`)
@@ -110,6 +112,55 @@ test('a library that broke off keeps every game, and leaves the last whole one o
   expect(uris(given.at(-1))!.sort()).toEqual(['gog:1', 'gog:2'])
   expect(states(given.at(-1))).toEqual(['gog FAILED'])
   expect(copies.write).not.toHaveBeenCalled()
+})
+
+test('whoever looks again gives a store another try that broke off or needed the extension', async () => {
+  let isDown = true
+  const { accounts, watch, refuse } = setup({ gog: async function* () { yield [owned('gog:1')]; if (isDown) throw Error('down'); yield [owned('gog:2')] } })
+  const look = async () => {
+    const given = watch()
+    await vi.advanceTimersByTimeAsync(1_000)
+    return [uris(given.at(-1)), states(given.at(-1))]
+  }
+  accounts.link('gog', true)
+  expect(await look()).toEqual([['gog:1'], ['gog FAILED']])
+  isDown = false
+  expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog ANSWERED']])
+  refuse(refusal('NeedsExtension'))
+  void accounts.check('gog')
+  expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog NEEDS_EXTENSION']])
+  refuse()
+  expect(await look()).toEqual([['gog:1', 'gog:2'], ['gog ANSWERED']])
+})
+
+test('the stores of followed games are asked once what they say now, and again where they did not answer', async () => {
+  let isDown = true
+  const cards = vi.fn(async function* (asked: readonly string[]): AsyncGenerator<GameRow[]> {
+    if (isDown) throw Error('down')
+    yield asked.map(uri => ({ uri, title: 'Now', listing: { url: 'https://store.test', price: { amount: 5, fullAmount: 5, currency: 'USD' } } }))
+  })
+  const { store, sources, choices, watch } = setup({ gog: async function* () {}, itch: async function* () {} }, {}, cards)
+  store.put(sources[0]!, [{ uri: 'gog:1', title: 'Then' }, { uri: 'gog:2', title: 'Seen' }].map(row => ({ ...row, listing: { url: 'https://store.test' } })))
+  choices.follows.add('gog:1')
+  watch()
+  await vi.advanceTimersByTimeAsync(500)
+  isDown = false
+  const given = watch()
+  watch()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(given.at(-1)!.games).toMatchObject([{ title: 'Now', listings: [{ price: { amount: 5 } }] }])
+  expect(cards.mock.calls.map(([asked]) => asked)).toEqual([['gog:1'], ['gog:1']])
+})
+
+test('the more games there are, the longer news waits for more', async () => {
+  const { accounts, watch } = setup({ gog: async function* () {
+    for (let page = 0; page < 30; page++) { await wait(200); yield Array.from({ length: 100 }, (_, index) => owned(`gog:${page * 100 + index}`)) }
+  } })
+  accounts.link('gog', true)
+  const given = watch()
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(given.at(-1)!.games).toHaveLength(3_000)
+  expect(given.length).toBeLessThan(15)
 })
 
 test('a session that has ended keeps the library as it was, and an account taken out leaves nothing', async () => {

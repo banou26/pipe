@@ -38,7 +38,7 @@ export const createQuestions = ({ store, sources, contextOf }: {
 }) => {
   /** The answers of a question put to several sources, read again whenever the store or an ask changes. */
   const live = <Answer, Given>(signal: AbortSignal, onAnswer: (key: string, given: Given) => void, read: (fanout: Fanout<Given>) => Answer | undefined) => {
-    const wakes = createWakes(store.onChange, { signal, batchMs: BATCH_MS })
+    const wakes = createWakes(store.onChange, { signal, batchMs: () => BATCH_MS })
     const fanout = openFanout<Given>({ onAnswer, onState: wakes.wake })
     return { wakes, fanout, answers: liveAnswers(wakes, () => read(fanout), fanout.close) }
   }
@@ -70,14 +70,18 @@ export const createQuestions = ({ store, sources, contextOf }: {
     }).answers
   }
 
+  /** What each search has shown, in that order. */
+  const searches = new Map<string, (string | undefined)[]>()
+
   const gamePage = ({ pages, origins, ...question }: GamePageInput, signal: AbortSignal) => {
     const { search } = question
     const asked = sources().filter(({ origin, gamePage }) => gamePage && (!origins || origins.includes(origin.id)))
     const numbers = Array.from({ length: pages ?? 1 }, (_, index) => index + 1)
     const found = new Map<string, { uris: string[], hasMore: boolean }>()
     const key = (source: Source, page: number) => `${source.origin.id} ${page}`
-    let held = Boolean(search)
-    let shown: (string | undefined)[] = []
+    const searchKey = JSON.stringify([search, origins])
+    // One page more is a question of its own. What the pages before it said is at hand, but not yet at its first answer.
+    let held = Boolean(search) || numbers.length > 1
 
     const { wakes, fanout, answers } = live<GamePage, { uris: string[], hasMore: boolean }>(signal, (key, answer) => { found.set(key, answer) }, ({ settled, states }) => {
       if (held && !settled()) return undefined
@@ -90,7 +94,8 @@ export const createQuestions = ({ store, sources, contextOf }: {
         return search ? uris.sort((one, other) => distance(one) - distance(other)) : uris
       })
       // What a search has shown keeps its place, and what comes late goes behind it.
-      shown = search ? [...new Set([...shown, ...places])] : places
+      const shown = search ? [...new Set([...searches.get(searchKey) ?? [], ...places])] : places
+      if (search) searches.set(searchKey, shown)
       const games = shown.flatMap(uri => uri ? store.game(uri) ?? [] : [null])
       return {
         games: unique(games, game => game?.uri ?? Symbol()).filter(game => !game?.isHidden),

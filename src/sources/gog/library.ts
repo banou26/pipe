@@ -1,9 +1,8 @@
 import type { GameRow, Source, SourceContext } from '../types.ts'
 
 import { askAccount } from './ask.ts'
-import { soldProducts } from './catalogue.ts'
+import { cards } from './catalogue.ts'
 import { askFiles } from './files.ts'
-import { soldAs } from './packs.ts'
 import { coversOf, entryOf, fieldsOf, rowsOf, storeUrl, systemsOf } from './words.ts'
 
 export const account: Source['account'] = {
@@ -38,9 +37,9 @@ export async function* library(context: SourceContext): AsyncGenerator<GameRow[]
     pages = totalPages
     // This list tells neither price nor makers, and without them no entry of another store is found to be the same game.
     const rows = rowsOf(products, rowOf)
-    const sold = await soldProducts(rows.map(({ uri }) => soldAs(uri.slice('gog:'.length))), context).catch(() => new Map<string, GameRow>())
+    const sold = (await Array.fromAsync(cards(rows.map(({ uri }) => uri), context)).catch(() => [])).flat()
     yield rows.map(own => {
-      const row = { ...own, ...sold.get(own.uri) }
+      const row = { ...own, ...sold.find(({ uri }) => uri === own.uri) }
       return { ...row, listing: { ...row.listing!, isOwned: true } }
     })
   }
