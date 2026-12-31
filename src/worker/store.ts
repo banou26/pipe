@@ -70,6 +70,8 @@ export const createStore = (sources: readonly Source[], choices: () => Choices, 
       const known: GameRow & Partial<Row> = rows.get(uri) ?? row
       const [before, after] = isLater ? [known, row] : [row, known]
       const listing = (before.listing || after.listing) && { ...before.listing, ...after.listing } as Row['listing']
+      // A list can leave out the last day of a sale.
+      if (listing?.price && listing.price.amount === before.listing?.price?.amount) listing.price = { ...before.listing.price, ...listing.price }
       const next: Row = {
         ...before,
         ...after,

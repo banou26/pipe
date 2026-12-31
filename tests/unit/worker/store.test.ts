@@ -18,6 +18,17 @@ test('what a later answer leaves out stays what an earlier one said, and a null 
   expect(store.game('gog:1')).toMatchObject({ summary: 'Climb.', listings: [{ price: null, version: '1.4' }] })
 })
 
+test('the last day of a sale stays when a list tells the same price without it', () => {
+  const { store } = setup()
+  const told = (price: { amount: number, saleEnds?: string }) => {
+    store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', listing: { url: 'https://a', price: { fullAmount: 20, currency: 'USD', ...price } } }])
+    return store.game('gog:1')!.listings[0]!.price
+  }
+  told({ amount: 5, saleEnds: '2027-01-09' })
+  expect(told({ amount: 5 })).toEqual({ amount: 5, fullAmount: 20, currency: 'USD', saleEnds: '2027-01-09' })
+  expect(told({ amount: 8 })).toEqual({ amount: 8, fullAmount: 20, currency: 'USD' })
+})
+
 test('a choice counts from the moment the store is told', () => {
   const { store, choices } = setup()
   store.put(origin('gog'), [{ uri: 'gog:1', title: 'One' }])

@@ -36,7 +36,7 @@ type Catalogue = { pages: number, searchAlgo: string, products: Product[] }
 
 const PAGE_SIZE = 36
 
-const askCatalogue = async (question: Record<string, string>, context: SourceContext) => {
+const askCatalogue = async (question: Record<string, string>, context: SourceContext): Promise<Catalogue> => {
   const words = new URLSearchParams({
     productType: 'in:game,pack',
     limit: String(PAGE_SIZE),
@@ -44,7 +44,8 @@ const askCatalogue = async (question: Record<string, string>, context: SourceCon
     locale: 'en-US',
     ...question,
   })
-  return (await askJson<Catalogue>(`https://catalog.gog.com/v1/catalog?${words}`, context))!
+  // Some words it refuses each time, such as `Half-Life 2 Demo`.
+  return await askJson<Catalogue>(`https://catalog.gog.com/v1/catalog?${words}`, context, question['query'] ? 400 : undefined) ?? { pages: 0, searchAlgo: '', products: [] }
 }
 
 const priceIn = ({ price }: Product) => price

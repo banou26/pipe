@@ -334,3 +334,8 @@ test('a country is asked for its currency once, but again when that failed, and 
 test('a shelf that GOG does not answer fails with its host and status', async () => {
   await expect(setup(500).ask()).rejects.toThrow(/^catalog\.gog\.com answered 500$/)
 })
+
+test('words that GOG refuses find nothing, and a list that it refuses is a failure', async () => {
+  expect(await setup(400).ask({ search: 'half-life 2 demo' })).toEqual({ games: [], hasMore: false })
+  await expect(setup(400).ask()).rejects.toThrow(/^catalog\.gog\.com answered 400$/)
+})
