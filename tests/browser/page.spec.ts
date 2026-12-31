@@ -547,6 +547,28 @@ test('a cover that does not load leaves its place to the title', async ({ page }
   await expect(cell.locator('.cover-none')).toHaveText('Pixel 2')
 })
 
+test('in rows the prices stand below each other, and whole', async ({ page }) => {
+  await openStores(page, { more: [DEAR] })
+  const follow = page.getByRole('button', { name: 'Follow' })
+  await openDear(page)
+  await follow.click()
+  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  await page.goto('/game/gog:2')
+  await follow.click()
+  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: 'Library' }).click()
+  await page.getByRole('button', { name: 'Rows' }).click()
+  const facts = page.locator('.line .fact')
+  await expect(facts).toHaveText(['$10059.99 was $10119.99', '$20'])
+  await expect(page.locator('.line .mark')).toHaveCount(3)
+  await expect(facts.locator('s')).toBeInViewport({ ratio: 1 })
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 800 })
+    const [one, other] = await facts.evaluateAll(facts => facts.map(fact => fact.getBoundingClientRect().left))
+    expect(one).toBe(other)
+  }
+})
+
 for (const width of [768, 1440]) {
   test(`at ${width} a line of prices ends before its buttons, and buttons keep their place without one`, async ({ page }) => {
     await openStores(page, { more: [DEAR] })
@@ -591,6 +613,9 @@ test.describe('a small phone', () => {
     const [fact, whole] = await cell.evaluate(cell => [cell.querySelector('.fact')!, cell].map(element => element.getBoundingClientRect().toJSON()))
     expect(fact.right).toBeLessThanOrEqual(whole.right)
     expect(fact.bottom).toBeLessThanOrEqual(whole.bottom)
+    // The new price is whole, and the old one is not there at all.
+    expect(await cell.locator('.fact').evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)).toBe(0)
+    await expect(cell.locator('s')).not.toBeInViewport()
     await cell.click()
     await expect(page.locator('.cost')).toContainText('until Jan 5')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)

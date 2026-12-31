@@ -91,16 +91,19 @@ button:disabled { color: var(--text-3); border-color: var(--line); background: n
 .cell:hover .cell-title, .line:hover .cell-title { text-decoration: underline; text-underline-offset: 3px; }
 .cell-facts { display: flex; align-items: center; gap: 8px; height: 20px; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .marks { display: flex; align-items: center; gap: 5px; }
-.fact { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* An old price without room is left out whole, since half a number is another price. */
+.fact { height: 20px; overflow: hidden; line-height: 20px; }
 .cell-empty { padding-bottom: 5px; }
 .cell-empty .cell-title, .cell-empty .cell-facts { height: 12px; margin-top: 13px; border-radius: 4px; background: var(--surface); }
 .cell-empty .cell-title { width: 72%; }
 .cell-empty .cell-facts { width: 38%; margin-top: 7px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 22px var(--gap); }
 .lines { border-top: 1px solid var(--line); }
-.line { display: grid; grid-template-columns: 48px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 150px; align-items: center; gap: 16px; height: 44px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.line { display: grid; grid-template-columns: 48px minmax(0, 3fr) repeat(2, minmax(0, 2fr)) minmax(180px, 2fr); align-items: center; gap: 16px; height: 44px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .line .cover { border-radius: 4px; font-size: 0; }
 .line .cell-title { margin: 0; }
+/* As wide as three marks, so that the prices stand below each other. */
+.line .marks { flex: none; min-width: 64px; }
 .line-more { overflow: hidden; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
 
 /* A row of games */
@@ -254,6 +257,7 @@ dt { color: var(--text-2); }
   .views { order: -1; }
   .line { grid-template-columns: 48px minmax(0, 1fr) auto; }
   .line-more { display: none; }
+  .line .marks { min-width: 0; }
   .banner { height: 146px; }
   .lead { grid-template: auto / 128px minmax(0, 1fr); column-gap: 14px; margin-top: -20px; }
   .lead > .cover { grid-row: auto; font-size: 14px; line-height: 20px; }
