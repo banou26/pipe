@@ -86,6 +86,19 @@ test('a game is out as soon as one store has it, whatever the first of them says
   expect(stage()).toBe('RELEASED')
 })
 
+test('a game is of the day it first came out, whatever editions the stores have', () => {
+  const dayOf = (...rows: Partial<Row>[]) => mergeRows([gog, itch, gamesdb].map((row, index) => ({ ...row, stage: undefined, releaseDate: undefined, ...rows[index] })), order, nobody).releaseDate
+  expect(dayOf({ releaseDate: '2026-02-24' }, { releaseDate: '2013-07-04' }, { releaseDate: '1997-01-31' })).toBe('1997-01-31')
+  expect(dayOf({}, { releaseDate: '2013-07-04' })).toBe('2013-07-04')
+  // A year alone says less than a day in it.
+  expect(dayOf({ releaseDate: '2013' }, { releaseDate: '2013-07-04' }, { releaseDate: '2013-07-02' })).toBe('2013-07-02')
+  expect(dayOf({ releaseDate: '2012' }, { releaseDate: '2013-07-04' })).toBe('2012')
+  // The day that one store waits for is none of a game that another has.
+  expect(dayOf({ stage: 'UPCOMING', releaseDate: '2027-03-01' }, { stage: 'RELEASED', releaseDate: '2027-04-02' })).toBe('2027-04-02')
+  expect(dayOf({ stage: 'UPCOMING', releaseDate: '2027-03-01' }, { stage: 'RELEASED' })).toBeUndefined()
+  expect(dayOf({ stage: 'UPCOMING', releaseDate: '2027-03-01' }, { stage: 'UPCOMING', releaseDate: '2027-02' })).toBe('2027-03-01')
+})
+
 test('owned, followed and hidden hold for the whole game, whichever entry they were said of', () => {
   expect(mergeRows([itch, gog], order, nobody)).toMatchObject({ isOwned: false, isFollowed: false, isHidden: false })
   expect(mergeRows([itch, gog], order, { follows: new Set(), hides: new Set(['gog:1']) })).toMatchObject({ isHidden: true })

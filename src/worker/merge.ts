@@ -46,6 +46,11 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
   const listings = byOffer(ranked.flatMap(listingOf))
   const uris = rows.map(({ uri }) => uri)
   const stages = ranked.flatMap(({ stage }) => stage ?? [])
+  // A game that one store still waits for is out as soon as another has it.
+  const stage = stages.find(stage => stage !== 'UPCOMING') ?? stages[0] ?? 'RELEASED'
+  // The first of the days, since a store can have that of a later edition. A year alone gives way to a day in it.
+  const [releaseDate] = ranked.flatMap(row => stage === 'UPCOMING' || row.stage !== 'UPCOMING' ? row.releaseDate ?? [] : [])
+    .sort((one, other) => parseInt(one, 10) - parseInt(other, 10) || other.length - one.length || one.localeCompare(other))
   const inLibrary = rows.filter(({ uri, listing }) => listing?.isOwned || follows.has(uri)).map(({ uri }) => uri)
 
   return {
@@ -55,9 +60,8 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
     kind: first('kind') ?? 'GAME',
     developers: first('developers') ?? [],
     publishers: first('publishers') ?? [],
-    releaseDate: first('releaseDate'),
-    // A game that one store still waits for is out as soon as another has it.
-    stage: stages.find(stage => stage !== 'UPCOMING') ?? stages[0] ?? 'RELEASED',
+    releaseDate,
+    stage,
     summary: first('summary'),
     description: first('description') ?? [],
     covers: every(row => row.covers, ({ url }) => url),
