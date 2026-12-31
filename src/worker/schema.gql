@@ -1,11 +1,279 @@
+"""A day, `2027-01-31`."""
 scalar Date
 
+enum System {
+  WINDOWS
+  MACOS
+  LINUX
+  ANDROID
+  """Plays in the browser."""
+  WEB
+}
+
+enum GameKind {
+  GAME
+  DEMO
+  """Content for another game."""
+  ADDON
+  """Several games sold as one."""
+  PACK
+  """What a store lists beside games: a soundtrack, a tool, an asset pack."""
+  OTHER
+}
+
+"""A place Pipe reads games from."""
 type Origin {
   id: String!
   name: String!
+  url: String!
+  """Sells or gives games, so a game can have a listing here. A place that only knows games has none."""
+  isStore: Boolean!
+}
+
+type Image {
+  url: String!
+  width: Int
+  height: Int
+}
+
+type Video {
+  """A page made to stand in a frame."""
+  embedUrl: String!
+  thumbnail: String
+}
+
+"""One part of a description, with exactly one of its fields. Never HTML."""
+type TextBlock {
+  heading: String
+  paragraph: String
+  items: [String!]
+  image: String
+}
+
+type Link {
+  name: String!
+  url: String!
+}
+
+type Price {
+  """What it costs now, 0 when it is free. Where the buyer names the price, the least they can pay."""
+  amount: Float!
+  """What it costs without the sale that runs now, else the same as `amount`."""
+  fullAmount: Float!
+  """ISO 4217, `USD`."""
+  currency: String!
+}
+
+type Rating {
+  """From 0 to 100."""
+  score: Float!
+  count: Int
+}
+
+type Requirements {
+  system: System!
+  minimum: [String!]!
+  recommended: [String!]!
+}
+
+enum FileKind {
+  """The game itself, packed or as an installer."""
+  GAME
+  PATCH
+  LANGUAGE
+  """A manual, a soundtrack, a wallpaper."""
+  EXTRA
+}
+
+"""One thing to download. A large one comes in several parts."""
+type GameFile {
+  """`origin:id`, unique over every store."""
+  uri: String!
+  name: String!
+  kind: FileKind!
+  systems: [System!]!
+  """A BCP 47 tag, null where the store names none."""
+  language: String
+  version: String
+  """All parts together, in bytes."""
+  size: Float
+  updatedAt: Date
+  parts: [FilePart!]!
+  """Whether it can be downloaded without owning the game."""
+  isFree: Boolean!
+}
+
+type FilePart {
+  """What the store calls it, for `download`."""
+  id: String!
+  size: Float
+  md5: String
+}
+
+"""A game that plays in a frame of the page."""
+type WebPlayer {
+  url: String!
+  width: Int
+  height: Int
+}
+
+"""A game's entry in one store."""
+type Listing {
+  """`origin:id`"""
+  uri: String!
+  origin: String!
+  url: String!
+  """The store's own title, which can name an edition."""
+  title: String!
+  """Null where the store tells no price."""
+  price: Price
+  rating: Rating
+  version: String
+  updatedAt: Date
+  files: [GameFile!]!
+  webPlayer: WebPlayer
+  isOwned: Boolean!
+}
+
+"""
+A game. A source answers with its own entry, which names the game's other ids it knows. The app answers with every entry of
+the same game in one.
+"""
+type Game {
+  """The same for as long as the app is open, whatever entries join later."""
+  _id: String!
+  """`origin:id` of one entry, `ag:(origin:id,origin:id)` of a game with several."""
+  uri: String!
+  """
+  Every id that names exactly this game, its own first: `gog:1207658924`, `steam:20900`. Entries that share one are the
+  same game.
+  """
+  ids: [String!]!
+  title: String!
+  kind: GameKind!
+  developers: [String!]!
+  publishers: [String!]!
+  releaseDate: Date
+  """Sold or given before it is finished."""
+  isUnfinished: Boolean!
+  """A sentence or two, plain text."""
+  summary: String
+  description: [TextBlock!]!
+  """Upright and wide pictures with the title on them, the best first."""
+  covers: [Image!]!
+  screenshots: [Image!]!
+  videos: [Video!]!
+  systems: [System!]!
+  genres: [String!]!
+  tags: [String!]!
+  languages: [String!]!
+  requirements: [Requirements!]!
+  """One for each store entry, the best offer first."""
+  listings: [Listing!]!
+  """The game in places Pipe does not read, and its own website."""
+  links: [Link!]!
+  isOwned: Boolean!
+  isFollowed: Boolean!
+  isHidden: Boolean!
+  """Whether every source asked about it has answered, failed or taken too long. Set by `game` alone."""
+  settled: Boolean
+}
+
+enum AnswerState {
+  """Asked, no last answer yet."""
+  PENDING
+  ANSWERED
+  FAILED
+  """This browser cannot read the place without FKN's extension or FKN Desktop."""
+  NEEDS_EXTENSION
+  """Only a signed-in person gets this answer."""
+  SIGNED_OUT
+}
+
+"""How one source took a question over several of them."""
+type SourceAnswer {
+  origin: String!
+  state: AnswerState!
+}
+
+enum GameSort {
+  POPULAR
+  NEWEST
+  TOP_RATED
+}
+
+enum PriceFilter {
+  FREE
+  ON_SALE
+}
+
+input GamePageInput {
+  """Words to find in titles. The other filters still hold, `sort` does not."""
+  search: String
+  sort: GameSort
+  price: PriceFilter
+  systems: [System!]
+  """One of `genres`."""
+  genre: String
+  """The stores to ask, all of them when absent."""
+  origins: [String!]
+  """How many pages to answer with, the first included. A page is up to 36 games of each store."""
+  pages: Int
+}
+
+type GamePage {
+  games: [Game!]!
+  """Whether a source has a further page."""
+  hasMore: Boolean!
+  sources: [SourceAnswer!]!
+}
+
+"""The games the person owns or follows."""
+type Library {
+  games: [Game!]!
+  sources: [SourceAnswer!]!
+}
+
+enum AccountState {
+  SIGNED_IN
+  SIGNED_OUT
+  """Not looked at yet, or a check is running."""
+  CHECKING
+}
+
+"""The person's account at a store, as far as this device knows."""
+type Account {
+  origin: String!
+  state: AccountState!
+  name: String
+}
+
+type Download {
+  """Where the browser gets the file, good for a minute at least."""
   url: String!
 }
 
 type Query {
   origins: [Origin!]!
+  """The genres every store can filter by."""
+  genres: [String!]!
+}
+
+type Subscription {
+  """Null once every source has settled and none knows it."""
+  game(uri: String!): Game
+  gamePage(input: GamePageInput!): GamePage!
+  library: Library!
+  accounts: [Account!]!
+}
+
+type Mutation {
+  follow(uri: String!, on: Boolean!): Boolean!
+  hide(uri: String!, on: Boolean!): Boolean!
+  """These are the same game."""
+  join(uris: [String!]!): Boolean!
+  """The entry `uri` is another game than the rest of its game."""
+  split(uri: String!): Boolean!
+  """A fresh address for one part of a file. Null when the store gives none to this person."""
+  download(file: String!, part: String!): Download
 }

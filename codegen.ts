@@ -8,12 +8,12 @@ export default {
   documents: ['src/**/*.ts', 'src/**/*.tsx'],
   ignoreNoDocuments: true,
   generates: {
-    './src/generated/schema': defineConfig({ resolverGeneration: 'disabled' }),
+    './src/generated/schema': defineConfig({ resolverGeneration: 'disabled', scalarsOverrides: { Date: { type: 'string' } } }),
     './src/generated/graphql.schema.json': { plugins: ['urql-introspection'] },
     './src/generated/': {
       preset: 'client',
       presetConfig: { gqlTagName: 'gql', fragmentMasking: false },
-      config: { useTypeImports: true },
+      config: { useTypeImports: true, scalars: { Date: 'string' } },
     },
   },
 } satisfies CodegenConfig

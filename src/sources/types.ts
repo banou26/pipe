@@ -1,0 +1,57 @@
+import type { Fetch } from '../../fanout/index.ts'
+import type { Download, Game, GamePageInput, Listing, Origin } from '../generated/schema/types.generated.ts'
+
+type Unknown<Type> = { [Field in keyof Type]?: Type[Field] | undefined }
+
+/** One store's entry. Its `uri`, `origin` and `title` are the row's unless it says otherwise. */
+export type ListingRow = Pick<Listing, 'url'> & Unknown<Omit<Listing, '__typename' | 'url'>>
+
+/**
+ * What one source says about one game. A field it leaves out is unknown, and stays what an earlier answer said, so a list
+ * may give little and the game's own page the rest.
+ */
+export type GameRow = Pick<Game, 'uri' | 'title'>
+  & Unknown<Omit<Game, '__typename' | '_id' | 'uri' | 'title' | 'listings' | 'isOwned' | 'isFollowed' | 'isHidden' | 'settled'>>
+  & { listing?: ListingRow | undefined }
+
+/** Why a source has no answer for this person. It is an error's `name`, since only that and its message cross a worker. */
+export type Refusal = 'NeedsExtension' | 'SignedOut'
+export const refusal = (name: Refusal) => Object.assign(Error(name), { name })
+
+export type SourceContext = {
+  /**
+   * For anything public. It asks from the browser where the site allows that, else through FKN's relay, tries again when a
+   * site says "not now", and keeps a GET's answer for some minutes. Nothing about the person goes along.
+   */
+  fetch: Fetch
+  /** For public pages of a site that answers no relay: from the person's own connection, or it throws a `NeedsExtension` refusal. */
+  ownFetch: Fetch
+  /** As the person signed in at this source, inside a page of its `account`. Throws a `SignedOut` refusal without one. */
+  accountFetch: Fetch
+}
+
+export type GamePageQuestion = Omit<GamePageInput, 'pages' | 'origins'> & { page: number }
+
+export type Source = {
+  origin: Origin
+  /** Which addresses the browser may ask itself, since their CORS allows any page. */
+  isDirect?: (url: URL) => boolean
+  /** Of all ids a game is known by, those to ask `game` for. */
+  asksFor?: (ids: readonly string[]) => string[]
+  /** The game behind one of those ids: what is known so far, the fullest answer last, nothing when there is none. */
+  game?: (id: string, context: SourceContext) => AsyncIterable<GameRow>
+  /** Null for a question it has no way to answer, such as a filter the store does not know. */
+  gamePage?: (question: GamePageQuestion, context: SourceContext) => Promise<{ games: GameRow[], hasMore: boolean } | null>
+  /** Where a person signs in, and a light page of the store whose session answers `accountFetch`. */
+  account?: {
+    signInUrl: string
+    sessionUrl: string
+    domains: string[]
+    /** Who is signed in, or null for nobody. */
+    check: (context: SourceContext) => Promise<{ name?: string | undefined } | null>
+  }
+  /** Every game the person owns, page after page, with `listing.isOwned`. */
+  library?: (context: SourceContext) => AsyncIterable<GameRow[]>
+  /** A fresh address for one part of a file, null when the store gives this person none. */
+  download?: (file: string, part: string, context: SourceContext) => Promise<Download | null>
+}
