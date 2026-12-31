@@ -1,6 +1,6 @@
 import type { CardFragment, GameSubscription, System } from '../generated/graphql.ts'
 
-import { titleKey } from '../worker/identity.ts'
+import { hasWords } from '../worker/identity.ts'
 import { dayText, moneyText, SYSTEM_NAMES } from './formats.ts'
 
 export type Card = CardFragment
@@ -87,7 +87,4 @@ export const SORTS = {
 export type Sort = keyof typeof SORTS
 
 /** The games whose title has these words, however they are written. */
-export const matching = (games: readonly Card[], search: string) => {
-  const key = titleKey(search)
-  return key ? games.filter(({ title }) => titleKey(title).includes(key)) : []
-}
+export const matching = (games: readonly Card[], search: string) => search.trim() ? games.filter(({ title }) => hasWords(title, search)) : []

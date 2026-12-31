@@ -2,6 +2,7 @@ import type { System } from '../../generated/schema/types.generated.ts'
 import type { GamePageQuestion, GameRow, SourceContext } from '../types.ts'
 import type { Named } from './words.ts'
 
+import { hasWords } from '../../worker/identity.ts'
 import { fieldsOf } from '../fields.ts'
 import { askJson } from './ask.ts'
 import { soldAs } from './packs.ts'
@@ -104,6 +105,8 @@ const freeGames = async (filters: Record<string, string>, context: SourceContext
 const findable = (search: string) =>
   search.split(/ |(?<=[a-z])[&+:/](?=[a-z])/i).filter(word => /[a-z\d]/i.test(word) && word.toLowerCase() !== 'and').slice(0, 12).join(' ')
 
+const isLoved = ({ listing }: GameRow) => (listing?.rating?.count ?? 0) >= 500 && listing!.rating!.score >= 92
+
 const SYSTEMS: Partial<Record<System, string>> = { WINDOWS: 'windows', MACOS: 'osx', LINUX: 'linux' }
 const NOTHING = { games: [], hasMore: false }
 
@@ -115,14 +118,20 @@ export const gamePage = async ({ search, sort, price, system, genre, page }: Gam
   }
   if (search) {
     const words = findable(search)
-    return words ? ask({ query: `like:${words}`, order: 'desc:score', scoring: 'tiered' }) : NOTHING
+    if (!words) return NOTHING
+    const { games, hasMore } = await ask({ query: `like:${words}`, order: 'desc:score', scoring: 'tiered' })
+    // Hundreds that share a few letters with the words come behind the titles that have them. Only a slip in typing needs those, and the first few do.
+    const fitting = games.filter(({ title }) => hasWords(title, search))
+    return { games: fitting.length || page > 1 ? fitting : games.slice(0, 6), hasMore: hasMore && fitting.length === games.length }
   }
-  if (sort === 'TOP_RATED' || (system && !SYSTEMS[system])) return null
+  if (system && !SYSTEMS[system]) return null
 
+  const year = new Date().getFullYear()
   const filters = {
     // As on the other stores' own shelves. A search still finds them.
     excludeTags: 'in:nsfw',
-    ...sort === 'NEW' && { releaseStatuses: 'in:new-arrival' },
+    // To GOG a game of 2004 is new as well, when it began to sell it this month.
+    ...sort === 'NEW' && { releaseStatuses: 'in:new-arrival', releaseDate: `between:${year - 1},${year}` },
     ...system && { systems: `in:${SYSTEMS[system]}` },
     ...genre && { genres: `in:${genre}` },
   }
@@ -131,10 +140,12 @@ export const gamePage = async ({ search, sort, price, system, genre, page }: Gam
     const end = page * PAGE_SIZE
     return { games: games.slice(end - PAGE_SIZE, end), hasMore: games.length > end }
   }
-  return ask({
+  const { games, hasMore } = await ask({
     ...filters,
     ...price === 'ON_SALE' && { discounted: 'eq:true' },
     // An order that GOG does not know is answered as this one is, without a word.
     order: !sort || sort === 'POPULAR' ? 'desc:trending' : 'desc:bestselling',
   })
+  // Its own order by rating begins with games that nine people rated.
+  return { games: sort === 'TOP_RATED' ? games.filter(isLoved) : games, hasMore }
 }

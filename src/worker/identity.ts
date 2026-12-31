@@ -27,6 +27,9 @@ const words = (text: string) => text
 /** What two titles of one game have in common. One made of signs alone keeps them, so that it equals no other by being empty. */
 export const titleKey = (title: string) => words(title).join('') || title.trim()
 
+/** Whether a title has every word of a search, the last of which may be half typed. */
+export const hasWords = (title: string, search: string) => words(search).every(word => titleKey(title).includes(word || search.trim()))
+
 /** Words that make another product of a game, whatever an id says. */
 const PRODUCT = /^(demo|prologue|prototype|alpha|beta|jam|soundtrack|ost|artbook|dlc|mod|patch|pack|bundle)$/
 const productOf = (title: string) => words(title).filter(word => PRODUCT.test(word)).join(' ')

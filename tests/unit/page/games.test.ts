@@ -110,8 +110,8 @@ test('own games are found by their words however they are written', () => {
   const found = (search: string) => matching(games, search).map(({ title }) => title)
   expect(found('pokemon red')).toEqual(['Pokémon: Red'])
   expect(found('half life')).toEqual(['Half-Life 2'])
-  expect(found('moons')).toEqual([])
-  expect(found(' ')).toEqual([])
+  expect(found('2 half')).toEqual(['Half-Life 2'])
+  for (const search of ['moons', 'half moon', ' ', '\ud83d\udc1f']) expect(found(search), search).toEqual([])
 })
 
 test('a description begins with what one reads first', () => {

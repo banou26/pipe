@@ -1,7 +1,7 @@
 import type { GamePageQuestion } from '../../../src/sources/types.ts'
 import type { Answers } from './context.ts'
 
-import { expect, test, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { GENRES } from '../../../src/sources/genres.ts'
 import { gog } from '../../../src/sources/gog/index.ts'
@@ -20,6 +20,9 @@ const setup = (catalogue: Answers[string]) => {
     questions: () => asked.filter(({ host }) => host === 'catalog.gog.com').map(({ searchParams }) => Object.fromEntries(searchParams)),
   }
 }
+
+beforeEach(() => { vi.setSystemTime('2027-01-05') })
+afterEach(() => { vi.useRealTimers() })
 
 test('a game of the catalogue comes with all that its entry tells', async () => {
   const { games } = (await setup(saved('catalogue')).ask())!
@@ -148,12 +151,13 @@ test('a shelf asks for games and packs, at the prices of the country, and for no
 test.for([
   [{ sort: 'POPULAR' }, { order: 'desc:trending' }],
   [{ sort: 'TOP_SELLERS' }, { order: 'desc:bestselling' }],
-  [{ sort: 'NEW' }, { order: 'desc:bestselling', releaseStatuses: 'in:new-arrival' }],
+  [{ sort: 'NEW' }, { order: 'desc:bestselling', releaseStatuses: 'in:new-arrival', releaseDate: 'between:2026,2027' }],
+  [{ sort: 'TOP_RATED' }, { order: 'desc:bestselling' }],
   [{ price: 'ON_SALE' }, { order: 'desc:trending', discounted: 'eq:true' }],
   [{ system: 'WINDOWS' }, { order: 'desc:trending', systems: 'in:windows' }],
   [{ system: 'MACOS' }, { order: 'desc:trending', systems: 'in:osx' }],
   [{ system: 'LINUX', genre: 'rpg', sort: 'NEW', price: 'ON_SALE' }, {
-    order: 'desc:bestselling', systems: 'in:linux', genres: 'in:rpg', discounted: 'eq:true', releaseStatuses: 'in:new-arrival',
+    order: 'desc:bestselling', systems: 'in:linux', genres: 'in:rpg', discounted: 'eq:true', releaseStatuses: 'in:new-arrival', releaseDate: 'between:2026,2027',
   }],
 ] satisfies [Partial<GamePageQuestion>, Record<string, string>][])('the shelf %j asks for %j', async ([question, expected]) => {
   const { ask, questions } = setup(saved('catalogue'))
@@ -165,7 +169,7 @@ test.for([
 
 test('a question GOG has no way to answer is not asked', async () => {
   const { ask, asked } = setup(saved('catalogue'))
-  for (const question of [{ sort: 'TOP_RATED' }, { system: 'ANDROID' }, { system: 'WEB' }, { system: 'WEB', price: 'FREE' }] as const) {
+  for (const question of [{ system: 'ANDROID' }, { system: 'WEB' }, { system: 'WEB', price: 'FREE' }] as const) {
     expect(await ask(question)).toBeNull()
   }
   expect(asked).toEqual([])
@@ -177,10 +181,9 @@ test('there is more as long as there are pages', async () => {
 })
 
 test('a search looks at titles alone, and the filters of a shelf change nothing', async () => {
-  const { ask, questions } = setup({ ...saved('catalogue'), pages: 2 })
-  const answer = await ask({ search: 'heroes 3', sort: 'TOP_RATED', price: 'FREE', system: 'ANDROID', genre: 'rpg', page: 1 })
-  expect(answer!.games).toHaveLength(7)
-  expect(answer!.hasMore).toBe(true)
+  const { ask, questions } = setup(saved('catalogue'))
+  const { games } = (await ask({ search: 'heroes 3', sort: 'NEW', price: 'FREE', system: 'ANDROID', genre: 'rpg', page: 1 }))!
+  expect(games.map(({ title }) => title)).toEqual(['Heroes of Might and Magic\u00ae 3: Complete'])
   expect(questions()).toEqual([{
     productType: 'in:game,pack', limit: '36', countryCode: 'JP', currencyCode: 'JPY', locale: 'en-US', page: '1',
     query: 'like:heroes 3', order: 'desc:score', scoring: 'tiered',
@@ -221,6 +224,29 @@ test('a search that GOG cannot read finds nothing there, where it would name any
   expect(asked).toEqual([])
 })
 
+test('of what GOG names for a search the titles with all of its words count, and for a slip in typing the first few', async () => {
+  const [, entry] = saved('catalogue').products
+  const found = async (search: string, page: number, titles: string[]) => {
+    const { games, hasMore } = (await setup({ ...saved('catalogue'), products: titles.map((title, index) => ({ ...entry, id: String(index + 1), title })) }).ask({ search, page }))!
+    return { titles: games.map(({ title }) => title), hasMore }
+  }
+  const witchers = ['The Witcher 3: Wild Hunt', 'Thronebreaker: The Witcher Tales']
+  expect(await found('the witch', 1, [...witchers, 'The Watchmaker'])).toEqual({ titles: witchers, hasMore: false })
+  expect(await found('the witch', 1, witchers)).toEqual({ titles: witchers, hasMore: true })
+  expect(await found('hunt witcher iii', 1, [...witchers, 'The Watchmaker'])).toEqual({ titles: witchers.slice(0, 1), hasMore: false })
+  const others = ['Cyberpunk 2077', 'Cyber Hook', 'Two', 'Three', 'Four', 'Five', 'Six']
+  expect(await found('cybrpunk', 1, others)).toEqual({ titles: others.slice(0, 6), hasMore: false })
+  expect(await found('cybrpunk', 2, others)).toEqual({ titles: [], hasMore: false })
+})
+
+test('top rated are games that many rated high', async () => {
+  const [, entry] = saved('catalogue').products
+  const rated = [[50, 499], [50, 500], [45, 9_000], [46, 9_000]].map(([reviewsRating, reviewsCount], index) => ({ ...entry, id: String(index + 1), title: `${reviewsRating} by ${reviewsCount}`, reviewsRating, reviewsCount }))
+  const { games, hasMore } = (await setup({ ...saved('catalogue'), products: [...rated, saved('catalogue').products[2]] }).ask({ sort: 'TOP_RATED' }))!
+  expect(games.map(({ title }) => title)).toEqual(['50 by 500', '46 by 9000'])
+  expect(hasMore).toBe(true)
+})
+
 test('games that GOG names because none fits the words are no result', async () => {
   const similar = saved('search-no-match')
   expect(similar.products).toHaveLength(2)
@@ -245,7 +271,7 @@ test('the free shelf has every free game once, the best known first and without 
   expect(questions()).toEqual(['1', '2', '3'].map(page => ({
     productType: 'in:game,pack', limit: '100', countryCode: 'JP', currencyCode: 'JPY', locale: 'en-US', page,
     price: 'between:0,0', excludeTags: 'in:demo,nsfw', order: 'desc:bestselling',
-    releaseStatuses: 'in:new-arrival', genres: 'in:rpg', systems: 'in:linux',
+    releaseStatuses: 'in:new-arrival', releaseDate: 'between:2026,2027', genres: 'in:rpg', systems: 'in:linux',
   })))
 
   const all = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(async page => (await ask({ price: 'FREE', page }))!))
