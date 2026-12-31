@@ -10,13 +10,15 @@ type Report = (fault: string) => void
 const schema = buildASTSchema(typeDefs)
 
 const isText = (value: unknown): value is string => typeof value === 'string'
+/** An address on the web, the only kind of a store's that the page opens. */
+export const isUrl = (value: unknown) => isText(value) && /^https?:\/\//.test(value) && URL.canParse(value)
 const fits: Record<string, (value: unknown) => boolean> = {
   String: isText,
   Boolean: value => typeof value === 'boolean',
   Int: Number.isSafeInteger,
   Float: Number.isFinite,
   Date: value => isText(value) && /^\d{4}(-\d\d){0,2}$/.test(value) && !Number.isNaN(Date.parse(value)),
-  Url: value => isText(value) && /^https?:\/\//.test(value) && URL.canParse(value),
+  Url: isUrl,
   AppUrl: value => isText(value) && /^(steam|itch|goggalaxy):\/\/[\w./-]+$/.test(value),
 }
 

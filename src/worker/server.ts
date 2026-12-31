@@ -11,6 +11,7 @@ import { liveAnswers, withBackoff, withBusy, withDirectFetch, withMemory } from 
 import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
 import { GENRES } from '../sources/genres.ts'
 import { createAccounts } from './accounts.ts'
+import { isUrl } from './check.ts'
 import { choicesOf, join, link, mark, mergeKept, parseKept, serializeKept, split } from './choices.ts'
 import { viewerCountry } from './country.ts'
 import { readKnownIds } from './known-ids.ts'
@@ -106,7 +107,8 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
       split: (_parent, { uris }) => choose(split(kept, uris, uris.flatMap(urisOf).filter(other => !uris.includes(other)))),
       download: async (_parent, { file, part }, { request }: Context) => {
         const source = sourceOf(file)
-        return await source?.download?.(file, part, contextOf(source, request.signal)) ?? null
+        const found = await source?.download?.(file, part, contextOf(source, request.signal))
+        return found && isUrl(found.url) ? found : null
       },
       connect: async (_parent, { origin }) => {
         const account = await accounts.check(origin)

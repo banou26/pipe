@@ -272,4 +272,12 @@ test('a file is asked of the store it is from', async () => {
   const { change } = setup(shop('gog'), shop('itch', { download }))
   expect((await change('download(file: "itch:a.b/1", part: "2") { url }')).data!.download).toMatchObject({ url: 'https://files.test/itch:a.b/1/2' })
   expect((await change('download(file: "gog:1/1", part: "2") { url }')).data!.download).toBeNull()
+  download.mockResolvedValue({ url: 'javascript:alert(1)' })
+  expect((await change('download(file: "itch:a.b/1", part: "2") { url }')).data!.download).toBeNull()
+})
+
+test('of somebody who has chosen nothing, nothing is kept', async () => {
+  const { server, page } = setup(shop('gog'))
+  await server.learnChoices('')
+  expect(page.keepChoices).not.toHaveBeenCalled()
 })
