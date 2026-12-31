@@ -80,10 +80,12 @@ const Files = ({ listing: { origin, files, isOwned } }: { listing: Listing }) =>
           {some.map(file => (
             <div class="file" key={file.uri} id={file.uri}>
               <span>{file.name}</span>
-              <span class="dim">{file.systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span>
-              <span class="dim">{file.language && languageText(file.language)}</span>
-              <span class="dim">{file.version}</span>
-              <span class="dim">{file.size && sizeText(file.size)}</span>
+              <span class="facts dim">
+                <span>{file.systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span>
+                <span>{file.language && languageText(file.language)}</span>
+                <span>{file.version}</span>
+                <span>{file.size && sizeText(file.size)}</span>
+              </span>
               {file.parts.length > 0 && (file.isFree || isOwned) ? <Downloads origin={origin} file={file} /> : <span />}
             </div>
           ))}

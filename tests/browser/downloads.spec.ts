@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
 
 import { readFileSync } from 'node:fs'
 
@@ -21,6 +21,9 @@ const openParts = async (page: Page, context: BrowserContext) => {
   await page.getByRole('button', { name: 'Connect GOG' }).click()
   await page.locator('main').getByRole('link', { name: 'Moon Garden' }).click()
 }
+
+/** The texts that show less than they say. */
+const cutOff = (parts: Locator) => parts.evaluateAll(parts => parts.filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth).map(({ textContent }) => textContent))
 
 for (const [name, place] of [['the big button', '.acts'], ['the one in the row of its store', '.store .buttons']] as const) {
   test(`each part of a file has a button of its own, and ${name} leads there`, async ({ page, context }) => {
@@ -98,4 +101,29 @@ test('on a phone the row of a store keeps the size of its file', async ({ page }
   await page.goto('/game/gog:2')
   await expect(page.locator('.store')).toContainText('GOG')
   await expect(page.locator('.store').getByText('616 MB')).toBeVisible()
+})
+
+test('on a phone the facts of a file are whole, and clear of its button', async ({ page }) => {
+  await openStores(page, { library: [2] })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await page.locator('main').getByRole('link', { name: 'Harbor' }).click()
+  await page.getByRole('button', { name: 'Files' }).click()
+  const file = page.locator('.file').first()
+  const button = (await file.getByRole('button', { name: 'Download Stardew Valley, Windows, English' }).boundingBox())!
+  expect(await cutOff(page.locator('.file *'))).toEqual([])
+  for (const fact of ['Windows', 'English', '1.6.15.24357.8705766150', '616 MB']) {
+    const { x, width } = (await file.getByText(fact, { exact: true }).boundingBox())!
+    expect(x + width).toBeLessThan(button.x)
+  }
+})
+
+test('on a small phone no button is cut off, or takes the place of the words beside it', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openParts(page, context)
+  await expect(page.locator('.acts').getByRole('button', { name: 'Download for Windows' })).toBeVisible()
+  expect(await cutOff(page.locator('.acts button, .store button'))).toEqual([])
+  const word = (await page.locator('.store').getByText('Owned').boundingBox())!
+  expect(word.height).toBeLessThan(24)
 })

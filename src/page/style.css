@@ -190,10 +190,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .files section { margin: 0; }
 .files h3 { padding: 16px 0 4px; }
 .file { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 110px 70px 112px; align-items: center; gap: 16px; min-height: 44px; }
-.file > * { overflow: hidden; text-overflow: ellipsis; }
 .file > :first-child::first-letter { text-transform: uppercase; }
-.file button { height: 32px; overflow: visible; }
-.file > .buttons { grid-column: 1 / -1; margin-bottom: 12px; overflow: visible; }
+.file button { height: 32px; }
+.file > .buttons { grid-column: 1 / -1; margin-bottom: 12px; }
+.facts { display: contents; }
 .pictures { display: flex; gap: 12px; margin: -6px calc(-1 * var(--side)); padding: 6px var(--side); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .pictures button { position: relative; flex: none; width: 260px; height: 146px; padding: 0; overflow: hidden; border: 0; background: var(--surface); }
 .pictures img { width: 100%; height: 100%; object-fit: cover; }
@@ -260,7 +260,7 @@ dt { color: var(--text-2); }
   .lead h1 { margin-top: 30px; font-size: 22px; line-height: 27px; }
   .lead h1 + p { font-size: 13px; line-height: 18px; }
   .acts, .summary { grid-column: 1 / -1; }
-  .acts > .main { flex: 1; min-width: 160px; }
+  .acts > .main { flex: 1; min-width: 160px; line-height: 18px; white-space: normal; }
   .store { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
   .store-title { display: none; }
   .store-title:has(.remedy) { display: block; grid-column: 1 / -1; padding: 10px 0 0 36px; }
@@ -268,19 +268,19 @@ dt { color: var(--text-2); }
   .store .buttons { grid-row: 1 / 3; grid-column: 2; }
   .store > .size:not(:empty) { display: block; grid-row: 3; padding-left: 36px; }
   .files { margin: 0 calc(-1 * var(--side)); padding: 4px var(--side) 12px; }
-  .file { grid-template-columns: repeat(4, auto) 1fr auto; gap: 0 8px; padding: 8px 0; }
-  .file > :first-child { grid-column: 1 / 6; }
-  .file > .dim { white-space: nowrap; }
-  .file > .dim:empty { display: none; }
-  .file > :last-child { grid-row: 1 / 3; grid-column: 6; }
-  .file:has(.buttons) > :first-child { grid-column: 1 / -1; }
+  .file { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 8px 0; }
+  .file > :last-child { grid-area: 1 / 2 / 3; }
   .file > .buttons { grid-area: auto / 1 / auto / -1; margin: 8px 0; }
   .file button { height: 44px; }
+  .facts { display: flex; flex-wrap: wrap; grid-column: 1; gap: 0 8px; overflow-wrap: anywhere; }
+  .facts > :empty { display: none; }
   .pictures button { width: 240px; height: 135px; }
   .needs { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   dl > div { grid-template-columns: 100px minmax(0, 1fr); }
   .notes li { min-height: 60px; }
 }
+
+@media (max-width: 359px) { .store .buttons { grid-area: auto / 1 / auto / -1; margin-top: 8px; } }
 
 @media (hover: none) { .shelf-move { display: none; } }
 @media (forced-colors: active) {

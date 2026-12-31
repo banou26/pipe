@@ -49,7 +49,6 @@ export const Downloads = ({ origin, file }: { origin: string, file: File }) => {
   )
 }
 
-/** What the button of a game does on this computer and in this window. */
 export const actionHere = (game: Pick<FullGame, 'listings' | 'stage'>) => actionOf(game, ownSystem(), isFramed())
 
 /** The one button that gets a game going, whatever its stores let this person do. `showFile` opens the store's list at a file in several parts. */
