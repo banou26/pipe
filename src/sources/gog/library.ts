@@ -46,9 +46,9 @@ export async function* library(context: SourceContext): AsyncGenerator<GameRow[]
   }
 }
 
-/** A browser that is signed in to GOG follows this address to the file. */
+/** A browser that is signed in at GOG gets the file there, and any other GOG's sign-in. */
 export const download = async (file: string, part: string, context: SourceContext) => {
   const [id] = file.slice('gog:'.length).split('/') as [string]
   const files = await askFiles(id, context)
-  return files ? { url: `https://www.gog.com/downloads/${files.slug}/${part}` } : null
+  return files ? { url: `https://www.gog.com/downloads/${files.slug}/${part}`, isPage: true } : null
 }

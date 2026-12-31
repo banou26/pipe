@@ -5,10 +5,10 @@ import type { FullGame } from '../games.ts'
 import { useState } from 'preact/hooks'
 
 import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES } from '../formats.ts'
-import { actionOf, beginning, fileFor, ownSystem, whenOf, wideCover } from '../games.ts'
+import { beginning, fileFor, ownSystem, whenOf, wideCover } from '../games.ts'
 import { ask, useLive } from '../live.ts'
 import { Remedy, StoreNotes } from '../parts/account.tsx'
-import { Act, DownloadButton, Outward } from '../parts/act.tsx'
+import { Act, actionHere, Downloads, Outward } from '../parts/act.tsx'
 import { Cover } from '../parts/cover.tsx'
 import { Icon } from '../parts/icon.tsx'
 import { JoinDialog } from '../parts/join-dialog.tsx'
@@ -21,9 +21,10 @@ import { FOLLOW, GAME, HIDE, JOIN, SPLIT } from '../questions.ts'
 import { useTitle } from '../title.ts'
 
 type Listing = FullGame['listings'][number]
+type ShowFile = Parameters<typeof Act>[0]['showFile']
 
 const Price = ({ listing: { price, isOwned } }: { listing: Pick<Listing, 'price' | 'isOwned'> }) => {
-  if (isOwned) return <span>Owned</span>
+  if (isOwned) return <span class="price">Owned</span>
   if (!price) return null
   const { amount, fullAmount, currency, saleEnds } = price
   return (
@@ -34,11 +35,11 @@ const Price = ({ listing: { price, isOwned } }: { listing: Pick<Listing, 'price'
   )
 }
 
-const Lead = ({ game }: { game: FullGame }) => {
+const Lead = ({ game, showFile }: { game: FullGame, showFile: ShowFile }) => {
   const { nameOf } = usePlaces()
   const [isJoining, setJoining] = useState(false)
   const { uri, isFollowed, isHidden } = game
-  const listing = actionOf(game, ownSystem())?.listing
+  const listing = actionHere(game)?.listing
   const hide = async (on: boolean) => {
     await ask(HIDE, { uri, on })
     if (on) say('Hidden', { label: 'Undo', run: () => void hide(false) })
@@ -51,7 +52,7 @@ const Lead = ({ game }: { game: FullGame }) => {
         <p class="dim">{[game.developers.slice(0, 2).join(', '), whenOf(game), ...game.genres.slice(0, 3)].filter(Boolean).join(' · ')}</p>
       </div>
       <div class="acts">
-        <Act game={game} class="main big" />
+        <Act game={game} class="main big" showFile={showFile} />
         <button class="square big" aria-label="Follow" title="Follow" aria-pressed={isFollowed} onClick={() => void ask(FOLLOW, { uri, on: !isFollowed })}><Icon name="follow" /></button>
         <Menu label="More" isBig>
           <button onClick={() => void hide(!isHidden)}>{isHidden ? 'Show again' : 'Hide'}</button>
@@ -76,13 +77,13 @@ const Files = ({ listing: { origin, files, isOwned } }: { listing: Listing }) =>
         <section key={kind}>
           {name && <h3>{name}</h3>}
           {some.map(file => (
-            <div class="file" key={file.uri}>
+            <div class="file" key={file.uri} id={file.uri}>
               <span>{file.name}</span>
               <span class="dim">{file.systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span>
               <span class="dim">{file.language && languageText(file.language)}</span>
               <span class="dim">{file.version}</span>
               <span class="dim">{file.size && sizeText(file.size)}</span>
-              {file.parts.length > 0 && (file.isFree || isOwned) ? <DownloadButton origin={origin} file={file} /> : <span />}
+              {file.parts.length > 0 && (file.isFree || isOwned) ? <Downloads origin={origin} file={file} /> : <span />}
             </div>
           ))}
         </section>
@@ -91,9 +92,10 @@ const Files = ({ listing: { origin, files, isOwned } }: { listing: Listing }) =>
   </div>
 )
 
-const Store = ({ game, listing, state = 'ANSWERED' }: { game: FullGame, listing: Listing, state?: AnswerState | undefined }) => {
+const Store = ({ game, listing, state = 'ANSWERED', isOpen, setOpen, showFile }: {
+  game: FullGame, listing: Listing, state?: AnswerState | undefined, isOpen: boolean, setOpen: (isOpen: boolean) => void, showFile: ShowFile
+}) => {
   const { nameOf } = usePlaces()
-  const [isOpen, setOpen] = useState(false)
   const { uri, origin, title, url, rating, systems, files } = listing
   const file = fileFor(listing, ownSystem()) ?? files.find(({ kind }) => kind === 'GAME')
   const separate = async () => {
@@ -107,10 +109,10 @@ const Store = ({ game, listing, state = 'ANSWERED' }: { game: FullGame, listing:
         <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span><Remedy origin={origin} state={state} /></span>
         <span class="dim" title={rating?.count ? `${rating.count} ratings` : undefined}>{rating && <><span class="unseen">Rating </span>{Math.round(rating.score)}%</>}</span>
         <span class="dim">{file?.version ?? listing.version}</span>
-        <span class="dim">{file?.size && sizeText(file.size)}</span>
+        <span class="dim size">{file?.size && sizeText(file.size)}</span>
         <Price listing={listing} />
         <span class="buttons">
-          <Act game={game} listings={[listing]} />
+          <Act game={game} listings={[listing]} showFile={showFile} />
           {files.length > 0 && <button class="square" aria-label="Files" title="Files" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}><Icon name="down" /></button>}
           <Menu label={`More at ${nameOf(origin)}`}>
             <Outward href={url}>Open on {nameOf(origin)}</Outward>
@@ -186,6 +188,14 @@ export const Game = ({ uri }: { uri: string }) => {
   const { data } = useLive(GAME, { uri })
   const { game, sources } = data?.game ?? { game: null, sources: [] }
   useTitle(game?.title)
+  /** The stores whose list of files is open. */
+  const [open, setOpen] = useState<readonly string[]>([])
+  const toggle = (uri: string, isOpen: boolean) => setOpen(open => isOpen ? [...open, uri] : open.filter(other => other !== uri))
+  const showFile: ShowFile = ({ uri }, file) => {
+    toggle(uri, true)
+    // By the next frame the list is drawn.
+    requestAnimationFrame(() => document.getElementById(file.uri)!.querySelector('button')!.focus())
+  }
   const isPending = !data || sources.some(({ state }) => state === 'PENDING')
   const { origins } = usePlaces()
   const stores = sources.filter(({ origin }) => origins.find(({ id }) => id === origin)?.isStore)
@@ -205,11 +215,11 @@ export const Game = ({ uri }: { uri: string }) => {
         {cover && <img class="banner-soft" src={cover.preview ?? cover.url} alt="" />}
         {picture && <img src={picture.url} alt="" onLoad={showLarge} />}
       </div>
-      <Lead game={game} />
+      <Lead game={game} showFile={showFile} />
       {game.listings.length > 0 && (
         <section>
           <h2>Stores</h2>
-          <ul class="store-rows">{game.listings.map(listing => <Store key={listing.uri} game={game} listing={listing} state={sources.find(({ origin }) => origin === listing.origin)?.state} />)}</ul>
+          <ul class="store-rows">{game.listings.map(listing => <Store key={listing.uri} game={game} listing={listing} state={sources.find(({ origin }) => origin === listing.origin)?.state} isOpen={open.includes(listing.uri)} setOpen={isOpen => toggle(listing.uri, isOpen)} showFile={showFile} />)}</ul>
         </section>
       )}
       <StoreNotes sources={stores.filter(({ origin, state }) => state === 'FAILED' && !game.listings.some(listing => listing.origin === origin))} />

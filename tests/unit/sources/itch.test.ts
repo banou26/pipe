@@ -268,10 +268,13 @@ test('a file kept elsewhere gives that address, which may be a page', async () =
   expect(await itch.download!('itch:gbpatch.our-life/5829933', '5829933', context)).toEqual({ url: 'https://drive.test/one', isPage: true })
 })
 
-test('a file that has to be bought, or that itch.io holds back, gives no address', async () => {
-  const paid = funkin({ errors: ['you must buy this game to download'] }, saved('files-funkin.html'))
-  expect(await itch.download!('itch:ninja-muffin24.funkin/n1', WINDOWS, paid.context)).toBeNull()
-  expect(paid.asked).toHaveLength(1)
+test('a file that has to be bought is had on the page of its game', async () => {
+  const { context, asked } = funkin({ errors: ['you must buy this game to download'] }, saved('files-funkin.html'))
+  expect(await itch.download!('itch:ninja-muffin24.funkin/n1', WINDOWS, context)).toEqual({ url: FUNKIN, isPage: true })
+  expect(asked).toHaveLength(1)
+})
+
+test('a file that itch.io holds back gives no address', async () => {
   const held = fakeContext({ 'own gbpatch.itch.io/our-life/file/5829933': { lightbox_type: 'QuarantineLightbox' } })
   expect(await itch.download!('itch:gbpatch.our-life/5829933', '5829933', held.context)).toBeNull()
   const down = fakeContext({ 'own gbpatch.itch.io/our-life/file/5829933': 503 })

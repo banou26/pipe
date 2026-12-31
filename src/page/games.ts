@@ -1,7 +1,7 @@
 import type { CardFragment, GameSubscription, System } from '../generated/graphql.ts'
 
 import { titleKey } from '../worker/identity.ts'
-import { dayText, moneyText } from './formats.ts'
+import { dayText, moneyText, SYSTEM_NAMES } from './formats.ts'
 
 export type Card = CardFragment
 export type FullGame = NonNullable<GameSubscription['game']['game']>
@@ -36,27 +36,30 @@ export const whenOf = ({ stage, releaseDate }: Pick<Card, 'stage' | 'releaseDate
   return [releaseDate?.slice(0, 4), stage === 'EARLY' && 'Early access'].filter(Boolean).join(', ')
 }
 
-/** What this computer runs, as far as a browser tells. */
-export const ownSystem = ({ userAgent }: Pick<Navigator, 'userAgent'> = navigator): System =>
-  /Android/.test(userAgent) ? 'ANDROID' : /Windows/.test(userAgent) ? 'WINDOWS' : /Mac/.test(userAgent) ? 'MACOS' : 'LINUX'
+/** What this computer runs, as far as a browser tells. An iPhone runs nothing that a store has, and says `like Mac OS X`. */
+export const ownSystem = ({ userAgent }: Pick<Navigator, 'userAgent'> = navigator): System | undefined =>
+  /iPhone|iPad/.test(userAgent) ? undefined : /Android/.test(userAgent) ? 'ANDROID' : /Windows/.test(userAgent) ? 'WINDOWS' : /Mac/.test(userAgent) ? 'MACOS' : 'LINUX'
 
+const runsOn = ({ systems }: Pick<Listing, 'systems'>, system: System | undefined) => systems.some(own => own === system)
 const mayHave = (listing: Listing) => listing.isOwned || listing.price?.amount === 0
 
 /** The file of the game itself that this person can have here, for their system where there is one. */
-export const fileFor = ({ files, isOwned }: Pick<Listing, 'files' | 'isOwned'>, system: System) => {
+export const fileFor = ({ files, isOwned }: Pick<Listing, 'files' | 'isOwned'>, system: System | undefined) => {
   const games = files.filter(({ kind, isFree, parts }) => kind === 'GAME' && parts.length && (isFree || isOwned))
-  return games.find(({ systems }) => systems.includes(system)) ?? games[0]
+  return games.find(file => runsOn(file, system)) ?? games[0]
 }
 
-/** What the big button of a game does, and at which of its stores. Nothing for a game nobody can have yet. */
-export const actionOf = ({ listings, stage }: Pick<FullGame, 'listings' | 'stage'>, system: System) => {
+/** What the big button of a game does, and at which of its stores. Nothing for a game nobody can have yet. A page in a frame starts no program. */
+export const actionOf = ({ listings, stage }: Pick<FullGame, 'listings' | 'stage'>, system: System | undefined, isFramed = false) => {
   const played = listings.find(({ webPlayer }) => webPlayer)
   if (played) return { does: 'play', label: 'Play', listing: played, player: played.webPlayer! } as const
-  const launched = listings.find(listing => listing.launcher && mayHave(listing))
+  const launched = !isFramed && listings.find(listing => listing.launcher && mayHave(listing))
   if (launched) return { does: 'open', label: 'Play', listing: launched, href: launched.launcher! } as const
   for (const listing of listings) {
     const file = fileFor(listing, system)
-    if (file) return { does: 'download', label: 'Download', listing, file } as const
+    if (!file) continue
+    const label = file.systems.length && !runsOn(file, system) ? `Download for ${SYSTEM_NAMES[file.systems[0]!]}` : 'Download'
+    return { does: 'download', label, listing, file } as const
   }
   const [best] = listings
   if (!best || (stage === 'UPCOMING' && !best.price)) return undefined

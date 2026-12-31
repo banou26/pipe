@@ -1,0 +1,101 @@
+import type { BrowserContext, Page } from '@playwright/test'
+
+import { readFileSync } from 'node:fs'
+
+import { expect, test } from '@playwright/test'
+
+import { openStores } from './stores.ts'
+
+const fixture = (path: string) => readFileSync(new URL(`../fixtures/${path}`, import.meta.url), 'utf8')
+const askedFor = (way: string, address: string) => (url: URL) => url.pathname === `/${way}` && decodeURIComponent(url.search.slice(1)).startsWith(address)
+
+test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
+
+/** Moon Garden, owned at GOG, with the installer of another game: for Windows alone, in four parts. */
+const openParts = async (page: Page, context: BrowserContext) => {
+  await openStores(page, { library: [1] })
+  await page.route(askedFor('relay', 'https://api.gog.com/products/1?expand=downloads'), route =>
+    route.fulfill({ json: { ...JSON.parse(fixture('gog/v1-a-plague-tale.json')), id: 1, title: 'Moon Garden', slug: 'moon_garden' } }))
+  await context.route('https://www.gog.com/downloads/**', route => route.fulfill({ headers: { 'content-disposition': 'attachment' }, body: 'a part' }))
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await page.locator('main').getByRole('link', { name: 'Moon Garden' }).click()
+}
+
+for (const [name, place] of [['the big button', '.acts'], ['the one in the row of its store', '.store .buttons']] as const) {
+  test(`each part of a file has a button of its own, and ${name} leads there`, async ({ page, context }) => {
+    await openParts(page, context)
+    const came = new Set<string>()
+    const hear = (tab: Page) => tab.on('download', download => came.add(new URL(download.url()).pathname))
+    hear(page)
+    context.on('page', hear)
+    await page.locator(place).getByRole('button', { name: 'Download for Windows' }).click()
+    const parts = page.locator('.file').first().getByRole('button')
+    await expect(parts).toHaveText(['Part 1', 'Part 2', 'Part 3', 'Part 4'])
+    await expect(parts.first()).toBeFocused()
+    await expect(parts.nth(1)).toHaveAccessibleName('Part 2 of A Plague Tale: Requiem, Windows, English')
+    expect(came.size).toBe(0)
+    for (const [index, part] of ['en1installer0', 'en1installer1', 'en1installer2', 'en1installer10'].entries()) {
+      await parts.nth(index).click()
+      await expect.poll(() => [...came].at(-1)).toBe(`/downloads/moon_garden/${part}`)
+    }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Moon Garden')
+  })
+}
+
+test('somebody who is not signed in at GOG meets its sign-in beside Pipe', async ({ page, context }) => {
+  await openStores(page, { library: [2] })
+  await context.route('https://www.gog.com/downloads/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' }))
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await page.locator('main').getByRole('link', { name: 'Harbor' }).click()
+  const beside = page.waitForEvent('popup')
+  await page.locator('.acts').getByRole('button', { name: 'Download' }).click()
+  await expect(await beside).toHaveURL('https://www.gog.com/downloads/harbor/en3installer0')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Harbor')
+})
+
+test('a game bought at itch.io is had on its page there, beside Pipe', async ({ page, context }) => {
+  const celeste = 'https://maddymakesgamesinc.itch.io/celeste'
+  await openStores(page)
+  await page.addInitScript(() => { for (const name of ['extension', 'session.itch']) localStorage.setItem(`fake.${name}`, 'yes') })
+  await page.route(askedFor('account', 'https://itch.io/my-purchases'), route => route.fulfill({ json: decodeURIComponent(route.request().url()).includes('page=1')
+    ? { num_items: 1, content: `<div class="game_cell" data-game_id="216996"><a class="title game_link" href="${celeste}/download/key">Celeste</a></div>` }
+    : { num_items: 0, content: '' } }))
+  await page.route(askedFor('own', celeste), route => route.fulfill({ contentType: 'text/html', body: fixture('itch/page-celeste.html') }))
+  await page.route(askedFor('own', `${celeste}/download_url`), route => route.fulfill({ json: { errors: ['you must buy this game to download'] } }))
+  await page.route(`${celeste}/data.json`, route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: JSON.parse(fixture('itch/data.json')).celeste }))
+  await context.route(celeste, route => route.fulfill({ contentType: 'text/html', body: '<title>Celeste</title>' }))
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect itch.io' }).click()
+  await page.locator('main').getByRole('link', { name: 'Celeste' }).click()
+  await expect(page.locator('.cost')).toHaveText('Owned')
+  const beside = page.waitForEvent('popup')
+  await page.locator('.acts').getByRole('button', { name: 'Download' }).click()
+  await expect(await beside).toHaveURL(celeste)
+})
+
+test('an address that came too late for the press waits for another one', async ({ page, context }) => {
+  const { release } = await openStores(page, { hold: /\/file\/5829966/ })
+  await context.route('https://drive.test/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Drive</title>' }))
+  await page.addInitScript(() => localStorage.setItem('fake.extension', 'yes'))
+  await page.goto('/game/itch:pixel-works.pixel-1')
+  await page.getByRole('button', { name: 'Files' }).click()
+  await page.locator('.file').filter({ hasText: 'macOS' }).getByRole('button', { name: 'Download' }).click()
+  // A press counts for 5 seconds, and whatever Playwright looks up in the page counts as one.
+  await page.waitForTimeout(5_500)
+  release()
+  await page.waitForTimeout(500)
+  const beside = page.waitForEvent('popup')
+  await page.getByRole('status').getByRole('button', { name: 'Open' }).click()
+  await expect(await beside).toHaveURL('https://drive.test/300')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pixel 1')
+})
+
+test('on a phone the row of a store keeps the size of its file', async ({ page }) => {
+  await openStores(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/game/gog:2')
+  await expect(page.locator('.store')).toContainText('GOG')
+  await expect(page.locator('.store').getByText('616 MB')).toBeVisible()
+})

@@ -118,10 +118,10 @@ test('an empty library is one', async () => {
   expect((await Array.fromAsync(gog.library!(setup({ [LIST]: { totalPages: 0, products: [] } }).context))).flat()).toEqual([])
 })
 
-test('a file is had from the address that leads a signed in browser to it', async () => {
+test('a file is had from the address that leads a signed in browser to it, and any other to the sign-in', async () => {
   const { context } = setup({ 'api.gog.com/products/1453375253': saved('v1-stardew-valley'), 'api.gog.com/products/1': 404 })
   const partOf = (id: string) => gog.download!(`gog:${id}/installer_windows_en`, 'en1installer0', context)
-  expect(await partOf('1453375253')).toEqual({ url: 'https://www.gog.com/downloads/stardew_valley/en1installer0' })
+  expect(await partOf('1453375253')).toEqual({ url: 'https://www.gog.com/downloads/stardew_valley/en1installer0', isPage: true })
   expect(await partOf('1')).toBeNull()
 })
 

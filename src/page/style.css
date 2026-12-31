@@ -184,6 +184,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .store > .dim { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .store .buttons { grid-column-end: -1; flex-wrap: nowrap; justify-content: end; }
 .store .buttons > :is(button, .button):not(.square) { flex: 1; max-width: 116px; }
+.store .buttons > button:not(.square) { padding: 0 8px; line-height: 16px; white-space: normal; }
 .files { padding: 4px 16px 12px 52px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .files section { margin: 0; }
 .files h3 { padding: 16px 0 4px; }
@@ -191,6 +192,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .file > * { overflow: hidden; text-overflow: ellipsis; }
 .file > :first-child::first-letter { text-transform: uppercase; }
 .file button { height: 32px; overflow: visible; }
+.file > .buttons { grid-column: 1 / -1; margin-bottom: 12px; overflow: visible; }
 .pictures { display: flex; gap: 12px; margin: -6px calc(-1 * var(--side)); padding: 6px var(--side); overflow-x: auto; overscroll-behavior-x: contain; }
 .pictures button { position: relative; flex: none; width: 260px; height: 146px; padding: 0; overflow: hidden; border: 0; background: var(--surface); }
 .pictures img { width: 100%; height: 100%; object-fit: cover; }
@@ -260,12 +262,16 @@ dt { color: var(--text-2); }
   .store-title:has(.remedy) { display: block; grid-column: 1 / -1; padding: 10px 0 0 36px; }
   .store .price { grid-row: 2; padding-left: 36px; }
   .store .buttons { grid-row: 1 / 3; grid-column: 2; }
+  .store > .size:not(:empty) { display: block; grid-row: 3; padding-left: 36px; }
   .files { margin: 0 calc(-1 * var(--side)); padding: 4px var(--side) 12px; }
   .file { grid-template-columns: repeat(4, auto) 1fr auto; gap: 0 8px; padding: 8px 0; }
   .file > :first-child { grid-column: 1 / 6; }
   .file > .dim { white-space: nowrap; }
   .file > .dim:empty { display: none; }
-  .file > :last-child { grid-row: 1 / 3; grid-column: 6; height: 44px; }
+  .file > :last-child { grid-row: 1 / 3; grid-column: 6; }
+  .file:has(.buttons) > :first-child { grid-column: 1 / -1; }
+  .file > .buttons { grid-area: auto / 1 / auto / -1; margin: 8px 0; }
+  .file button { height: 44px; }
   .pictures button { width: 240px; height: 135px; }
   .needs { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   dl > div { grid-template-columns: 100px minmax(0, 1fr); }

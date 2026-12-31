@@ -58,16 +58,17 @@ export const download = async (file: string, part: string, { ownFetch }: SourceC
     if (!response.ok) throw Error(`itch.io answered ${response.status}`)
     return await response.json() as { url?: string, external?: boolean }
   }
-  // Where the buyer names the price, the ids stand only on a page whose address lives for 10 seconds.
-  const hiddenId = async (place: number) => {
+  let id = file.split('/')[1]
+  if (id?.startsWith('n')) {
+    // Where the buyer names the price, the ids stand only on a page whose address lives for 10 seconds.
     const { url } = await ask('download_url')
-    const uploads = url ? all('.upload', parseHtml(await textAt(ownFetch, url) ?? '')) : []
+    // There is none for a game that costs something. Whoever bought it finds the files on its page.
+    if (!url) return { url: addressOf(file)!, isPage: true }
+    const uploads = all('.upload', parseHtml(await textAt(ownFetch, url) ?? ''))
     // Two files can have one name.
-    const upload = [uploads[place - 1], ...uploads].find(upload => upload && nameOf(upload) === part)
-    return upload && idOf(upload)
+    const upload = [uploads[Number(id.slice(1)) - 1], ...uploads].find(upload => upload && nameOf(upload) === part)
+    id = upload && idOf(upload)
   }
-  const own = file.split('/')[1]!
-  const id = own.startsWith('n') ? await hiddenId(Number(own.slice(1))) : own
   const kept = id ? await ask(`file/${id}`) : undefined
   return kept?.url ? { url: kept.url, isPage: kept.external } : null
 }

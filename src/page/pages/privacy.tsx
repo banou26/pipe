@@ -1,4 +1,5 @@
 import { ASKED_BY_THE_BROWSER } from '../hosts.ts'
+import { Outward } from '../parts/act.tsx'
 import { useTitle } from '../title.ts'
 
 export const Privacy = () => {
@@ -23,7 +24,7 @@ export const Privacy = () => {
 
       <h2>Who is asked</h2>
       <p>
-        FKN asks the stores for what they show everybody, as <a href="https://fkn.app/privacy">its privacy policy</a> says. These sites are
+        FKN asks the stores for what they show everybody, as <Outward href="https://fkn.app/privacy">its privacy policy</Outward> says. These sites are
         asked by your own browser, for pictures, films, downloads and games that play here, and see your IP address:
       </p>
       <ul>

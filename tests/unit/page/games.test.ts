@@ -63,8 +63,9 @@ test('the big button plays what plays here, before it starts a store, downloads 
   expect(does([steam({ price: usd(0) })])).toEqual(['Play', 'steam://run/1'])
   expect(does([steam({ price: usd(5) })])).toEqual(['Buy', 'https://steam.test/1'])
   expect(does([listing({ isOwned: true, files: [windows, linux] })])).toEqual(['Download', 'linux'])
-  expect(does([listing({ isOwned: true, files: [windows] })])).toEqual(['Download', 'windows'])
-  expect(does([listing({ price: usd(0), files: [{ ...windows, isFree: true }] })])).toEqual(['Download', 'windows'])
+  expect(does([listing({ isOwned: true, files: [windows] })])).toEqual(['Download for Windows', 'windows'])
+  expect(does([listing({ price: usd(0), files: [{ ...windows, isFree: true }] })])).toEqual(['Download for Windows', 'windows'])
+  expect(does([listing({ isOwned: true, files: [file('any', [])] })])).toEqual(['Download', 'any'])
 })
 
 test('a file somebody cannot have, a patch or one without parts is never the game', () => {
@@ -84,10 +85,17 @@ test('a store page is opened for what it is for, and a game nobody can have has 
   expect(actionOf({ listings: [], stage: 'RELEASED' }, 'LINUX')).toBeUndefined()
 })
 
-test('the computer is told by its browser', () => {
+test('in a frame, which starts no program, the page of the store stands in for it', () => {
+  const steam = listing({ launcher: 'steam://run/1', url: 'https://steam.test/1', isOwned: true })
+  expect(actionOf({ listings: [steam], stage: 'RELEASED' }, 'LINUX')).toMatchObject({ label: 'Play', href: 'steam://run/1' })
+  expect(actionOf({ listings: [steam], stage: 'RELEASED' }, 'LINUX', true)).toMatchObject({ label: 'Open', href: 'https://steam.test/1' })
+})
+
+test('the computer is told by its browser, and a phone that runs nothing of a store is none', () => {
   expect([
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (X11; Linux x86_64)', 'Mozilla/5.0 (Linux; Android 10; K)',
-  ].map(userAgent => ownSystem({ userAgent }))).toEqual(['WINDOWS', 'MACOS', 'LINUX', 'ANDROID'])
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)',
+  ].map(userAgent => ownSystem({ userAgent }))).toEqual(['WINDOWS', 'MACOS', 'LINUX', 'ANDROID', undefined])
 })
 
 test('a library reads as people file it: no article first, numbers by their size', () => {
