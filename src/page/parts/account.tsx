@@ -28,7 +28,7 @@ export const getExtension = async () => {
  * which a browser opens for a press alone. Somebody who closed it is asked nothing more: only with the extension Pipe sees
  * without a further question whether they were done.
  */
-export const enter = async (origin: string, name: string) => {
+const enter = async (origin: string, name: string) => {
   const status = await signIn(origin)
   if (status === 'blocked') say('Your browser blocked the window')
   if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
@@ -90,7 +90,7 @@ export const DisconnectButton = ({ origin }: { origin: string }) => {
 export const Remedy = ({ origin, state, page }: { origin: string, state: AnswerState, page?: string }) => {
   const { nameOf, urlOf } = usePlaces()
   const account = useAccounts().find(account => account.origin === origin)
-  const visit = <Outward class="button" href={page ?? urlOf(origin)}>Open {nameOf(origin)}</Outward>
+  const visit = <Outward class="button" href={page ?? urlOf(origin)}>Open<span class="unseen"> {nameOf(origin)}</span></Outward>
   if (state === 'FAILED') return <p class="remedy"><span>No answer</span><button onClick={askAgain}>Retry</button></p>
   if (state === 'NEEDS_VISIT') return <p class="remedy"><span>Needs a visit</span>{visit}<button onClick={askAgain}>Retry</button></p>
   if (state === 'NEEDS_EXTENSION' && canAddExtension()) return <p class="remedy"><span>{page ? 'Files not shown' : 'No access'}</span><button onClick={getExtension}>Get the extension</button></p>

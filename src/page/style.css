@@ -61,7 +61,7 @@ button:disabled { color: var(--text-3); border-color: var(--line); background: n
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .quiet { color: var(--text-2); text-decoration: none; }
 .quiet:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.connect { height: 52px; padding: 0 20px; gap: 12px; font-size: 16px; }
+.connect { height: auto; min-height: 52px; padding: 8px 20px; gap: 12px; font-size: 16px; text-align: start; white-space: normal; }
 .search { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 6px; color: var(--text-2); }
 .search label { display: flex; flex: 1; align-items: center; gap: 10px; height: 100%; min-width: 0; }
 .search:focus-within { outline: 2px solid #fff; outline-offset: 1px; color: var(--text); }
@@ -128,7 +128,7 @@ button:disabled { color: var(--text-3); border-color: var(--line); background: n
 .tabs [aria-pressed="true"] { border-color: var(--text); }
 .tabs .dim { color: var(--text-3); }
 .tabs :focus-visible { outline-offset: -3px; }
-.notes li { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.notes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 52px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .notes span { color: var(--text-2); }
 .notes button:first-of-type { margin-left: auto; }
 .remedy { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 12px; color: var(--text-2); }
@@ -145,7 +145,7 @@ main > .buttons { padding: 28px 0; }
 .menu-items { inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-block; min-width: 200px; margin: 6px 0; padding: 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); color: inherit; }
 .menu-items > * { display: flex; align-items: center; justify-content: start; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 6px; text-decoration: none; white-space: nowrap; }
 .menu-items > :hover { background: var(--raised); }
-.toasts p { position: fixed; bottom: 24px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 20px; min-height: 52px; max-width: calc(100vw - 32px); padding: 7px 8px 7px 20px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); translate: -50%; }
+.toasts p { position: fixed; bottom: 24px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 20px; min-height: 52px; width: max-content; max-width: calc(100vw - 32px); padding: 7px 8px 7px 20px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); translate: -50%; }
 .toasts p:not(:has(button)) { padding-right: 20px; }
 html:has(dialog[open]) { overflow: hidden; }
 .dialog { width: min(560px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); color: inherit; }

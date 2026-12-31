@@ -111,6 +111,43 @@ for (const [what, address] of [['who is signed in', 'userData.json'], ['what the
   })
 }
 
+test.describe('on a small phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+  /** Where the longest line may end. */
+  const edge = 320 - 16
+
+  test('a toast has the whole width for its words', async ({ page }) => {
+    await openStores(page)
+    await keep(page, 'fake.extension')
+    await page.goto('/game/itch:pixel-works.pixel-1')
+    await expect(page.locator('.acts').getByRole('button', { name: 'Download' })).toBeVisible()
+    await page.route(url => url.pathname === '/own', look)
+    await page.locator('.acts').getByRole('button', { name: 'Download' }).click()
+    const toast = page.getByRole('status').locator('p')
+    await expect(toast).toHaveText('No file from itch.ioOpen')
+    expect((await toast.boundingBox())!.height).toBeLessThan(62)
+  })
+
+  test.describe('with FKN itself', () => {
+    test.use({ baseURL: REAL })
+
+    test('the buttons for the extension stay inside the window', async ({ page, context }) => {
+      const { state, fillIn } = await openFkn(context)
+      state.isChecked = true
+      await page.goto('/library')
+      const window = context.waitForEvent('page')
+      await page.getByRole('button', { name: 'Connect itch.io' }).click()
+      await fillIn(await window, 'https://itch.io/login', 'https://itch.io/my-feed')
+      await expect(page.getByRole('button', { name: 'Get the extension for itch.io' })).toBeVisible()
+      const ends = () => page.getByRole('button', { name: 'Get the extension' }).evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().right))
+      for (const end of await ends()) expect(end).toBeLessThanOrEqual(edge)
+      await page.getByRole('link', { name: 'Settings' }).click()
+      await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(2)
+      for (const end of await ends()) expect(end).toBeLessThanOrEqual(edge)
+    })
+  })
+})
+
 test.describe('on an iPhone, which can add no extension', () => {
   const { defaultBrowserType: _, ...iPhone } = devices['iPhone 15']
   test.use(iPhone)
