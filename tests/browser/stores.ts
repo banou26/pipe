@@ -10,7 +10,7 @@ const saved = (name: string) => JSON.parse(fixture(`gog/${name}.json`))
 type Offer = [now: number, full?: number]
 type Game = { id: number, title: string, maker: string, gog?: Offer, itch?: Offer, steam?: Offer }
 
-const many = (name: string, first: number, count: number, more: (index: number) => Partial<Game>): Game[] =>
+export const many = (name: string, first: number, count: number, more: (index: number) => Partial<Game>): Game[] =>
   Array.from({ length: count }, (_, index) => ({ id: first + index, title: `${name} ${index + 1}`, maker: `${name} Works`, ...more(index) }))
 
 /** One game that all stores have, one that two have, one with a film, then enough of two stores for a second page. */

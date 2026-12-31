@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
-import { DEAR, openStores } from './stores.ts'
+import { DEAR, many, openStores } from './stores.ts'
 
 const withExtension = (page: Page) => page.addInitScript(() => localStorage.setItem('fake.extension', 'yes'))
 const more = (page: Page) => page.getByRole('button', { name: 'More', exact: true })
@@ -191,6 +191,19 @@ test('a shelf stands where it was when one comes back, and one with room to spar
   await expect.poll(left).toBe(before)
 })
 
+test('no page is wider than its window', async ({ page }) => {
+  await openStores(page, { more: many('Bargain', 500, 30, () => ({ itch: [1, 2] })) })
+  const pages = { '/': 'Bargain 30', '/browse?price=on_sale': 'Bargain 30', '/game/gog:2': 'Requirements', '/library': 'Connect GOG', '/settings': 'Connect', '/privacy': 'Who is asked' }
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const [path, text] of Object.entries(pages)) {
+      await page.goto(path)
+      await expect(page.getByText(text, { exact: true }).first()).toBeAttached()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${width}`).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
 test('a long library is drawn as one goes down', async ({ page }) => {
   await openStores(page, { library: [1, 2, ...Array.from({ length: 60 }, (_, index) => 100 + index)] })
   await page.goto('/library')
@@ -223,6 +236,8 @@ for (const width of [768, 1440]) {
     const left = await page.locator('.store .buttons > *').first().evaluate(button => button.getBoundingClientRect().left)
     await expect(page.locator('.store .price').first()).toContainText('until Jan 5')
     expect(await right('.store .price')).toBeLessThanOrEqual(left)
+    const way = (await page.getByRole('button', { name: 'Get the extension' }).boundingBox())!
+    expect(way.x + way.width).toBeLessThan((await page.locator('.store .price').first().boundingBox())!.x)
 
     const end = await right('.store .buttons')
     await page.route(url => decodeURIComponent(url.href).includes('api.gog.com/products/2/prices'), route => route.fulfill({ status: 404, body: '' }))
