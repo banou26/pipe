@@ -206,24 +206,24 @@ test('Undo brings back a store that was separated, also the one the address name
   await expect(rowsOf(page)).toHaveCount(3)
 })
 
-for (const isSlow of [false, true]) {
-  test(`a game that stands in a shelf stays there, ${isSlow ? 'also when a slow store has it for the shelf above' : 'since a shelf waits for the one above'}`, async ({ page }) => {
-    // Lanterns is on sale at Steam, and stands in the shelf above once Steam has told what is popular.
-    const { release } = await openStores(page, { more: [DEAR, ...many('Deck', 500, 40, () => ({ steam: [9] }))], hold: /IStoreQueryService(?!.*price_filters)/ })
-    const moves = await watchShelves(page)
-    await page.goto('/')
-    const [popular, onSale] = ['Popular', 'On sale'].map(name => page.getByRole('region', { name })) as [Locator, Locator]
-    await expect(popular.getByRole('link', { name: 'Moon Garden' })).toBeVisible()
-    await expect(onSale.locator('.cell-empty')).toHaveCount(8)
-    if (isSlow) await expect(onSale.getByRole('link', { name: 'Lanterns' })).toBeVisible()
-    release()
-    await expect(popular.getByRole('link', { name: 'Lanterns' })).toBeVisible()
-    await expect(onSale.locator('.cell-title').filter({ hasText: /^(Dear Game|Lanterns)$/ })).toHaveCount(isSlow ? 2 : 1)
-    await expect(onSale.locator('.cell')).toHaveCount(isSlow ? 2 : 1)
-    await expect(page.locator('.cell-empty')).toHaveCount(0)
-    expect(moves).toEqual([])
-  })
-}
+test('a slow store holds up no shelf, moves no game and brings none twice', async ({ page }) => {
+  // What is popular at Steam is on sale there too, and Steam is slow to say what is popular.
+  const bargains = (['gog', 'itch', 'steam'] as const).flatMap((store, index) => many(`Bargain at ${store}`, 500 + 100 * index, 30, () => ({ [store]: [1, 2] })))
+  const { release } = await openStores(page, { more: bargains, hold: /IStoreQueryService(?!.*price_filters)/ })
+  const moves = await watchShelves(page)
+  await page.goto('/')
+  const [popular, onSale] = ['Popular', 'On sale'].map(name => page.getByRole('region', { name })) as [Locator, Locator]
+  await expect(popular.getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+  await expect(onSale.getByRole('link', { name: 'Bargain at itch 1', exact: false }).first()).toBeVisible()
+  await expect(popular.locator('.cell-empty')).toHaveCount(12)
+  release()
+  await expect(popular.getByRole('link', { name: 'Lanterns' })).toBeVisible()
+  await expect(page.locator('.cell-empty')).toHaveCount(0)
+  const games = await page.locator('.shelf .cell').evaluateAll(cells => cells.map(cell => cell.getAttribute('href')))
+  expect(games).toEqual([...new Set(games)])
+  // The shelves below run out of made-up games.
+  expect(moves.filter(move => /^(Popular|On sale) /.test(move))).toEqual([])
+})
 
 test('a shelf that no store fills says so, and fills when they are asked again', async ({ page }) => {
   await openStores(page)
@@ -370,7 +370,7 @@ test('the library shows the games of one store alone, and a page the needs of on
 
 test('no page is wider than its window', async ({ page }) => {
   await openStores(page, { more: many('Bargain', 500, 30, () => ({ itch: [1, 2] })) })
-  const pages = { '/': 'Bargain 30', '/browse?price=on_sale': 'Bargain 30', '/game/gog:2': 'Requirements', '/library': 'Connect GOG', '/settings': 'Connect', '/privacy': 'Who is asked' }
+  const pages = { '/': 'Bargain 12', '/browse?price=on_sale': 'Bargain 30', '/game/gog:2': 'Requirements', '/library': 'Connect GOG', '/settings': 'Connect', '/privacy': 'Who is asked' }
   for (const [path, text] of Object.entries(pages)) {
     await page.goto(path)
     await expect(page.getByText(text, { exact: true }).first()).toBeAttached()

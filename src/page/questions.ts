@@ -11,8 +11,10 @@ export const CARD = gql(`fragment Card on Game {
 export const PLACES = gql(`query Places { origins { id name url isStore } genres { id name } }`)
 
 export const GAME_PAGE = gql(`subscription GamePage($input: GamePageInput!) {
-  gamePage(input: $input) { games { ...Card } hasMore isReady sources { origin state } }
+  gamePage(input: $input) { games { ...Card } hasMore sources { origin state } }
 }`)
+
+export const SHELVES = gql(`subscription Shelves($inputs: [GamePageInput!]!) { shelves(inputs: $inputs) { games { ...Card } sources { origin state } } }`)
 
 export const LIBRARY = gql(`subscription Library { library { games { ...Card } sources { origin state } } }`)
 

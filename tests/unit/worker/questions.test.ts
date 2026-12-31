@@ -1,11 +1,11 @@
-import type { GamePage } from '../../../src/generated/schema/types.generated.ts'
+import type { Shelf } from '../../../src/generated/schema/types.generated.ts'
 import type { GamePageQuestion, GameRow, Source } from '../../../src/sources/types.ts'
 import type { Choices } from '../../../src/worker/store.ts'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { refusal } from '../../../src/sources/types.ts'
-import { createQuestions, HOLD_MS, PAGE_SIZE } from '../../../src/worker/questions.ts'
+import { createQuestions, HOLD_MS, PAGE_SIZE, SHELF_SIZE } from '../../../src/worker/questions.ts'
 import { createStore } from '../../../src/worker/store.ts'
 
 const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
@@ -32,6 +32,17 @@ const shop = (id: string, pages: string[][], ms = 10) => source(id, {
   },
 })
 
+/** A store with a list of what is popular and one of what is on sale, each answering after its own time or failing then. */
+const market = (id: string, popular: [titles: string[] | Error, ms: number], onSale: [titles: string[] | Error, ms: number]) => source(id, {
+  gamePage: async ({ price }: GamePageQuestion) => {
+    const [titles, ms] = price ? onSale : popular
+    await wait(ms)
+    if (titles instanceof Error) throw titles
+    return { games: titles.map(title => row(`${id}:${title.toLowerCase()}`, title)), hasMore: true }
+  },
+})
+const SHELVES = [{ sort: 'POPULAR' }, { price: 'ON_SALE' }] as const
+
 const setup = (sources: Source[]) => {
   const choices = { joined: [] as string[][], apart: [] as [string, string][], follows: new Set<string>(), hides: new Set<string>() } satisfies Choices
   const store = createStore(sources, () => choices)
@@ -46,7 +57,7 @@ const setup = (sources: Source[]) => {
 }
 
 /** The titles of a list in their places, `_` for one still kept. */
-const titles = ({ games }: GamePage) => games.map(game => game?.title ?? '_')
+const titles = ({ games }: Pick<Shelf, 'games'>) => games.map(game => game?.title ?? '_')
 
 /** Every answer given within `ms`. */
 const within = async <Answer>(ms: number, answers: AsyncIterable<Answer>) => {
@@ -124,7 +135,6 @@ test('a list takes one game of each store in turn, with a game in both once', as
   const { questions, abort } = setup([shop('gog', [['One', 'Shared', 'Three']]), shop('itch', [['Uno', 'Dos', 'Tres', 'Shared']], 50)])
   const answers = await within(400, questions.gamePage({}, abort.signal))
   expect(titles(answers.at(-1)!)).toEqual(['One', 'Uno', 'Shared', 'Dos', 'Three', 'Tres'])
-  expect(answers.at(-1)!.isReady).toBe(true)
   expect(answers.at(-1)!.games[2]!.listings.map(({ uri }) => uri)).toEqual(['gog:shared', 'itch:shared'])
   expect(answers.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'ANSWERED' }])
 })
@@ -142,19 +152,50 @@ test('a game that a second store brings too stays where it stands, and stands th
   for (const titles of alone) expect(['_', 'Shared']).toContain(titles[0])
 })
 
-test('a shelf keeps the places of a store that is still out, so that nothing moves when it answers', async () => {
+test('a list keeps the places of a store that is still out, so that nothing moves when it answers', async () => {
   const { questions, abort } = setup([shop('gog', [['One', 'Two']]), shop('itch', [['Uno', 'Dos']], 5_000)])
   const given = await within(200, questions.gamePage({}, abort.signal))
   expect(titles(given[0]!)).toEqual(Array(2 * PAGE_SIZE).fill('_'))
   expect(titles(given.at(-1)!).slice(0, 5)).toEqual(['One', '_', 'Two', '_', '_'])
   expect(given.at(-1)!.games).toHaveLength(2 + PAGE_SIZE)
   expect(given.at(-1)!.sources).toEqual([{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'PENDING' }])
-  // A store has some time to answer, and what is shown by then is as good as whole.
-  expect(given.at(-1)!.isReady).toBe(false)
-  await vi.advanceTimersByTimeAsync(HOLD_MS)
-  expect(given.at(-1)).toMatchObject({ isReady: true, sources: [{ state: 'ANSWERED' }, { state: 'PENDING' }] })
   await vi.advanceTimersByTimeAsync(5_000)
   expect(titles(given.at(-1)!)).toEqual(['One', 'Uno', 'Two', 'Dos'])
+})
+
+test('a store has a game on the first shelf it has it for, also when the list of the second one comes first', async () => {
+  const { questions, abort } = setup([market('gog', [['One', 'Two'], 300], [['One', 'Three'], 10])])
+  const given = (await within(1_000, questions.shelves(SHELVES, abort.signal))).map(shelves => shelves.map(titles))
+  expect(given.at(-1)).toEqual([['One', 'Two'], ['Three']])
+  for (const [, onSale] of given) expect(onSale).not.toContain('One')
+})
+
+test('a game that stands on a shelf stays there when a slower store has it for another one, also for whoever comes back', async () => {
+  const { questions, abort } = setup([market('gog', [['Shared', 'One'], 300], [['Two'], 300]), market('steam', [['Eins'], 100], [['Shared', 'Zwei'], 100])])
+  const given = (await within(1_000, questions.shelves(SHELVES, abort.signal))).map(shelves => shelves.map(titles))
+  expect(given.at(-1)).toEqual([['One', 'Eins'], ['Two', 'Shared', 'Zwei']])
+  const places = given.flatMap(shelves => shelves.map(titles => titles.indexOf('Shared')))
+  expect(new Set(places)).toEqual(new Set([-1, 1]))
+  for (const again of await within(1_000, questions.shelves(SHELVES, abort.signal))) expect(again.map(titles)).toEqual(given.at(-1))
+})
+
+test('each store has its places on a shelf, and no shelf waits for a slow one', async () => {
+  const many = (name: string) => Array.from({ length: PAGE_SIZE }, (_, index) => `${name} ${index}`)
+  const { questions, abort } = setup([market('gog', [many('One'), 5_000], [many('Two'), 5_000]), market('steam', [many('Eins'), 100], [['Zwei'], 100])])
+  const given = await within(300, questions.shelves(SHELVES, abort.signal))
+  expect(given[0]!.map(titles)).toEqual(SHELVES.map(() => Array(2 * SHELF_SIZE).fill('_')))
+  const [popular, onSale] = given.at(-1)!.map(titles)
+  expect([popular!.length, popular!.slice(0, 4)]).toEqual([2 * SHELF_SIZE, ['_', 'Eins 0', '_', 'Eins 1']])
+  expect([onSale!.length, onSale!.slice(0, 3)]).toEqual([SHELF_SIZE + 1, ['_', 'Zwei', '_']])
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(titles(given.at(-1)![0]!).slice(0, 4)).toEqual(['One 0', 'Eins 0', 'One 1', 'Eins 1'])
+})
+
+test('a store that fails for one shelf still fills the next', async () => {
+  const { questions, abort } = setup([market('gog', [Error('down'), 100], [['One'], 10])])
+  const given = await within(1_000, questions.shelves(SHELVES, abort.signal))
+  expect(given.at(-1)!.map(titles)).toEqual([[], ['One']])
+  expect(given.at(-1)!.map(({ sources }) => sources)).toEqual([[{ origin: 'gog', state: 'FAILED' }], [{ origin: 'gog', state: 'ANSWERED' }]])
 })
 
 test('a search waits for its stores a moment, and what comes after that goes behind what was shown', async () => {

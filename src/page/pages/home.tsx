@@ -1,17 +1,15 @@
 import type { GamePageInput } from '../../generated/graphql.ts'
 
-import { useState } from 'preact/hooks'
-
 import { readChoices } from '../choices.ts'
 import { SORTS } from '../games.ts'
 import { useLive } from '../live.ts'
 import { ConnectStores, useAccounts } from '../parts/account.tsx'
 import { EmptyCell, GameCell } from '../parts/cell.tsx'
 import { PLACES, Shelf, StoreShelf } from '../parts/shelf.tsx'
-import { LIBRARY } from '../questions.ts'
+import { LIBRARY, SHELVES } from '../questions.ts'
 import { useTitle } from '../title.ts'
 
-const SHELVES: { title: string, href: string, input: GamePageInput }[] = [
+const LISTS: { title: string, href: string, input: GamePageInput }[] = [
   { title: 'Popular', href: '/browse', input: { sort: 'POPULAR' } },
   { title: 'On sale', href: '/browse?price=on_sale', input: { sort: 'POPULAR', price: 'ON_SALE' } },
   { title: 'New', href: '/browse?sort=new', input: { sort: 'NEW' } },
@@ -42,16 +40,12 @@ const YourGames = () => {
 
 export const Home = () => {
   useTitle()
-  /** What stands in each shelf, from the first one on. */
-  const [set, setSet] = useState<string[][]>([])
+  const { data } = useLive(SHELVES, { inputs: LISTS.map(({ input }) => input) })
   return (
     <main>
       <h1 class="unseen">Home</h1>
       <YourGames />
-      {SHELVES.map((shelf, index) => (
-        <StoreShelf key={shelf.title} {...shelf} above={set.length < index ? undefined : set.slice(0, index).flat()}
-          onSet={uris => setSet(set => set.length > index ? set : [...set, uris])} />
-      ))}
+      {LISTS.map(({ title, href }, index) => <StoreShelf key={title} title={title} href={href} shelf={data?.shelves[index]} />)}
     </main>
   )
 }

@@ -95,6 +95,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     Subscription: {
       game: live(({ uri }: { uri: string }, signal) => questions.game(uri, signal)),
       gamePage: live(({ input }: { input: Parameters<typeof questions.gamePage>[0] }, signal) => questions.gamePage(input, signal)),
+      shelves: live(({ inputs }: { inputs: Parameters<typeof questions.shelves>[0] }, signal) => questions.shelves(inputs, signal)),
       library: live((_args, signal) => library(signal)),
       accounts: live((_args, signal) => liveAnswers(wake => ({ read: accounts.all, close: accounts.onChange(wake) }), { signal })),
     },

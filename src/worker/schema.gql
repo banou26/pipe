@@ -272,8 +272,13 @@ type GamePage {
   games: [Game]!
   """Whether a source has a further page."""
   hasMore: Boolean!
-  """Whether every source has answered or had the time for it."""
-  isReady: Boolean!
+  sources: [SourceAnswer!]!
+}
+
+"""One of the shelves of a page."""
+type Shelf {
+  """Up to 12 of each store. Null at the place of a game whose store is still to answer, so that nothing moves when it does."""
+  games: [Game]!
   sources: [SourceAnswer!]!
 }
 
@@ -327,6 +332,8 @@ type Query {
 type Subscription {
   game(uri: String!): GameAnswer!
   gamePage(input: GamePageInput!): GamePage!
+  """The first games of several lists that stand on one page. No game is on two of them."""
+  shelves(inputs: [GamePageInput!]!): [Shelf!]!
   library: Library!
   accounts: [Account!]!
 }
