@@ -5,7 +5,7 @@ import { createSessions } from '../../../src/page/sessions.ts'
 const NO = Error('Not now')
 const { extension, cloud } = vi.hoisted(() => ({
   extension: { isExtensionExposed: vi.fn<() => boolean>(), fetch: vi.fn<() => Promise<Response>>(), attachFrame: vi.fn<() => Promise<object>>() },
-  cloud: { attachFrame: vi.fn<() => Promise<object>>() },
+  cloud: { attachFrame: vi.fn<(options: { cookies: string, blank?: object }) => Promise<object>>() },
 }))
 vi.mock('@fkn/lib/cloud/frame', () => cloud)
 vi.mock('@fkn/lib/cloud/fetch', () => ({ fetch: undefined }))
@@ -91,6 +91,33 @@ test('a store is given up when the hidden page does not come within half a minut
   const leaving = watch(sessions.signOut('store'))
   await vi.advanceTimersByTimeAsync(30_000)
   expect(leaving.error).toMatchObject({ message: 'FKN did not answer' })
+})
+
+test('the window of a sign-in, the hidden page and a sign-out use the same cookies', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  cloud.attachFrame.mockReset().mockRejectedValue(Error('enough'))
+  const sessions = open()
+  for (const start of [() => sessions.signIn('store'), () => sessions.accountFetch('store', `${STORE}/me`), () => sessions.signOut('store')]) {
+    cloud.attachFrame.mockClear()
+    void watch<unknown>(start())
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(cloud.attachFrame.mock.calls.map(([{ cookies }]) => cookies)).toEqual(['synced'])
+  }
+})
+
+test('after a sign-in a new hidden page asks, since an older one has not the cookies of the window', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  cloud.attachFrame.mockReset().mockImplementation(async ({ blank }) => {
+    if (!blank) throw Error('enough')
+    return { requestPermissions: async () => [{ allow: true }], evaluate: async () => ({ status: 200, isCheck: false, type: 'application/json', text: '{}' }) }
+  })
+  const sessions = open()
+  const hidden = () => cloud.attachFrame.mock.calls.filter(([{ blank }]) => blank).length
+  const ask = async () => { void watch(sessions.accountFetch('store', `${STORE}/me`)); await vi.advanceTimersByTimeAsync(0); return hidden() }
+  expect([await ask(), await ask()]).toEqual([1, 1])
+  void watch(sessions.signIn('store'))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(await ask()).toBe(2)
 })
 
 test('somebody may take their time over the card of FKN', async () => {

@@ -78,6 +78,21 @@ test('a game bought at itch.io is had on its page there, beside Pipe', async ({ 
   await expect(await beside).toHaveURL(celeste)
 })
 
+test('a file is asked for once at a time, and a store that fails at it is named', async ({ page }) => {
+  await openStores(page)
+  await page.addInitScript(() => localStorage.setItem('fake.extension', 'yes'))
+  const held = Promise.withResolvers<void>()
+  await page.route(url => url.pathname === '/own' && decodeURIComponent(url.search).includes('/file/'), async route => { await held.promise; return route.fulfill({ status: 500, body: 'down' }) })
+  await page.goto('/game/itch:pixel-works.pixel-1')
+  await page.getByRole('button', { name: 'Files' }).click()
+  const button = page.locator('.file').filter({ hasText: 'Linux' }).getByRole('button', { name: 'Download' })
+  await button.click()
+  await expect(button).toBeDisabled()
+  held.resolve()
+  await expect(page.getByRole('status')).toHaveText('No answer from itch.io')
+  await expect(button).toBeEnabled()
+})
+
 test('an address that came too late for the press waits for another one', async ({ page, context }) => {
   const { release } = await openStores(page, { hold: /\/file\/5829966/ })
   await context.route('https://drive.test/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Drive</title>' }))
