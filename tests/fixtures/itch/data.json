@@ -1,0 +1,225 @@
+{
+ "celeste": {
+  "links": {
+   "community": "https://maddymakesgamesinc.itch.io/celeste/community",
+   "self": "https://maddymakesgamesinc.itch.io/celeste",
+   "devlog": "https://maddymakesgamesinc.itch.io/celeste/devlog"
+  },
+  "id": 216996,
+  "title": "Celeste",
+  "tags": [
+   "celeste",
+   "fna",
+   "miniboss"
+  ],
+  "cover_image": "https://img.itch.zone/aW1hZ2UvMjE2OTk2LzEwMjQyNTUucG5n/315x250%23c/BFXDdz.png",
+  "screenshots": [
+   "https://img.itch.zone/aW1hZ2UvMjE2OTk2LzEwMjQyODAucG5n/347x500/V9e%2By1.png",
+   "https://img.itch.zone/aW1hZ2UvMjE2OTk2LzEwMjQyNzkucG5n/347x500/jCHA%2Fq.png"
+  ],
+  "authors": [
+   {
+    "name": "Maddy Makes Games",
+    "url": "https://maddymakesgamesinc.itch.io"
+   }
+  ],
+  "price": "$19.99"
+ },
+ "our-life": {
+  "links": {
+   "comments": "https://gbpatch.itch.io/our-life/comments",
+   "devlog": "https://gbpatch.itch.io/our-life/devlog",
+   "self": "https://gbpatch.itch.io/our-life"
+  },
+  "authors": [
+   {
+    "name": "GBPatch",
+    "url": "https://gbpatch.itch.io"
+   }
+  ],
+  "tags": [
+   "amare",
+   "comedy",
+   "dating-sim"
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzcwMTIxNDMucG5n/315x250%23c/BalGQb.png",
+  "screenshots": [
+   "https://img.itch.zone/aW1hZ2UvNDM0NTU0LzI5OTI4ODYuanBn/347x500/7HqrvV.jpg",
+   "https://img.itch.zone/aW1hZ2UvNDM0NTU0LzQ2MTI0ODIuanBn/347x500/OIeAbH.jpg"
+  ],
+  "id": 434554,
+  "title": "\u200bOur Life: Beginnings & Always"
+ },
+ "a-short-hike": {
+  "cover_image": "https://img.itch.zone/aW1nLzIyNDgzNjgucG5n/315x250%23c/pCHU15.png",
+  "links": {
+   "self": "https://adamgryu.itch.io/a-short-hike",
+   "community": "https://adamgryu.itch.io/a-short-hike/community",
+   "devlog": "https://adamgryu.itch.io/a-short-hike/devlog"
+  },
+  "tags": [
+   "3d",
+   "adventure",
+   "atmospheric"
+  ],
+  "id": 424895,
+  "title": "A Short Hike",
+  "authors": [
+   {
+    "name": "adamgryu",
+    "url": "https://adamgryu.itch.io"
+   }
+  ],
+  "original_price": "$7.99",
+  "screenshots": [
+   "https://img.itch.zone/aW1hZ2UvNDI0ODk1LzIyNjQzODMuZ2lm/original/GYUdXi.gif",
+   "https://img.itch.zone/aW1hZ2UvNDI0ODk1LzIyMDgwMDMuZ2lm/original/UQr4GT.gif"
+  ],
+  "sale": {
+   "rate": 45,
+   "title": "Winter Sale 2026",
+   "end_date": "2027-01-05 18:00:00",
+   "id": 241746
+  },
+  "price": "$4.39"
+ },
+ "funkin": {
+  "screenshots": [
+   "https://img.itch.zone/aW1hZ2UvNzkyNzc4LzQ1MjMzNTkucG5n/347x500/CKJkZ0.png",
+   "https://img.itch.zone/aW1hZ2UvNzkyNzc4LzQ1MjMzNjEucG5n/347x500/ybc2qC.png"
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzQ1MjMxODcuZ2lm/original/5%2BUV5L.gif",
+  "title": "Friday Night Funkin'",
+  "tags": [
+   "2d",
+   "funny",
+   "indie"
+  ],
+  "price": "$0.00",
+  "id": 792778,
+  "links": {
+   "self": "https://ninja-muffin24.itch.io/funkin"
+  },
+  "authors": [
+   {
+    "name": "ninjamuffin99",
+    "url": "https://ninja-muffin24.itch.io"
+   },
+   {
+    "name": "PhantomArcade",
+    "url": "https://phantomarcade.itch.io"
+   },
+   {
+    "name": "The Funkin' Crew, Inc.",
+    "url": "https://funkin.itch.io"
+   }
+  ],
+  "suggested_price": "$5.00"
+ },
+ "a-date-with-death": {
+  "price": "$0.00",
+  "sale": {
+   "rate": 50,
+   "id": 236958,
+   "end_date": "2027-01-05 18:00:00",
+   "title": "A Date with Death - Winter Sale 2026"
+  },
+  "title": "A Date with Death",
+  "original_price": "$0.00",
+  "authors": [
+   {
+    "name": "Two and a Half Studios",
+    "url": "https://twoandahalfstudios.itch.io"
+   }
+  ],
+  "rewards": {},
+  "tags": [
+   "amare",
+   "chat-sim",
+   "chat-simulator"
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzEzMjI3MDAyLnBuZw==/315x250%23c/kVaU3H.png",
+  "screenshots": [
+   "https://img.itch.zone/aW1hZ2UvMjA3NzEwNi8xMzIyNzAyMC5wbmc=/347x500/EOkwMo.png",
+   "https://img.itch.zone/aW1hZ2UvMjA3NzEwNi8xMzU3NDY0NC5wbmc=/347x500/2o49vX.png"
+  ],
+  "id": 2077106,
+  "suggested_price": "$3.00",
+  "links": {
+   "comments": "https://twoandahalfstudios.itch.io/a-date-with-death/comments",
+   "self": "https://twoandahalfstudios.itch.io/a-date-with-death",
+   "devlog": "https://twoandahalfstudios.itch.io/a-date-with-death/devlog"
+  }
+ },
+ "ragbox": {
+  "original_price": "6.00\u20ac",
+  "authors": [
+   {
+    "name": "v e r t i i s",
+    "url": "https://v-e-r-t-i-i-s.itch.io"
+   }
+  ],
+  "screenshots": [
+   "https://img.itch.zone/aW1hZ2UvMjczOTIzNy8zMTcwMTk3MS5wbmc=/347x500/nQr8lw.png",
+   "https://img.itch.zone/aW1hZ2UvMjczOTIzNy8yODQzMjEwNS5wbmc=/347x500/LLcI3R.png"
+  ],
+  "cover_image": "https://img.itch.zone/aW1nLzM1MTY2MTQ5LnBuZw==/315x250%23c/QVFKpk.png",
+  "tags": [
+   "3d",
+   "action",
+   "euphoria"
+  ],
+  "price": "5.40\u20ac",
+  "sale": {
+   "rate": 10,
+   "title": "Winter Sale 2026",
+   "end_date": "2027-01-05 18:00:00",
+   "id": 233125
+  },
+  "id": 2739237,
+  "title": "RagBox",
+  "links": {
+   "self": "https://v-e-r-t-i-i-s.itch.io/ragbox",
+   "devlog": "https://v-e-r-t-i-i-s.itch.io/ragbox/devlog",
+   "comments": "https://v-e-r-t-i-i-s.itch.io/ragbox/comments"
+  }
+ },
+ "tavern-master-russian": {
+  "cover_image": "",
+  "links": {
+   "self": "https://lukaglavonjic.itch.io/tavern-master-russian",
+   "comments": "https://lukaglavonjic.itch.io/tavern-master-russian/comments"
+  },
+  "tags": [],
+  "suggested_price": "$2.00",
+  "authors": [
+   {
+    "name": "lukaglavonjic",
+    "url": "https://lukaglavonjic.itch.io"
+   }
+  ],
+  "screenshots": [],
+  "title": "Tavern Master Russian",
+  "id": 984686,
+  "price": "$0.00"
+ },
+ "taken-down": {
+  "price": "$28.99",
+  "tags": [
+   "visual-novel"
+  ],
+  "id": 1000001,
+  "links": {
+   "community": "https://maker.itch.io/taken-down/community",
+   "self": "https://maker.itch.io/taken-down"
+  },
+  "cover_image": "https://img.itch.zone/one/315x250%23c/two.png",
+  "title": "Taken Down",
+  "authors": [
+   {
+    "name": "Maker",
+    "url": "https://maker.itch.io"
+   }
+  ]
+ }
+}

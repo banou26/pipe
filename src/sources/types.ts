@@ -8,7 +8,7 @@ export type ListingRow = Pick<Listing, 'url'> & Unknown<Omit<Listing, '__typenam
 
 /**
  * What one source says about one game. A field it leaves out is unknown, and stays what an earlier answer said, so a list
- * may give little and the game's own page the rest.
+ * may give little and the game's own page the rest. A null takes an earlier answer back.
  */
 export type GameRow = Pick<Game, 'uri' | 'title'>
   & Unknown<Omit<Game, '__typename' | 'uri' | 'title' | 'listings' | 'isOwned' | 'isFollowed' | 'isHidden'>>
@@ -34,8 +34,12 @@ export type SourceContext = {
 
 export type GamePageQuestion = Omit<GamePageInput, 'pages' | 'origins'> & { page: number }
 
-/** Where a person signs in at a store, and a light page of it whose session answers `accountFetch`. */
-export type SignIn = { signInUrl: string, sessionUrl: string, domains: string[] }
+/**
+ * Where a person signs in at a store, and a light page of it whose session answers `accountFetch`. `domains` are all hosts a
+ * sign-in passes. `marker` finds, as CSS, what only somebody signed in sees there, for a store whose form stands at the same
+ * site as its session.
+ */
+export type SignIn = { signInUrl: string, sessionUrl: string, domains: string[], marker?: string }
 
 export type Source = {
   origin: Origin

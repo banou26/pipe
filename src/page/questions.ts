@@ -44,6 +44,6 @@ export const FOLLOW = gql(`mutation Follow($uri: String!, $on: Boolean!) { follo
 export const HIDE = gql(`mutation Hide($uri: String!, $on: Boolean!) { hide(uri: $uri, on: $on) }`)
 export const JOIN = gql(`mutation Join($uris: [String!]!) { join(uris: $uris) }`)
 export const SPLIT = gql(`mutation Split($uris: [String!]!) { split(uris: $uris) }`)
-export const DOWNLOAD = gql(`mutation Download($file: String!, $part: String!) { download(file: $file, part: $part) { url } }`)
+export const DOWNLOAD = gql(`mutation Download($file: String!, $part: String!) { download(file: $file, part: $part) { url isPage } }`)
 export const CONNECT = gql(`mutation Connect($origin: String!) { connect(origin: $origin) { origin state name isLinked } }`)
 export const DISCONNECT = gql(`mutation Disconnect($origin: String!) { disconnect(origin: $origin) }`)

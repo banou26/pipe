@@ -303,6 +303,8 @@ type Account {
 type Download {
   """Where the browser gets the file, good for a minute at least."""
   url: Url!
+  """The file is kept elsewhere, and this may be a page of that site."""
+  isPage: Boolean
 }
 
 type Genre {

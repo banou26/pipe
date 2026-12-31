@@ -29,6 +29,7 @@ export const DownloadButton = ({ origin, file, class: look }: { origin: string, 
         if (!download) return say(`${nameOf(origin)} gives no file`)
         const link = document.createElement('a')
         link.href = download.url
+        if (download.isPage) Object.assign(link, { target: '_blank', rel: 'noopener' }) // It would take the place of Pipe.
         link.click()
       }
     } catch (error) {
