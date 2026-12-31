@@ -39,7 +39,7 @@ const setup = (sources: Source[]) => {
   const signals: AbortSignal[] = []
   const questions = createQuestions({
     store,
-    sources: () => sources,
+    sources,
     contextOf: (_source, signal) => { signals.push(signal); return {} as never },
   })
   return { store, choices, abort, questions, signals }

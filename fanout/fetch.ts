@@ -1,3 +1,5 @@
+import { ASK_BOUND_MS } from './ask.ts'
+
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 /** The answers that mean "ask again". Not 500, which is as often the same refusal each time. */
@@ -59,7 +61,7 @@ export const withDirectFetch = (relay: Fetch, browser: Fetch, isDirect: (url: UR
 
 /**
  * Keeps what a GET answered for `keepMs`, and gives those who ask for the same address at once the same request. An asker
- * who leaves does not stop it for the others. A failure is not kept.
+ * who leaves does not stop it for the others. A failure is not kept, and a request that hangs no longer than an ask may.
  */
 export const withMemory = (fetch: Fetch, { keepMs = 10 * 60_000, most = 300 } = {}): Fetch => {
   const kept = new Map<string, { until: number, response: Promise<Response> }>()
@@ -72,9 +74,12 @@ export const withMemory = (fetch: Fetch, { keepMs = 10 * 60_000, most = 300 } = 
     let entry = kept.get(key)
     if (!entry || entry.until < Date.now()) {
       const response = fetch(input, asked)
-      const made = entry = { until: Date.now() + keepMs, response }
+      const made = entry = { until: Date.now() + ASK_BOUND_MS, response }
       const forget = () => { if (kept.get(key) === made) kept.delete(key) }
-      response.then(({ ok }) => { if (!ok) forget() }, forget)
+      response.then(({ ok }) => {
+        if (ok) made.until = Date.now() + keepMs
+        else forget()
+      }, forget)
       kept.delete(key)
       kept.set(key, made)
       if (kept.size > most) kept.delete(kept.keys().next().value!)

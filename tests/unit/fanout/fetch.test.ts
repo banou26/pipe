@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vite-plus/test'
 
-import { withBackoff, withDirectFetch, withMemory } from '../../../fanout/index.ts'
+import { ASK_BOUND_MS, withBackoff, withDirectFetch, withMemory } from '../../../fanout/index.ts'
 
 const answers = (...given: (Response | Error)[]) => vi.fn(async () => {
   const next = given.shift()
@@ -124,4 +124,22 @@ test('only so many answers are kept, the oldest go first', async () => {
   const fetch = withMemory(asked, { most: 2 })
   for (const path of ['1', '2', '3', '2', '3', '1']) await fetch(`https://a.test/${path}`)
   expect(asked.mock.calls.map(([url]) => (url as string).at(-1))).toEqual(['1', '2', '3', '1'])
+})
+
+test('a request that hangs is made anew once an ask would have given it up, and one that took long is kept from its answer on', async () => {
+  vi.useFakeTimers()
+  try {
+    const asked = vi.fn((): Promise<Response> => asked.mock.calls.length === 1 ? new Promise(() => {}) : new Promise(resolve => { setTimeout(resolve, ASK_BOUND_MS - 1, new Response('here')) }))
+    const fetch = withMemory(asked, { keepMs: 1_000 })
+    void fetch('https://a.test')
+    await vi.advanceTimersByTimeAsync(ASK_BOUND_MS + 1)
+    const second = fetch('https://a.test')
+    await vi.advanceTimersByTimeAsync(ASK_BOUND_MS)
+    expect(await (await second).text()).toBe('here')
+    await vi.advanceTimersByTimeAsync(900)
+    expect(await (await fetch('https://a.test')).text()).toBe('here')
+    expect(asked).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
 })

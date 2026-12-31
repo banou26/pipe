@@ -1,74 +1,33 @@
-export type Wakes = AsyncIterableIterator<void> & { wake: () => void }
-
 /**
- * Yields once for everything that called `wake` since the last yield, `batchMs()` after the first of it. It ends with `signal`, which
- * a generator waiting on it needs: a `return()` alone stays queued behind the wait.
+ * The answers of a live question. `open` starts it and tells how to read its answer: once now and again after every `wake`,
+ * `batchMs()` after the first of many, and each is given on only when it differs from the one before. Undefined is no answer
+ * yet. `close` runs once, when the asker leaves.
  */
-export const createWakes = (
-  subscribe: (wake: () => void) => () => void,
-  { signal, batchMs = () => 0 }: { signal?: AbortSignal, batchMs?: () => number } = {},
-): Wakes => {
-  let woken = false
-  let ended = false
+export async function* liveAnswers<Answer>(
+  open: (wake: () => void) => { read: () => Answer | undefined | Promise<Answer | undefined>, close: () => void },
+  { signal, batchMs = () => 0 }: { signal: AbortSignal, batchMs?: () => number },
+): AsyncGenerator<Answer> {
+  let woken = Promise.withResolvers<void>()
   let timer: ReturnType<typeof setTimeout> | undefined
-  let deliver: ((result: IteratorResult<void>) => void) | undefined
-
-  const settle = (done: boolean) => {
-    deliver?.({ value: undefined, done })
-    deliver = undefined
-  }
-  const fire = () => {
-    timer = undefined
-    if (deliver) settle(false)
-    else woken = true
-  }
-  const wake = () => {
-    if (!ended) timer ??= setTimeout(fire, batchMs())
-  }
-  const unsubscribe = subscribe(wake)
-  const end = () => {
-    if (ended) return
-    ended = true
-    clearTimeout(timer)
-    unsubscribe()
-    signal?.removeEventListener('abort', end)
-    settle(true)
-  }
-  signal?.addEventListener('abort', end)
-  if (signal?.aborted) end()
-
-  return {
-    next: () => {
-      if (ended) return Promise.resolve({ value: undefined, done: true })
-      if (!woken) return new Promise(resolve => { deliver = resolve })
-      woken = false
-      return Promise.resolve({ value: undefined, done: false })
-    },
-    return: () => {
-      end()
-      return Promise.resolve({ value: undefined, done: true })
-    },
-    [Symbol.asyncIterator]() { return this },
-    wake,
-  }
-}
-
-/**
- * The answers of a live question: `read()` now and after every wake, each only when it differs from the one before.
- * Undefined is no answer yet. `close` runs once, when the asker leaves or `wakes` ends.
- */
-export async function* liveAnswers<Answer>(wakes: Wakes, read: () => Answer | undefined, close: () => void): AsyncGenerator<Answer> {
+  const { read, close } = open(() => { timer ??= setTimeout(() => { timer = undefined; woken.resolve() }, batchMs()) })
+  // A `return()` alone stays queued behind the wait.
+  const leave = () => woken.resolve()
+  signal.addEventListener('abort', leave)
   try {
     let last: string | undefined
-    do {
-      const answer = read()
+    while (!signal.aborted) {
+      const answer = await read()
       const text = JSON.stringify(answer)
-      if (answer === undefined || text === last) continue
-      last = text
-      yield answer
-    } while (!(await wakes.next()).done)
+      if (answer !== undefined && text !== last) {
+        last = text
+        yield answer
+      }
+      await woken.promise
+      woken = Promise.withResolvers()
+    }
   } finally {
-    void wakes.return?.()
+    clearTimeout(timer)
+    signal.removeEventListener('abort', leave)
     close()
   }
 }

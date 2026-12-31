@@ -3,7 +3,7 @@ import type { GameRow, Source, SourceContext } from '../sources/types.ts'
 import type { Accounts } from './accounts.ts'
 import type { Store } from './store.ts'
 
-import { createBus, createWakes, liveAnswers } from '../../fanout/index.ts'
+import { createBus, liveAnswers } from '../../fanout/index.ts'
 import { failureOf } from './accounts.ts'
 
 /** How long news waits for more while a library is read. Each time costs the page the more, the more games there are. */
@@ -87,7 +87,7 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
   }
 
   const stateOf = (source: Source): AnswerState => {
-    const { state } = accounts.of(source.origin.id) ?? { state: 'SIGNED_OUT' }
+    const { state } = accounts.of(source.origin.id)!
     return state === 'SIGNED_IN' ? readings.get(source)!.state : state === 'CHECKING' ? 'PENDING' : state
   }
 
@@ -107,19 +107,21 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
     }
   }
 
-  return (signal: AbortSignal): AsyncGenerator<Library> => {
-    for (const source of sources) void askFollowed(source, signal)
-    // Whoever looks again gives a store that failed another try.
-    for (const source of linked()) if (/FAILED|NEEDS_EXTENSION/.test(stateOf(source))) void accounts.check(source.origin.id)
+  return (signal: AbortSignal) => {
     let count = 0
-    const wakes = createWakes(wake => {
+    return liveAnswers<Library>(wake => {
+      for (const source of sources) void askFollowed(source, signal)
+      // Whoever looks again gives a store that failed another try.
+      for (const source of linked()) if (/FAILED|NEEDS_EXTENSION/.test(stateOf(source))) void accounts.check(source.origin.id)
       const stops = [store.onChange(wake), accounts.onChange(wake), bus.listen('changed', wake)]
-      return () => { for (const stop of stops) stop() }
+      return {
+        read: () => {
+          const games = store.games().filter(({ isOwned, isFollowed, isHidden }) => isOwned || isFollowed || isHidden)
+          count = games.length
+          return { games, sources: linked().map(source => ({ origin: source.origin.id, state: stateOf(source) })) }
+        },
+        close: () => { for (const stop of stops) stop() },
+      }
     }, { signal, batchMs: () => batchMs(count) })
-    return liveAnswers(wakes, () => {
-      const games = store.games().filter(({ isOwned, isFollowed, isHidden }) => isOwned || isFollowed || isHidden)
-      count = games.length
-      return { games, sources: linked().map(source => ({ origin: source.origin.id, state: stateOf(source) })) }
-    }, () => {})
   }
 }

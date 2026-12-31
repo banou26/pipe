@@ -7,7 +7,7 @@ import type { LibraryCopies } from './library.ts'
 
 import { createSchema, createYoga } from 'graphql-yoga'
 
-import { createWakes, liveAnswers, withBackoff, withDirectFetch, withMemory } from '../../fanout/index.ts'
+import { liveAnswers, withBackoff, withDirectFetch, withMemory } from '../../fanout/index.ts'
 import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
 import { GENRES } from '../sources/genres.ts'
 import { createAccounts } from './accounts.ts'
@@ -55,7 +55,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
   let knownIds: KnownIds = () => []
   const store = createStore(sources, () => choices, id => knownIds(id))
   const accounts = createAccounts(sources, contextOf, page.keepSession)
-  const questions = createQuestions({ store, sources: () => sources, contextOf })
+  const questions = createQuestions({ store, sources, contextOf })
   const library = createLibrary({ sources, accounts, store, contextOf, copies })
 
   const take = (next: Kept) => {
@@ -96,7 +96,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
       game: live(({ uri }: { uri: string }, signal) => questions.game(uri, signal)),
       gamePage: live(({ input }: { input: Parameters<typeof questions.gamePage>[0] }, signal) => questions.gamePage(input, signal)),
       library: live((_args, signal) => library(signal)),
-      accounts: live((_args, signal) => liveAnswers(createWakes(accounts.onChange, { signal }), accounts.all, () => {})),
+      accounts: live((_args, signal) => liveAnswers(wake => ({ read: accounts.all, close: accounts.onChange(wake) }), { signal })),
     },
     Mutation: {
       follow: (_parent, { uri, on }) => choose(mark(kept, 'follow', store.entries(uri), on)),

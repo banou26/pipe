@@ -2,127 +2,71 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { ASK_BOUND_MS, openFanout } from '../../../fanout/index.ts'
 
-/** A place whose answers the test gives by hand. */
-const place = () => {
-  const queue: (IteratorResult<string> | Error)[] = []
-  let wake = () => {}
-  const push = (next: IteratorResult<string> | Error) => { queue.push(next); wake() }
-  let signal: AbortSignal | undefined
-  const answers = async function* (given: AbortSignal) {
-    signal = given
-    for (;;) {
-      while (!queue.length) await new Promise<void>(resolve => { wake = resolve })
-      const next = queue.shift()!
-      if (next instanceof Error) throw next
-      if (next.done) return
-      yield next.value
-    }
-  }
-  return {
-    answers,
-    answer: (value: string) => push({ value, done: false }),
-    end: () => push({ value: undefined, done: true }),
-    fail: (error: Error) => push(error),
-    left: () => signal?.aborted,
-  }
-}
-
 const open = () => {
-  const answers: [string, string][] = []
   const onState = vi.fn()
-  const fanout = openFanout<string>({ onAnswer: (key, answer) => { answers.push([key, answer]) }, onState })
-  return { fanout, answers, onState, state: (key: string) => fanout.states().find(([asked]) => asked === key)?.[1] }
+  const fanout = openFanout(onState)
+  /** Asks a place that ends when the test says so. */
+  const ask = (key: string) => {
+    const { promise, resolve, reject } = Promise.withResolvers<void>()
+    const work = vi.fn((_signal: AbortSignal) => promise)
+    void fanout.ask(key, work)
+    return { end: resolve, fail: reject, work }
+  }
+  return { fanout, onState, ask, state: (key: string) => fanout.states.get(key) }
 }
-
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
-test('answers arrive one by one, and the question settles with the last place', async () => {
-  const { fanout, answers, state } = open()
-  const [first, second] = [place(), place()]
-  fanout.ask('first', first.answers)
-  fanout.ask('second', second.answers)
-  second.answer('only')
+test('the question settles with the last place, and one that throws takes nothing from the others', async () => {
+  const { fanout, ask, state } = open()
+  const [first, second] = [ask('first'), ask('second')]
+  void fanout.ask('broken', async () => { throw Error('broken') })
   second.end()
-  first.answer('early')
   await flush()
-  expect(answers).toEqual([['second', 'only'], ['first', 'early']])
-  expect(state('second')).toMatchObject({ state: 'answered' })
+  expect([state('first'), state('second'), state('broken')]).toMatchObject([{ state: 'pending' }, { state: 'answered' }, { state: 'failed', error: { message: 'broken' } }])
   expect(fanout.settled()).toBe(false)
-  first.answer('final')
-  first.end()
+  first.fail(Error('gone'))
   await flush()
-  expect(answers.at(-1)).toEqual(['first', 'final'])
+  expect(state('first')).toMatchObject({ state: 'failed', error: { message: 'gone' } })
   expect(fanout.settled()).toBe(true)
 })
 
-test('a place that throws, at once or later, takes nothing from the others', async () => {
-  const { fanout, answers, state } = open()
-  const [late, good] = [place(), place()]
-  fanout.ask('broken', () => { throw Error('broken') })
-  fanout.ask('late', late.answers)
-  fanout.ask('good', good.answers)
-  late.answer('something')
-  late.fail(Error('gone'))
-  good.answer('fine')
-  good.end()
-  await flush()
-  expect(answers).toEqual([['late', 'something'], ['good', 'fine']])
-  expect(state('broken')).toMatchObject({ state: 'failed', error: { message: 'broken' } })
-  expect(state('late')).toMatchObject({ state: 'failed', error: { message: 'gone' } })
-  expect(state('good')).toMatchObject({ state: 'answered' })
-})
-
 test('a place that never ends holds nobody longer than its bound, and may still answer', async () => {
-  const { fanout, answers, state } = open()
-  const silent = place()
-  fanout.ask('silent', silent.answers)
+  const { fanout, ask, state } = open()
+  const silent = ask('silent')
   await vi.advanceTimersByTimeAsync(ASK_BOUND_MS - 1)
   expect(fanout.settled()).toBe(false)
   await vi.advanceTimersByTimeAsync(1)
   expect(state('silent')).toMatchObject({ state: 'failed', error: { name: 'TimeoutError' } })
-  silent.answer('at last')
   silent.end()
   await flush()
-  expect(answers).toEqual([['silent', 'at last']])
+  expect(state('silent')).toMatchObject({ state: 'answered' })
+  await vi.advanceTimersByTimeAsync(ASK_BOUND_MS)
   expect(state('silent')).toMatchObject({ state: 'answered' })
 })
 
-test('a place asked again is asked in the stead of the first time', async () => {
-  const { fanout, answers, state } = open()
-  const [first, second, last] = [place(), place(), place()]
-  for (const { answers } of [first, second, last]) {
-    fanout.ask('store', answers)
-    await flush()
-  }
-  expect([first.left(), second.left(), last.left()]).toEqual([true, true, false])
-  first.answer('old')
-  second.fail(Error('old'))
-  last.answer('new')
-  await flush()
-  expect(answers).toEqual([['store', 'new']])
-  expect(state('store')).toMatchObject({ state: 'pending' })
+test('a place that ended in time has not failed once its bound is over', async () => {
+  const { ask, state } = open()
+  ask('quick').end()
+  await vi.advanceTimersByTimeAsync(ASK_BOUND_MS)
+  expect(state('quick')).toMatchObject({ state: 'answered' })
 })
 
-test('every start, end and failure is told, and nothing after closing', async () => {
-  const { fanout, answers, onState } = open()
-  const store = place()
-  fanout.ask('store', store.answers)
+test('a place is asked once, every start and end is told, and nothing after closing', async () => {
+  const { fanout, onState, ask } = open()
+  const [store, again] = [ask('store'), ask('store')]
+  expect(again.work).not.toHaveBeenCalled()
   expect(onState).toHaveBeenCalledTimes(1)
   store.end()
   await flush()
   expect(onState).toHaveBeenCalledTimes(2)
-  const other = place()
-  fanout.ask('other', other.answers)
-  await flush()
+  const other = ask('other')
   fanout.close()
   onState.mockClear()
-  other.answer('late')
+  expect(other.work.mock.calls[0]![0].aborted).toBe(true)
   other.fail(Error('late'))
   await vi.advanceTimersByTimeAsync(ASK_BOUND_MS)
-  expect(other.left()).toBe(true)
-  expect(answers).toEqual([])
   expect(onState).not.toHaveBeenCalled()
 })
