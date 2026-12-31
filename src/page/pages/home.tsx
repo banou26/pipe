@@ -5,7 +5,7 @@ import { useState } from 'preact/hooks'
 import { SORTS } from '../games.ts'
 import { useLive } from '../live.ts'
 import { ConnectStores, useAccounts } from '../parts/account.tsx'
-import { GameCell } from '../parts/cell.tsx'
+import { EmptyCell, GameCell } from '../parts/cell.tsx'
 import { Shelf, StoreShelf } from '../parts/shelf.tsx'
 import { LIBRARY } from '../questions.ts'
 import { useTitle } from '../title.ts'
@@ -22,9 +22,11 @@ const YourGames = () => {
   const { data } = useLive(LIBRARY, {})
   const accounts = useAccounts()
   const games = data?.library.games.filter(({ isHidden }) => !isHidden) ?? []
-  if (games.length) {
+  const isAsking = !data || data.library.sources.some(({ state }) => state === 'PENDING')
+  if (games.length || isAsking) {
     return (
       <Shelf title="Your games" href="/library">
+        {!games.length && Array.from({ length: 8 }, (_, index) => <EmptyCell key={index} />)}
         {games.sort((one, other) => Number(other.isOwned) - Number(one.isOwned) || SORTS.title.compare(one, other)).slice(0, 36).map(game => <GameCell key={game.uri} game={game} />)}
       </Shelf>
     )

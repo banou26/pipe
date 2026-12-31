@@ -26,6 +26,7 @@ export const Settings = () => {
   useTitle('Settings')
   const { nameOf } = usePlaces()
   const accounts = useAccounts()
+  if (!accounts.length) return <main class="settings"><h1>Settings</h1><div class="busy" /></main>
   return (
     <main class="settings">
       <h1>Settings</h1>

@@ -4,6 +4,7 @@ import { useRef, useState } from 'preact/hooks'
 import { useSearchParams } from 'wouter-preact'
 
 import { SORTS } from '../games.ts'
+import { keep, recall } from '../kept.ts'
 import { useLive } from '../live.ts'
 import { ConnectStores, StoreNotes } from '../parts/account.tsx'
 import { GameCell, GameLine } from '../parts/cell.tsx'
@@ -30,10 +31,9 @@ export const Library = () => {
   useTitle('Library')
   const { data } = useLive(LIBRARY, {})
   const [params, setParams] = useSearchParams()
-  const [isRows, setRows] = useState(() => localStorage.getItem(ROWS) !== null)
+  const [isRows, setRows] = useState(() => recall(ROWS) !== null)
   const showRows = (on: boolean) => {
-    if (on) localStorage.setItem(ROWS, '1')
-    else localStorage.removeItem(ROWS)
+    keep(ROWS, on ? '1' : null)
     setRows(on)
   }
   const { games, sources } = data?.library ?? { games: [], sources: [] }
