@@ -27,13 +27,9 @@ const words = (text: string) => text
 /** What two titles of one game have in common. One made of signs alone keeps them, so that it equals no other by being empty. */
 export const titleKey = (title: string) => words(title).join('') || title.trim()
 
-/** Words that make another product of a title, whatever an id says. Four digits are a year, told to keep a title's two games apart. */
-const ANOTHER = /^(\d{1,3}|demo|prologue|prototype|alpha|beta|jam|soundtrack|ost|artbook|dlc|mod|patch|pack|bundle)$/
-
-const isLonger = (title: string, other: string) => {
-  const [short, long] = [words(title), words(other)].sort((one, two) => one.length - two.length) as [string[], string[]]
-  return short.every((word, index) => word === long[index]) && !long.slice(short.length).some(word => ANOTHER.test(word))
-}
+/** Words that make another product of a game, whatever an id says. */
+const PRODUCT = /^(demo|prologue|prototype|alpha|beta|jam|soundtrack|ost|artbook|dlc|mod|patch|pack|bundle)$/
+const productOf = (title: string) => words(title).filter(word => PRODUCT.test(word)).join(' ')
 
 const isGame = ({ kind }: Row) => !kind || kind === 'GAME' || kind === 'PACK'
 
@@ -61,13 +57,15 @@ export const isOwn = ({ origin }: Pick<Row, 'origin'>, id: string) => id.split(/
 
 /**
  * Whether two entries that share `id` are one game. A place that only knows games speaks of the one entry whose own id that
- * is. Where it is not sure to be of both products it joins equal titles alone: pages for a port or an old machine link to the
- * same game on Steam as the game's own page, and call themselves by a longer title.
+ * is. An id that is sure to be of both joins them under any two titles: stores add the edition or the year, and some keep the
+ * old name of a renamed game. Another id joins equal titles alone: pages for a port or an old machine link to the same game on
+ * Steam as the game's own page, and call themselves by a longer title.
  */
 export const sameById = (one: Row, other: Row, id: string) => {
   if (!one.isStore || !other.isStore) return isOwn(one, id) || isOwn(other, id)
   const isSure = [one, other].every(row => isOwn(row, id) || row.known?.has(id))
-  return mayBeOne(one, other, isSure) && (titleKey(one.title) === titleKey(other.title) || isSure && isLonger(one.title, other.title))
+  const inCommon = isSure ? productOf : titleKey
+  return mayBeOne(one, other, isSure) && inCommon(one.title) === inCommon(other.title)
 }
 
 /** Equal, or the shorter stands inside the longer: "Slug Disco", "Slug Disco Studios". */

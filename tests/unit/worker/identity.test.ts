@@ -73,11 +73,16 @@ const row = (title: string, more: Partial<Row> = {}): Row =>
   ({ uri: 'gog:1', origin: 'gog', isStore: true, title, developers: ['Maker'], listing: { url: '', price: { amount: 5, fullAmount: 5, currency: 'USD' } }, ...more })
 const priced = (amount: number, fullAmount = amount) => ({ listing: { url: '', price: { amount, fullAmount, currency: 'USD' } } })
 
-test('an id known of both joins a title and its longer form, but no other product of the title', () => {
-  for (const [one, other] of [['Night in the Woods', 'Night in the Woods: Weird Autumn Edition'], ['Riven', 'Riven (1997)'], ['Moon Light', 'Moonlight']]) {
-    expect(sameById(row(one!), row(other!), 'gog:1'), other).toBe(true)
-  }
-  for (const title of ['Moon 2', 'Moon Demo', 'Moon (Original Soundtrack)', 'Sun', 'Moon DLC']) expect(sameById(row('Moon'), row(title), 'gog:1'), title).toBe(false)
+// Of the 5,694 games that Wikidata knows at GOG and Steam, 218 had titles that no longer form explains. All but a few of the
+// strangest 130 were one game: an edition or a year on one side alone, another numbering, or a name that one store never changed.
+test('an id known of both joins whatever the titles are, but no other product of the game', () => {
+  const same = [
+    ['Night in the Woods', 'Night in the Woods: Weird Autumn Edition'], ['Riven', 'Riven (1997)'], ['Moon Light', 'Moonlight'],
+    ['Thief 3: Deadly Shadows', 'Thief: Deadly Shadows'], ['Tomb Raider GOTY', 'Tomb Raider Game of the Year'], ['Backbone', 'Tails Noir'],
+  ]
+  for (const [one, other] of same) expect(sameById(row(one!), row(other!), 'gog:1'), other).toBe(true)
+  for (const title of ['Moon Demo', 'Moon (Original Soundtrack)', 'Moon DLC', 'Moon: Fleet Pack']) expect(sameById(row('Moon'), row(title), 'gog:1'), title).toBe(false)
+  expect(sameById(row('Moon Demo'), row('Moon - Demo'), 'gog:1')).toBe(true)
   expect(sameById(row('Moon'), row('Sun', { origin: 'gamesdb', isStore: false }), 'gog:1')).toBe(true)
 })
 
