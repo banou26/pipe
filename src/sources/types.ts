@@ -21,7 +21,8 @@ export const refusal = (name: Refusal) => Object.assign(Error(name), { name })
 export type SourceContext = {
   /**
    * For anything public. It asks from the browser where the site allows that, else through FKN's relay, tries again when a
-   * site says "not now", and keeps a GET's answer for some minutes. Nothing about the person goes along.
+   * site says "not now", and keeps a GET's answer for some minutes. No cookie goes along, but an address can name a game that
+   * the person owns or follows, or the words of a search.
    */
   fetch: Fetch
   /**

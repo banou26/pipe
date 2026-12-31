@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vite-plus/test'
 
-import { ASKED_BY_THE_BROWSER } from '../../../src/page/hosts.ts'
+import { HOSTS } from '../../../src/page/hosts.ts'
 
 const root = new URL('../../../', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8')
@@ -19,6 +19,8 @@ test('every site that the code names is in the manifest', () => {
   expect([...named].filter(host => !isListed(host) && !links.includes(host))).toEqual([])
 })
 
-test('every site that the privacy page names is in the manifest', () => {
-  expect(Object.values(ASKED_BY_THE_BROWSER).flat().filter(host => !network.includes(host))).toEqual([])
+test('the manifest has every site that a page of Pipe asks itself, and none that only a frame or a download asks', () => {
+  const sites = Object.values(HOSTS)
+  expect(sites.flatMap(({ own }) => own).filter(host => !network.includes(host))).toEqual([])
+  expect(sites.flatMap(({ inside = [] }) => inside).filter(isListed)).toEqual([])
 })
