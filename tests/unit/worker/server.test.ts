@@ -229,13 +229,13 @@ test('a followed game that is separated is two games, and what a place says of o
 test('whoever signs in sees what they own, and nothing of it stays when they leave', async () => {
   let person: { name: string } | null = null
   const { watch, change, page, server } = setup(shop('gog', {
-    account: { signInUrl: 'https://gog.test/login', sessionUrl: 'https://gog.test/light', domains: ['gog.test'], check: async () => person },
+    account: { signInUrl: 'https://gog.test/login', domains: ['gog.test'], check: async () => person },
     library: async function* () { yield [row('gog:1', { listing: { url: 'https://store.test', isOwned: true } })] },
   }))
   const library = watch(`subscription { library { games { ${GAME} } sources { origin state } } }`)
   const accounts = watch('subscription { accounts { origin state name isLinked } }')
   await once(() => expect(library.answers.at(-1)?.library?.sources).toEqual([]))
-  expect(server.places).toEqual({ gog: { signInUrl: 'https://gog.test/login', sessionUrl: 'https://gog.test/light', domains: ['gog.test'] } })
+  expect(server.places).toEqual({ gog: { url: 'https://gog.test', signInUrl: 'https://gog.test/login', domains: ['gog.test'] } })
   const connect = async () => (await change('connect(origin: "gog") { state name isLinked }')).data!.connect
   expect(await connect()).toMatchObject({ state: 'SIGNED_OUT', isLinked: false })
   expect(page.keepChoices).not.toHaveBeenCalled()
@@ -256,7 +256,7 @@ test('whoever signs in sees what they own, and nothing of it stays when they lea
 
 test('a store that was linked is read again at the next start, and one that another tab takes out goes at once', async () => {
   const { watch, server } = setup(shop('gog', {
-    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => ({ name: 'Ada' }) },
+    account: { signInUrl: '', domains: [], check: async () => ({ name: 'Ada' }) },
     library: async function* () { yield [row('gog:1', { listing: { url: 'https://store.test', isOwned: true } })] },
   }))
   const kept = (on: boolean, at: number) => JSON.stringify({ version: 1, choices: { 'link gog': { on, at } } })

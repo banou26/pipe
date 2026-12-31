@@ -196,12 +196,12 @@ test('a library comes without prices when those fail, and with those of the Unit
   expect(elsewhere.questionsAt(ITEMS).map(({ context }) => context.country_code)).toEqual(['US'])
 })
 
-const { signInUrl, sessionUrl, domains, marker } = steam.account!
+const { signInUrl, domains, marker } = steam.account!
 
 test('the sign-in starts and ends at the store, and every place on its way is named', () => {
   const end = new URL(new URL(signInUrl).searchParams.get('redir')!, signInUrl.slice(0, signInUrl.indexOf('login')))
   expect(end.href).toBe('https://store.steampowered.com/subscriber_agreement/english/')
-  expect(new URL(sessionUrl).origin).toBe(end.origin)
+  expect(end.origin).toBe(steam.origin.url)
   // All that Steam's page for signing in may ask, by its own policy, but for the host of its files.
   const policy = 'https://api.steampowered.com/ https://steamcommunity.com/ https://login.steampowered.com/ https://store.steampowered.com/ '
     + 'https://help.steampowered.com/ https://checkout.steampowered.com/ https://steam.tv/'

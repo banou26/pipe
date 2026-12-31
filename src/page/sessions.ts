@@ -42,7 +42,7 @@ const client = { attachFrame, isLocatorInvalid, isLocatorUnsupported, isPermissi
 type Page = { frame: Promise<Frame>, close: () => void }
 
 /** `isSignedIn` asks the store through `accountFetch`. */
-export const createSessions = (places: Readonly<Record<string, SignIn>>, isSignedIn: (origin: string) => Promise<boolean>) => {
+export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>, isSignedIn: (origin: string) => Promise<boolean>) => {
   /** The hidden pages of each store, by the site they stand at. */
   const pages = new Map<string, Map<string, Page>>(Object.keys(places).map(origin => [origin, new Map()]))
   /** The error behind a no to FKN's extension, for each store since the last sign-in there began. */
@@ -72,7 +72,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn>>, isSigne
     return page
   }
   const pageOf = (origin: string, site = homeOf(origin)) => pages.get(origin)!.get(site) ?? openPage(origin, site)
-  const homeOf = (origin: string) => new URL(places[origin]!.sessionUrl).origin
+  const homeOf = (origin: string) => new URL(places[origin]!.url).origin
 
   const accountFetch: PageFunctions['accountFetch'] = async (origin, input, init) => {
     init?.signal?.throwIfAborted()

@@ -39,11 +39,11 @@ export type SourceContext = {
 export type GamePageQuestion = Omit<GamePageInput, 'pages' | 'origins'> & { page: number }
 
 /**
- * Where a person signs in at a store, and a light page of it whose session answers `accountFetch`. `domains` are all hosts a
+ * Where a person signs in at a store. Their session is that of the site at its `origin.url`. `domains` are all hosts a
  * sign-in passes. `marker` finds, as CSS, what only somebody signed in sees there, for a store whose form stands at the same
  * site as its session.
  */
-export type SignIn = { signInUrl: string, sessionUrl: string, domains: string[], marker?: string }
+export type SignIn = { signInUrl: string, domains: string[], marker?: string }
 
 export type Source = {
   origin: Origin

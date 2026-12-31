@@ -126,10 +126,10 @@ test('a file is had from the address that leads a signed in browser to it, and a
 })
 
 test('the sign-in starts and ends at places it names', () => {
-  const { signInUrl, sessionUrl, domains } = gog.account!
+  const { signInUrl, domains } = gog.account!
   const end = new URL(new URL(signInUrl).searchParams.get('redirect_uri')!)
   expect(end.href).toBe('https://www.gog.com/on_login_success?returnTo=/en/games')
-  for (const { host } of [new URL(signInUrl), new URL(sessionUrl), end]) expect(domains).toContain(host)
-  // A session is asked about where that page is, and what it asks lies there.
-  expect(new URL(sessionUrl).origin).toBe('https://www.gog.com')
+  for (const { host } of [new URL(signInUrl), end]) expect(domains).toContain(host)
+  // The session is asked at the store's own address.
+  expect(end.origin).toBe(gog.origin.url)
 })

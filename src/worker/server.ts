@@ -126,11 +126,11 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     handleRequest: async (input: RequestInfo | URL, init?: RequestInit) => yoga.handleRequest(new Request(input, init), {}),
     learnChoices,
     learnIds,
-    /** Where a person signs in at each store that has accounts. */
-    places: Object.fromEntries(sources.flatMap(({ origin, account }): [string, SignIn][] => {
+    /** Each store that has accounts, and where a person signs in there. */
+    places: Object.fromEntries(sources.flatMap(({ origin, account }): [string, SignIn & { url: string }][] => {
       if (!account) return []
       const { check: _check, ...signIn } = account
-      return [[origin.id, signIn]]
+      return [[origin.id, { ...signIn, url: origin.url }]]
     })),
     isSignedIn: async (origin: string) => (await accounts.look(origin, AbortSignal.timeout(20_000))).state === 'SIGNED_IN',
   }

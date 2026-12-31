@@ -8,8 +8,6 @@ import { coversOf, entryOf, rowsOf, storeUrl, systemsOf } from './words.ts'
 
 export const account: Source['account'] = {
   signInUrl: 'https://auth.gog.com/auth?client_id=46755278331571209&response_type=code&redirect_uri=https%3A%2F%2Fwww.gog.com%2Fon_login_success%3FreturnTo%3D%2Fen%2Fgames',
-  // 150 bytes, and GOG sends it as HTML.
-  sessionUrl: 'https://www.gog.com/robots.txt',
   domains: [
     'gog.com', 'www.gog.com', 'auth.gog.com', 'login.gog.com', 'external-accounts.gog.com',
     'accounts.google.com', 'steamcommunity.com', 'discord.com', 'login.live.com',

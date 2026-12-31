@@ -341,8 +341,8 @@ test('nobody signed in is told apart from an answer that says nothing', async ()
 })
 
 test('a person signs in at itch.io, and its session answers for the same site', () => {
-  const { signInUrl, sessionUrl, domains } = itch.account!
+  const { signInUrl, domains } = itch.account!
   expect(signInUrl).toBe('https://itch.io/login')
-  expect(new URL(sessionUrl).origin).toBe('https://itch.io')
+  expect(new URL(signInUrl).origin).toBe(itch.origin.url)
   expect(domains[0]).toBe('itch.io')
 })

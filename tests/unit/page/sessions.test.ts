@@ -30,7 +30,7 @@ afterEach(() => {
 
 const STORE = 'https://store.test'
 const open = () => {
-  const sessions = createSessions({ store: { signInUrl: `${STORE}/login`, sessionUrl: `${STORE}/robots.txt`, domains: ['store.test'] } }, async origin => {
+  const sessions = createSessions({ store: { url: STORE, signInUrl: `${STORE}/login`, domains: ['store.test'] } }, async origin => {
     try { return (await sessions.accountFetch(origin, `${STORE}/me`)).ok } catch { return false }
   })
   return sessions

@@ -7,7 +7,7 @@ import { createAccounts } from '../../../src/worker/accounts.ts'
 
 const source = (id: string, check?: NonNullable<Source['account']>['check']): Source => ({
   origin: { id, name: id, url: `https://${id}.test`, isStore: true },
-  ...check && { account: { signInUrl: '', sessionUrl: '', domains: [], check } },
+  ...check && { account: { signInUrl: '', domains: [], check } },
 })
 const setup = (...sources: Source[]) => createAccounts(sources, (_source, signal) => ({ signal }) as never)
 

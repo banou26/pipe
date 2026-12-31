@@ -23,7 +23,6 @@ const askOwned = async (context: SourceContext) => {
 
 export const account: Source['account'] = {
   signInUrl: 'https://store.steampowered.com/login/?redir=subscriber_agreement%2Fenglish%2F',
-  sessionUrl: 'https://store.steampowered.com/robots.txt',
   domains: [
     'store.steampowered.com', 'login.steampowered.com', 'api.steampowered.com', 'steamcommunity.com',
     'help.steampowered.com', 'checkout.steampowered.com', 'steam.tv',

@@ -18,7 +18,7 @@ const setup = (libraries: Record<string, NonNullable<Source['library']>>, kept: 
   let refused: Error | undefined
   const sources = Object.entries(libraries).map(([id, library]): Source => ({
     origin: { id, name: id, url: `https://${id}.test`, isStore: true },
-    account: { signInUrl: '', sessionUrl: '', domains: [], check: async () => { await wait(10); if (refused) throw refused; return isSignedIn ? {} : null } },
+    account: { signInUrl: '', domains: [], check: async () => { await wait(10); if (refused) throw refused; return isSignedIn ? {} : null } },
     library,
     ...cards && { cards },
   }))

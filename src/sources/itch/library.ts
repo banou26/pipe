@@ -15,7 +15,6 @@ const purchases = async (page: number, { accountFetch }: SourceContext) => {
 
 export const account: Source['account'] = {
   signInUrl: 'https://itch.io/login',
-  sessionUrl: 'https://itch.io/robots.txt',
   // The sign-in page has checks of Cloudflare and Google, and a way in with GitHub.
   domains: ['itch.io', 'challenges.cloudflare.com', 'www.google.com', 'www.gstatic.com', 'github.com'],
   marker: '.user_panel_widget:not(:has([data-label="log_in"]))',
