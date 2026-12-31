@@ -60,6 +60,15 @@ test('a genre in the address is chosen once the worker has named it', async ({ p
   await expect(page.getByRole('combobox', { name: 'Genre' }).locator('option:checked')).toHaveText('Puzzle')
 })
 
+test('Settings has nothing to choose before the worker has named the stores', async ({ page }) => {
+  await openStores(page)
+  const release = await holdWorker(page)
+  await page.goto('/settings')
+  await expect(page.locator('main')).toHaveText('Settings')
+  release()
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Stores', 'Extension'])
+})
+
 test('a worker that does not come is told, with a way to try again', async ({ page }) => {
   await openStores(page)
   await holdWorker(page, true)

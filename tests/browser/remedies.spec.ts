@@ -64,6 +64,21 @@ test('connecting a store that wants to look at somebody first leads there', asyn
   const beside = page.waitForEvent('popup')
   await page.getByRole('status').getByRole('button', { name: 'Open' }).click()
   await expect(await beside).toHaveURL('https://itch.io/')
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNeeds a visitConnect')
+})
+
+test('whoever is signed out at a connected store signs in again from the library', async ({ page }) => {
+  await openStores(page, { library: [1] })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await expect(page.locator('main').getByRole('link')).toHaveText([/Moon Garden/])
+  await page.evaluate(() => localStorage.removeItem('fake.session.gog'))
+  await page.reload()
+  await expect(itemOf(page, 'GOG')).toHaveText('GOGSign in')
+  await itemOf(page, 'GOG').getByRole('button').click()
+  await expect(itemOf(page, 'GOG').getByRole('button')).toHaveCount(0)
+  await expect(page.locator('main').getByRole('link')).toHaveText([/Moon Garden/])
 })
 
 test('a library is not called empty while its store wants to look at somebody', async ({ page }) => {
@@ -81,19 +96,28 @@ test('a library is not called empty while its store wants to look at somebody', 
   await expect(page.getByText('No games')).toHaveCount(0)
 })
 
-test('a file that the store keeps back is told, with the way to it', async ({ page }) => {
+test('a file that the store keeps back is told, with the way to it', async ({ page, context }) => {
   await openStores(page)
   await keep(page, 'fake.extension')
+  await context.route('https://itch.io/', route => route.fulfill({ body: 'The front page' }))
   await page.goto('/game/itch:pixel-works.pixel-1')
   const download = page.locator('.acts').getByRole('button', { name: 'Download' })
   await expect(download).toBeVisible()
   // Asking for a file is the only POST among them.
   await page.route(url => url.pathname === '/own', route => route.request().method() === 'POST' ? look(route) : route.fallback())
   await download.click()
-  await expect(page.getByRole('status')).toHaveText('No file from itch.ioOpen')
+  const told = page.getByRole('status')
+  await expect(told).toHaveText('No file from itch.ioOpen')
+  const beside = page.waitForEvent('popup')
+  await told.getByRole('button').click()
+  await expect(await beside).toHaveURL('https://itch.io/')
   await page.evaluate(() => localStorage.removeItem('fake.extension'))
   await download.click()
-  await expect(page.getByRole('status')).toHaveText('No file from itch.ioGet the extension')
+  await expect(told).toHaveText('No file from itch.ioGet the extension')
+  await told.getByRole('button').click()
+  // Now it is there, and only the visit is missing.
+  await download.click()
+  await expect(told).toHaveText('No file from itch.ioOpen')
 })
 
 for (const [what, address] of [['who is signed in', 'userData.json'], ['what they own', 'getFilteredProducts']] as const) {
@@ -141,6 +165,20 @@ for (const name of ['GOG', 'FKN']) {
     await itemOf(page, name).getByRole('button').click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(0)
     await expect(itemOf(page, 'FKN')).toHaveText('FKNInstalled')
+  })
+}
+
+for (const [outcome, what, does] of [['closed', 'whoever signs in and closes the window is connected', 'Disconnect'], ['refused', 'a no to its sheet is not asked for again', 'Connect']] as const) {
+  test(`with the extension ${what}`, async ({ page }) => {
+    await openStores(page)
+    await keep(page, 'fake.extension')
+    await page.addInitScript(outcome => localStorage.setItem('fake.outcome', outcome), outcome)
+    await page.goto('/settings')
+    const button = itemOf(page, 'GOG').getByRole('button')
+    await button.click()
+    await expect(button).toHaveText('Sign in')
+    await button.click()
+    await expect(button).toHaveText(does)
   })
 }
 

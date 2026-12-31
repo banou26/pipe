@@ -39,6 +39,15 @@ test('a sign-in page that does not come is told', async ({ page, context }) => {
   expect((await window).isClosed()).toBe(true)
 })
 
+test('a window that the browser does not open is told', async ({ page, context }) => {
+  await openFkn(context)
+  await page.addInitScript(() => { window.open = () => null })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await expect(page.getByRole('status')).toHaveText('Your browser blocked the window')
+  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
+})
+
 test('a no to the card of FKN is asked for once', async ({ page, context }) => {
   const { state, fillIn } = await openFkn(context)
   state.allows = false

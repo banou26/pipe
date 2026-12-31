@@ -21,7 +21,7 @@ vi.mock('@fkn/lib/extension', () => ({
 
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.stubGlobal('document', { createElement: () => ({ style: {}, setAttribute: () => {}, remove: () => {} }), body: { append: () => {} } })
+  vi.stubGlobal('document', { createElement: () => ({ style: {}, setAttribute: () => {}, remove: () => {} }), body: { append: () => {}, appendChild: () => {} } })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -42,16 +42,38 @@ const watch = <Value>(promise: Promise<Value>) => {
   return seen
 }
 
-test('one no to the sheet of the extension ends a sign-in, and asks nobody again', async () => {
+/** The window of a sign-in with the extension. */
+const openWindow = () => {
   const closed = Promise.withResolvers<void>()
   extension.isExtensionExposed.mockReturnValue(true)
   extension.attachFrame.mockResolvedValue({ backend: () => 'extension', closed: closed.promise, on: () => {}, goto: async () => {}, close: async () => closed.resolve() })
-  // Without an end it would go on asking, so that a third time finds somebody.
-  extension.fetch.mockRejectedValueOnce(NO).mockRejectedValueOnce(NO).mockResolvedValue(new Response())
-  const signing = watch(open().signIn('store'))
-  await vi.advanceTimersByTimeAsync(10_000)
-  expect(signing).toEqual({ value: 'refused' })
-  expect(extension.fetch).toHaveBeenCalledTimes(1)
+}
+
+// The window's keeper looks once a second whether somebody is there, and waits five seconds for each answer.
+for (const [when, wait] of [['at once', 0], ['between two looks', 5_500]] as const) {
+  test(`a no to the sheet of the extension, ${when}, ends a sign-in and asks nobody again until the next one`, async () => {
+    openWindow()
+    // Without an end it would go on asking, so that a third time finds somebody.
+    extension.fetch.mockReset().mockImplementationOnce(() => new Promise((_resolve, reject) => { setTimeout(() => reject(NO), wait) }))
+      .mockRejectedValueOnce(NO).mockResolvedValue(new Response())
+    const sessions = open()
+    const first = watch(sessions.signIn('store'))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(first).toEqual({ value: 'refused' })
+    expect(extension.fetch).toHaveBeenCalledTimes(1)
+
+    openWindow()
+    extension.fetch.mockReset().mockResolvedValue(new Response())
+    const second = watch(sessions.signIn('store'))
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(second).toEqual({ value: 'authed' })
+  })
+}
+
+test('with the extension a store that wants to look at somebody first is a refusal of its own', async () => {
+  extension.isExtensionExposed.mockReturnValue(true)
+  extension.fetch.mockReset().mockResolvedValue(new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } }))
+  await expect(open().accountFetch('store', `${STORE}/me`)).rejects.toMatchObject({ name: 'NeedsVisit' })
 })
 
 test('a store is given up when the hidden page does not come within half a minute, and the next try opens a new one', async () => {
@@ -66,6 +88,9 @@ test('a store is given up when the hidden page does not come within half a minut
   void watch(sessions.accountFetch('store', `${STORE}/me`))
   await vi.advanceTimersByTimeAsync(0)
   expect(cloud.attachFrame).toHaveBeenCalledTimes(2)
+  const leaving = watch(sessions.signOut('store'))
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(leaving.error).toMatchObject({ message: 'FKN did not answer' })
 })
 
 test('somebody may take their time over the card of FKN', async () => {

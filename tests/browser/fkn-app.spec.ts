@@ -60,6 +60,8 @@ test('a game that a program of the computer starts is had at its store, since a 
   await page.goto('/game/steam:9007')
   await expect(page.locator('.acts').getByRole('link')).toHaveText('Play')
   await expect(page.locator('.acts').getByRole('link')).toHaveAttribute('href', 'steam://run/9007')
+  // With one the browser would leave an empty tab behind.
+  await expect(page.locator('.acts').getByRole('link')).not.toHaveAttribute('target')
 })
 
 test('the link to the privacy policy of FKN leaves Pipe standing', async ({ page, context }) => {
