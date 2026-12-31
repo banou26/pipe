@@ -23,7 +23,7 @@ export const GAMES: Game[] = [
 ]
 
 /** A game with long prices, on sale at two stores. Popular lists have no room left for it. */
-export const DEAR: Game = { id: 5, title: 'Dear Game', maker: 'Low Tide', gog: [69.99, 139.99], itch: [59.99, 119.99] }
+export const DEAR: Game = { id: 5, title: 'Dear Game', maker: 'Low Tide', gog: [20_069.99, 20_139.99], itch: [10_059.99, 10_119.99] }
 
 const slugOf = ({ title }: Game) => title.toLowerCase().replaceAll(' ', '_')
 const placeOf = ({ title, maker }: Game) => `https://${maker.toLowerCase().replaceAll(' ', '-')}.itch.io/${title.toLowerCase().replaceAll(' ', '-')}`

@@ -16,4 +16,6 @@ test('a part of the page that asks what another part asks already has the answer
   await expect(page.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Retry' })).toBeVisible()
   // Now they are back, and ask for them too.
   await expect(other).toBeVisible()
+  // Nobody knows whether the library is empty.
+  await expect(page.getByText('No games')).toHaveCount(0)
 })

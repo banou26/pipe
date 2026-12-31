@@ -76,13 +76,16 @@ test('a store that does not answer is named, and nothing is called empty or unkn
 
 test('two presses go two pictures on, however long a picture takes', async ({ page }) => {
   await openStores(page)
+  const isPicture = (url: URL) => url.hostname.endsWith('gog-statics.com')
+  await page.route(isPicture, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"/>' }))
   await page.goto('/game/gog:2')
-  await page.getByRole('button', { name: 'Screenshot 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Screenshot 1', exact: true }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('img', { name: 'Screenshot 2' })).toBeVisible()
-  await page.route(url => url.hostname !== 'localhost', () => {})
-  const { x, y, width, height } = (await dialog.getByRole('button', { name: 'Previous' }).boundingBox())!
-  for (const at of ['2 / 3', '1 / 3']) {
+  await expect.poll(() => dialog.getByRole('img', { name: 'Screenshot 1' }).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(1600)
+  // From here on none comes any more. The page has shown the first one before, and never the second in this size.
+  await page.route(isPicture, () => {})
+  const { x, y, width, height } = (await dialog.getByRole('button', { name: 'Next' }).boundingBox())!
+  for (const at of ['3 / 3', '1 / 3']) {
     await page.mouse.click(x + width / 2, y + height / 2)
     await expect(dialog).toContainText(at)
   }
@@ -92,6 +95,8 @@ test('the window to join in searches while one types, and says what it could not
   await openStores(page)
   const dialog = await openJoin(page)
   await expect(dialog.getByRole('searchbox')).toBeFocused()
+  await dialog.getByRole('searchbox').fill('Knight 7')
+  await expect(dialog.getByRole('checkbox', { name: 'Knight 7' })).toBeVisible()
   await dialog.getByRole('searchbox').fill('Pixel 7')
   await expect(dialog.getByRole('listitem').filter({ hasText: 'itch.io' })).toContainText('Get the extension')
   await expect(dialog.getByRole('status')).toHaveText('No games')
@@ -115,11 +120,13 @@ test('the keyboard comes back to where it was after a menu and a window', async 
   await page.goto('/game/gog:2')
   const press = async (...keys: string[]) => { for (const key of keys) await page.keyboard.press(key) }
   await more(page).focus()
-  await press('Enter', 'Tab', 'Tab', 'Enter')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(more(page)).toBeFocused()
+  for (const leave of [() => press('Escape'), () => page.getByRole('button', { name: 'Cancel' }).press('Enter')]) {
+    await press('Enter', 'Tab', 'Tab', 'Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await leave()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(more(page)).toBeFocused()
+  }
   await press('Enter', 'Tab', 'Tab', 'Tab')
   await expect(page.getByRole('button', { name: 'Join with' })).toBeHidden()
   await more(page).focus()
@@ -136,10 +143,11 @@ test('Undo stays for as long as somebody is on it', async ({ page }) => {
   await page.getByRole('button', { name: 'Hide' }).click()
   const undo = page.getByRole('button', { name: 'Undo' })
   await undo.focus()
-  await page.clock.fastForward(20_000)
+  // Not `fastForward`: it would reach the end of the line before the frame in which Preact takes that end away.
+  await page.clock.runFor(20_000)
   await expect(undo).toBeFocused()
   await more(page).focus()
-  await page.clock.fastForward(7_000)
+  await page.clock.runFor(7_000)
   await expect(undo).toHaveCount(0)
 })
 
@@ -233,8 +241,9 @@ test.describe('a small phone', () => {
     await page.goto('/browse?price=on_sale')
     const cell = page.locator('.cell').filter({ hasText: 'Dear Game' })
     await expect(cell.locator('.mark')).toHaveCount(2)
-    const [fact, whole] = await cell.evaluate(cell => [cell.querySelector('.fact')!, cell].map(element => element.getBoundingClientRect().right))
-    expect(fact).toBeLessThanOrEqual(whole!)
+    const [fact, whole] = await cell.evaluate(cell => [cell.querySelector('.fact')!, cell].map(element => element.getBoundingClientRect().toJSON()))
+    expect(fact.right).toBeLessThanOrEqual(whole.right)
+    expect(fact.bottom).toBeLessThanOrEqual(whole.bottom)
     await cell.click()
     await expect(page.locator('.cost')).toContainText('until Jan 5')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
