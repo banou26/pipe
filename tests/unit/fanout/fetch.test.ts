@@ -19,6 +19,23 @@ test('a gateway that says "not now" and a dropped connection are asked again', a
   expect(waited).toEqual([1_000, 2_000])
 })
 
+test('each further try has an address of its own, and nothing else changes', async () => {
+  const { wait } = waits()
+  const asked: Request[] = []
+  const fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    asked.push(new Request(input, init))
+    return Promise.resolve(new Response('', { status: asked.length % 3 ? 503 : 200 }))
+  }
+  await withBackoff(fetch, wait)('https://a.test/list?page=2', { headers: { accept: 'text/html' } })
+  await withBackoff(fetch, wait)(new Request('https://a.test/one', { headers: { accept: 'text/plain' } }), { method: 'POST' })
+  const [first, second, third, one, oneAgain] = asked
+  expect([first!.url, one!.url]).toEqual(['https://a.test/list?page=2', 'https://a.test/one'])
+  expect(second!.url).toMatch(/^https:\/\/a\.test\/list\?page=2&_=[\w-]{36}$/)
+  expect(third!.url).not.toBe(second!.url)
+  expect(second!.headers.get('accept')).toBe('text/html')
+  expect([oneAgain!.method, oneAgain!.headers.get('accept'), new URL(oneAgain!.url).pathname]).toEqual(['POST', 'text/plain', '/one'])
+})
+
 test('the wait a store asks for is kept, within reason', async () => {
   const { waited, wait } = waits()
   const limited = (after: string) => new Response('', { status: 429, headers: { 'retry-after': after } })

@@ -11,6 +11,21 @@ const retryDelay = (attempt: number, retryAfter: string | null = null, now = Dat
   return Math.min(asked > 0 ? asked : 1_000 * 2 ** attempt, MAX_DELAY_MS)
 }
 
+const urlOf = (input: RequestInfo | URL) => {
+  try {
+    return new URL(input instanceof Request ? input.url : input)
+  } catch {
+    return undefined
+  }
+}
+
+/** The same question under an address of its own: FKN's relay gives an error it has seen again for a minute. */
+const anew = (input: RequestInfo | URL): RequestInfo | URL => {
+  const url = urlOf(input)
+  url?.searchParams.set('_', crypto.randomUUID())
+  return url ? input instanceof Request ? new Request(url, input) : url : input
+}
+
 /** Asks again, up to three times, after a dropped connection or an answer that only means "not now". */
 export const withBackoff = (
   fetch: Fetch,
@@ -21,7 +36,7 @@ export const withBackoff = (
       init?.signal?.throwIfAborted()
       const last = attempt >= MAX_RETRIES
       try {
-        const response = await fetch(input, init)
+        const response = await fetch(attempt ? anew(input) : input, init)
         if (last || !RETRYABLE.has(response.status)) return response
         void response.body?.cancel().catch(() => {})
         await wait(retryDelay(attempt, response.headers.get('retry-after')))
@@ -31,14 +46,6 @@ export const withBackoff = (
       }
     }
   }
-
-const urlOf = (input: RequestInfo | URL) => {
-  try {
-    return new URL(input instanceof Request ? input.url : input)
-  } catch {
-    return undefined
-  }
-}
 
 /**
  * The person's own browser asks what `isDirect` names, where CORS lets it, and `relay` asks the rest. A direct request
