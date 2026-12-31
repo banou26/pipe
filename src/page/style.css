@@ -180,7 +180,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .summary { max-width: 76ch; margin-top: 18px; color: var(--text-2); line-height: 22px; }
 .game section > h2 { margin-bottom: 8px; }
 .store-rows { border-top: 1px solid var(--line); }
-.store { display: grid; grid-template-columns: 180px minmax(0, 1fr) 50px 110px 70px 250px 212px; align-items: center; gap: 16px; min-height: 64px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.store { display: grid; grid-template-columns: 180px minmax(0, 1fr) 50px 110px 70px 250px 212px; align-items: center; gap: 16px; min-height: 64px; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .store-name { display: flex; align-items: center; gap: 12px; }
 .store > .dim { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .store .buttons { grid-column-end: -1; flex-wrap: nowrap; justify-content: end; }

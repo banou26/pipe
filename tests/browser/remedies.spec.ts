@@ -127,6 +127,15 @@ test('Get the extension in the library asks a store again that lets nobody in wi
   await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
 })
 
+test('a way out of two lines keeps clear of the lines of its row', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/game/itch:pixel-works.pixel-1')
+  await expect(remedy(page)).toBeVisible()
+  const [row, way] = [(await page.locator('.store').boundingBox())!, (await remedy(page).boundingBox())!]
+  expect(way.height).toBeGreaterThan(50)
+  expect(way.y - row.y).toBeGreaterThanOrEqual(7)
+})
+
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 320, height: 640 } })
   /** Where the longest line may end. */
