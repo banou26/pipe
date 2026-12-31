@@ -49,3 +49,32 @@ export const withDirectFetch = (relay: Fetch, browser: Fetch, isDirect: (url: UR
     const url = urlOf(input)
     return url && isDirect(url) ? browser(input, { ...init, credentials: 'omit' }) : relay(input, init)
   }
+
+/**
+ * Keeps what a GET answered for `keepMs`, and gives those who ask for the same address at once the same request. An asker
+ * who leaves does not stop it for the others. A failure is not kept.
+ */
+export const withMemory = (fetch: Fetch, { keepMs = 10 * 60_000, most = 300 } = {}): Fetch => {
+  const kept = new Map<string, { until: number, response: Promise<Response> }>()
+  return async (input, init) => {
+    const { signal, ...asked } = init ?? {}
+    signal?.throwIfAborted()
+    if (input instanceof Request || (asked.method ?? 'GET') !== 'GET') return fetch(input, init)
+
+    const key = JSON.stringify([String(input), [...new Headers(asked.headers)]])
+    let entry = kept.get(key)
+    if (!entry || entry.until < Date.now()) {
+      const response = fetch(input, asked)
+      const made = entry = { until: Date.now() + keepMs, response }
+      const forget = () => { if (kept.get(key) === made) kept.delete(key) }
+      response.then(({ ok }) => { if (!ok) forget() }, forget)
+      kept.delete(key)
+      kept.set(key, made)
+      if (kept.size > most) kept.delete(kept.keys().next().value!)
+    }
+    const left = signal && new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true })
+    })
+    return (await Promise.race([entry.response, ...left ? [left] : []])).clone()
+  }
+}

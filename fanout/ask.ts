@@ -1,94 +1,61 @@
-import type { AnyVariables, DocumentInput, OperationResult } from '@urql/core'
+export type AskState = { state: 'pending' | 'answered' } | { state: 'failed', error: unknown }
 
-/** One place that can be asked. `createSource` makes one, and so does a test. */
-export type Asked = {
-  name: string
-  client: {
-    subscription: (query: DocumentInput, variables: AnyVariables) => {
-      subscribe: (onResult: (result: OperationResult) => void) => { unsubscribe: () => void }
-    }
-  }
-}
-
-/** How long one ask may stay out before it counts as settled, so that one that never ends cannot hold a page. */
+/** How long one ask may stay out before it counts as failed, so that one that never ends cannot hold a page. */
 export const ASK_BOUND_MS = 30_000
 
-/** Counts the asks still out. `onSettled` runs each time the last one ends or has been out for `boundMs`. */
-export const createSettling = (onSettled: () => void, boundMs = ASK_BOUND_MS) => {
-  const out = new Map<() => void, ReturnType<typeof setTimeout>>()
-  return {
-    settled: () => !out.size,
-    /** Returns what ends the ask. */
-    ask: () => {
-      const end = () => {
-        const timer = out.get(end)
-        if (timer === undefined) return
-        clearTimeout(timer)
-        out.delete(end)
-        if (!out.size) onSettled()
-      }
-      out.set(end, setTimeout(end, boundMs))
-      return end
-    },
-    /** Forgets every ask without calling `onSettled`. */
-    close: () => {
-      for (const timer of out.values()) clearTimeout(timer)
-      out.clear()
-    },
-  }
-}
-
-export type Settling = ReturnType<typeof createSettling>
-
 /**
- * One question to many places, whose answers arrive one by one. A place that throws, fails or never answers takes nothing
- * from the others.
+ * One question to many places, whose answers arrive one by one. A place that throws or never ends takes nothing from the
+ * others. An answer that comes after its place's bound still counts.
  */
-export const openFanout = <Place extends Asked>({ query, onResult, settling }: {
-  query: DocumentInput
-  onResult?: (place: Place, result: OperationResult) => void
-  settling?: Settling
+export const openFanout = <Answer>({ onAnswer, onState, boundMs = ASK_BOUND_MS }: {
+  onAnswer: (key: string, answer: Answer) => void
+  /** Runs each time an ask starts, ends or fails. */
+  onState: () => void
+  boundMs?: number
 }) => {
-  const joined = new Map<Place, () => void>()
+  const asks = new Map<string, AskState & { leave: () => void }>()
 
-  const leave = (place: Place) => {
-    joined.get(place)?.()
-    joined.delete(place)
-  }
-
-  /** Asks `place`, in the stead of what it was asked before. */
-  const ask = (place: Place, variables: AnyVariables) => {
-    leave(place)
-    const settle = settling?.ask()
-    let left = false
-    try {
-      const subscription = place.client.subscription(query, variables).subscribe(result => {
-        if (left) return
-        try {
-          onResult?.(place, result)
-        } catch (error) {
-          console.error(new Error(`${place.name} gave an answer that cannot be read`, { cause: error }))
-        } finally {
-          if (!result.hasNext) settle?.()
-        }
-      })
-      joined.set(place, () => {
-        left = true
-        subscription.unsubscribe()
-        settle?.()
-      })
-    } catch (error) {
-      console.error(new Error(`${place.name} cannot be asked`, { cause: error }))
-      settle?.()
+  /** Asks under `key`, in the stead of what was asked under it before. `answers` should end its work with the signal. */
+  const ask = (key: string, answers: (signal: AbortSignal) => AsyncIterable<Answer>) => {
+    asks.get(key)?.leave()
+    const controller = new AbortController()
+    const leave = () => {
+      clearTimeout(timer)
+      controller.abort()
     }
+    const become = (next: AskState) => {
+      if (controller.signal.aborted) return
+      clearTimeout(timer)
+      asks.set(key, { ...next, leave })
+      onState()
+    }
+    const timer = setTimeout(() => become({ state: 'failed', error: new DOMException('No answer in time', 'TimeoutError') }), boundMs)
+    asks.set(key, { state: 'pending', leave })
+    onState()
+    void (async () => {
+      try {
+        for await (const answer of answers(controller.signal)) {
+          if (controller.signal.aborted) return
+          onAnswer(key, answer)
+        }
+        become({ state: 'answered' })
+      } catch (error) {
+        become({ state: 'failed', error })
+      }
+    })()
   }
 
   return {
     ask,
-    leave,
-    asked: (place: Place) => joined.has(place),
-    close: () => { for (const place of joined.keys()) leave(place) },
+    asked: (key: string) => asks.has(key),
+    states: (): [string, AskState][] => [...asks],
+    settled: () => [...asks.values()].every(({ state }) => state !== 'pending'),
+    /** Leaves every place. Nothing is called after it. */
+    close: () => {
+      for (const { leave } of asks.values()) leave()
+      asks.clear()
+    },
   }
 }
 
-export type Fanout<Place extends Asked> = ReturnType<typeof openFanout<Place>>
+export type Fanout<Answer> = ReturnType<typeof openFanout<Answer>>

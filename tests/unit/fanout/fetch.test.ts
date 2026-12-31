@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vite-plus/test'
 
-import { withBackoff, withDirectFetch } from '../../../fanout/index.ts'
+import { withBackoff, withDirectFetch, withMemory } from '../../../fanout/index.ts'
 
 const answers = (...given: (Response | Error)[]) => vi.fn(async () => {
   const next = given.shift()
@@ -58,4 +58,53 @@ test('the browser asks the named addresses itself, without cookies, and the rela
   expect(await by(new Request('https://open.test/c'))).toBe('browser')
   expect(browser).toHaveBeenLastCalledWith(expect.anything(), { credentials: 'omit' })
   for (const other of ['https://open.test/closed', 'https://open.test.evil.test/', 'https://sub.open.test/', 'http://open.test/', 'not a url']) expect(await by(other), other).toBe('relay')
+})
+
+test('a GET is asked once for everyone, also at the same time, until its answer is old', async () => {
+  vi.useFakeTimers()
+  try {
+    let count = 0
+    const asked = vi.fn(async () => new Response(`answer ${++count}`))
+    const fetch = withMemory(asked, { keepMs: 1_000 })
+    const read = async (url: string, init?: RequestInit) => (await fetch(url, init)).text()
+    expect(await Promise.all([read('https://a.test/1'), read('https://a.test/1')])).toEqual(['answer 1', 'answer 1'])
+    expect(await read('https://a.test/1')).toBe('answer 1')
+    expect(await read('https://a.test/2')).toBe('answer 2')
+    expect(await read('https://a.test/1', { headers: { accept: 'text/html' } })).toBe('answer 3')
+    vi.advanceTimersByTime(1_001)
+    expect(await read('https://a.test/1')).toBe('answer 4')
+    expect(asked).toHaveBeenCalledTimes(4)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a POST, a refusal and a failure are asked anew', async () => {
+  const fetch = withMemory(answers(new Response('a'), new Response('b'), new Response('', { status: 404 }), Error('dropped'), new Response('here')))
+  expect(await (await fetch('https://a.test', { method: 'POST' })).text()).toBe('a')
+  expect(await (await fetch('https://a.test', { method: 'POST' })).text()).toBe('b')
+  expect((await fetch('https://a.test')).status).toBe(404)
+  await expect(fetch('https://a.test')).rejects.toThrow('dropped')
+  expect(await (await fetch('https://a.test')).text()).toBe('here')
+})
+
+test('an asker who leaves stops waiting, and the others still get the answer', async () => {
+  let answer = (_response: Response) => {}
+  const asked = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(resolve => { answer = resolve }))
+  const fetch = withMemory(asked)
+  const abort = new AbortController()
+  const [left, stays] = [fetch('https://a.test', { signal: abort.signal }), fetch('https://a.test')]
+  abort.abort()
+  await expect(left).rejects.toThrow()
+  answer(new Response('here'))
+  expect(await (await stays).text()).toBe('here')
+  expect(asked).toHaveBeenCalledTimes(1)
+  expect(asked.mock.calls[0]![1]).not.toHaveProperty('signal')
+})
+
+test('only so many answers are kept, the oldest go first', async () => {
+  const asked = vi.fn(async (input: RequestInfo | URL) => new Response(String(input as string)))
+  const fetch = withMemory(asked, { most: 2 })
+  for (const path of ['1', '2', '3', '2', '3', '1']) await fetch(`https://a.test/${path}`)
+  expect(asked.mock.calls.map(([url]) => (url as string).at(-1))).toEqual(['1', '2', '3', '1'])
 })
