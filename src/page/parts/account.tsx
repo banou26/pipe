@@ -26,10 +26,11 @@ export const getExtension = async () => {
  * which a browser opens for a press alone. Somebody who closed it is asked nothing more: only with the extension Pipe sees
  * without a further question whether they were done.
  */
-export const enter = async (origin: string) => {
+export const enter = async (origin: string, name: string) => {
   const status = await signIn(origin)
   if (status === 'blocked') say('Your browser blocked the window')
-  return status === 'authed' || isExtensionHere() ? (await ask(CONNECT, { origin })).connect : undefined
+  if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
+  return status === 'authed' || (status === 'closed' && isExtensionHere()) ? (await ask(CONNECT, { origin })).connect : undefined
 }
 
 /**
@@ -44,7 +45,7 @@ export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = fa
   const connect = async () => {
     setBusy(true)
     try {
-      const found = needsSignIn || !isExtensionHere() ? await enter(origin) : (await ask(CONNECT, { origin })).connect
+      const found = needsSignIn || !isExtensionHere() ? await enter(origin, nameOf(origin)) : (await ask(CONNECT, { origin })).connect
       setNobody(found?.state === 'SIGNED_OUT')
       if (found?.state === 'FAILED') say(`No answer from ${nameOf(origin)}`)
     } finally { setBusy(false) }
@@ -63,9 +64,20 @@ export const ConnectStores = () => {
   return <p class="buttons">{accounts.map(account => <ConnectButton key={account.origin} account={account} isBig />)}</p>
 }
 
-export const disconnect = async (origin: string) => {
-  await ask(DISCONNECT, { origin })
-  await signOut(origin)
+/** A store stays connected for as long as its sign-in could not be taken away. */
+export const DisconnectButton = ({ origin }: { origin: string }) => {
+  const { nameOf } = usePlaces()
+  const [isBusy, setBusy] = useState(false)
+  const disconnect = async () => {
+    setBusy(true)
+    try {
+      await signOut(origin)
+      await ask(DISCONNECT, { origin })
+    } catch {
+      say(`Could not sign out of ${nameOf(origin)}`)
+    } finally { setBusy(false) }
+  }
+  return <button disabled={isBusy} onClick={() => void disconnect()}>Disconnect</button>
 }
 
 /** The one thing to do about a store that keeps something back, where there is one. */

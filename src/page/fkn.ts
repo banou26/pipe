@@ -3,16 +3,15 @@ import type { Fetch } from '../../fanout/index.ts'
 
 // The library's main entry brings its sockets along, and those want Node's streams.
 import { fetch as cloudFetch } from '@fkn/lib/cloud/fetch'
-import { fetch as extensionFetch, isExtensionExposed, promptInstall } from '@fkn/lib/extension'
+import { fetch as extensionFetch, isExtensionExposed, promptInstall, setMissingExtensionHandler, waitForExtensionExposure } from '@fkn/lib/extension'
 
 import { withBackoff } from '../../fanout/index.ts'
 import { refusal } from '../sources/types.ts'
 
-/** FKN's extension shows itself up to a moment after the page has loaded. */
-const looked = (async () => {
-  if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, { once: true }))
-  if (!isExtensionExposed()) await new Promise(resolve => setTimeout(resolve, 300))
-})()
+// FKN's card for its extension comes with a press of our own button, and never by itself.
+setMissingExtensionHandler(null)
+/** Settles once the extension has shown itself, or after two seconds without one. */
+const looked = waitForExtensionExposure().catch(() => {})
 
 /** The same as `hasExtension` for a press that cannot wait. */
 export const isExtensionHere = isExtensionExposed

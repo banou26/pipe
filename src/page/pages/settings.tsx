@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Link } from 'wouter-preact'
 
 import { hasExtension } from '../fkn.ts'
-import { ConnectButton, disconnect, getExtension, useAccounts } from '../parts/account.tsx'
+import { ConnectButton, DisconnectButton, getExtension, useAccounts } from '../parts/account.tsx'
 import { StoreMark } from '../parts/store-mark.tsx'
 import { usePlaces } from '../places.ts'
 import { useTitle } from '../title.ts'
@@ -41,7 +41,7 @@ export const Settings = () => {
                 <b>{nameOf(origin)}</b>
                 <span>{isLinked && (name ?? WORDS[state])}</span>
                 {!(isLinked && state === 'SIGNED_IN') && <ConnectButton account={account} />}
-                {isLinked && <button onClick={() => void disconnect(origin)}>Disconnect</button>}
+                {isLinked && <DisconnectButton origin={origin} />}
               </li>
             )
           })}
