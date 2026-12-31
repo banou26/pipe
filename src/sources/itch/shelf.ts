@@ -42,6 +42,9 @@ const rowOf = (item: Element): GameRow[] => {
   }]
 }
 
+/** Some games in a sale cost nothing without it either, and something added to them is on sale. */
+const isReduced = ({ listing }: GameRow) => !!listing?.price && listing.price.amount < listing.price.fullAmount
+
 /** A shelf as its feed, the one form that everybody's browser may read. */
 export const shelf = async ({ sort, price, system, genre, page }: GamePageQuestion, { fetch }: SourceContext) => {
   if (page > LAST_PAGE) return { games: [], hasMore: false }
@@ -50,5 +53,6 @@ export const shelf = async ({ sort, price, system, genre, page }: GamePageQuesti
   const parts = ['games', SORTS[sort ?? 'POPULAR'], ...filters.filter(part => typeof part === 'string').sort()].filter(Boolean)
   const feed = await textAt(fetch, `https://itch.io/${parts.join('/')}.xml?page=${page}`)
   const items = all('item', parseDocument(feed ?? '', { xmlMode: true, lowerCaseTags: true }))
-  return { games: items.flatMap(rowOf), hasMore: items.length === PAGE_SIZE && page < LAST_PAGE }
+  const games = items.flatMap(rowOf)
+  return { games: price === 'ON_SALE' ? games.filter(isReduced) : games, hasMore: items.length === PAGE_SIZE && page < LAST_PAGE }
 }

@@ -40,6 +40,11 @@ test('each question asks one shelf, its parts in the only order that itch.io doe
   }
 })
 
+test('on sale is what costs less than before, and not what a sale of something else goes along with', async () => {
+  const { games } = (await ask({ price: 'ON_SALE' }, 'games/on-sale')).answer!
+  expect(games.map(({ title }) => title)).toEqual(['A Love Like Broken Glass', 'RagBox', 'Repugnant Bounty', 'Fear Assessment', 'PilotError26 [EarlyAccess]'])
+})
+
 test('six of the genres are tags at itch.io, which has no shelf for them under the other word', async () => {
   const { context, addresses } = fakeContext(Object.fromEntries(GENRES.flatMap(({ id }) =>
     ['genre', 'tag'].map(word => [`fetch itch.io/games/${word}-${id}.xml`, saved('shelf.xml')]))))
