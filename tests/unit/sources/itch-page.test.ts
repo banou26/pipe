@@ -158,7 +158,7 @@ test('systems, genres, tags and the video are those of the page, and its words l
     systems: ['WINDOWS', 'MACOS', 'LINUX', 'ANDROID'],
     genres: ['Visual Novel', 'Interactive Fiction'],
     tags: ['Amare', 'Comedy', 'Dating Sim'],
-    videos: [{ embedUrl: 'https://www.youtube-nocookie.com/embed/Q1I31U8iW24', thumbnail: 'https://i.ytimg.com/vi/Q1I31U8iW24/hqdefault.jpg' }],
+    videos: [{ embedUrl: 'https://www.youtube-nocookie.com/embed/Q1I31U8iW24?autoplay=1', thumbnail: 'https://i.ytimg.com/vi/Q1I31U8iW24/hqdefault.jpg' }],
   })
   expect((await pageOf('our-life', html => html.replace('Grow up', '&#8203;Grow  up'))).summary).toBe('Grow up beside a neighbour.')
   expect((await pageOf('funkin')).systems).toEqual(['WEB', 'WINDOWS', 'MACOS', 'LINUX'])

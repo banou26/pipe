@@ -40,7 +40,7 @@ test('a product tells everything about a game', async () => {
       { url: picture(wide, 'product_tile_540w_2x'), width: 1080, height: 500, preview: picture(wide, 'product_tile_117h_2x') },
     ],
     screenshots: screenshots.map(hash => ({ url: picture(hash, 'ggvgl_2x'), preview: picture(hash, 'product_card_screenshot_600') })),
-    videos: [{ embedUrl: 'https://www.youtube-nocookie.com/embed/UqC_MELvUXQ', thumbnail: 'https://i.ytimg.com/vi/UqC_MELvUXQ/hqdefault.jpg' }],
+    videos: [{ embedUrl: 'https://www.youtube-nocookie.com/embed/UqC_MELvUXQ?autoplay=1', thumbnail: 'https://i.ytimg.com/vi/UqC_MELvUXQ/hqdefault.jpg' }],
     systems: ['WINDOWS', 'LINUX', 'MACOS'],
     genres: ['Simulation', 'Managerial'],
     tags: ['Indie', 'Role-playing'],
@@ -274,10 +274,10 @@ test('a game that is not out yet has no price, date, rating or files', async () 
 
 test('makers and publishers are not mixed up, and a video of a site the page cannot show is left out', async () => {
   const shown = saved('v2-outward-ost')
-  shown._embedded.videos = ['https://videos.test/embed/1', 'https://www.youtube.com/embed/UqC_MELvUXQ'].map(href => ({ _links: { self: { href } } }))
+  shown._embedded.videos = ['https://videos.test/embed/1', 'https://www.youtube.com/embed/UqC_MELvUXQ?autoplay=1'].map(href => ({ _links: { self: { href } } }))
   const { developers, publishers, videos } = await lastRow('1181883665', { ...UNKNOWN, shown })
   expect([developers, publishers]).toEqual([['Nine Dots Studio'], ['Prime Matter']])
-  expect(videos!.map(({ embedUrl }) => embedUrl)).toEqual(['https://www.youtube-nocookie.com/embed/UqC_MELvUXQ'])
+  expect(videos!.map(({ embedUrl }) => embedUrl)).toEqual(['https://www.youtube-nocookie.com/embed/UqC_MELvUXQ?autoplay=1'])
 })
 
 test('a line of the requirements is plain text, and a system without lines is left out', async () => {
