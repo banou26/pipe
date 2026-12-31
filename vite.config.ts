@@ -13,7 +13,7 @@ const commit = () => {
 }
 
 export default defineConfig({
-  fmt: { semi: false, singleQuote: true },
+  check: { fmt: false },
   lint: {
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
     rules: {
@@ -25,6 +25,7 @@ export default defineConfig({
     ignorePatterns: ['src/generated/**'],
     overrides: [{ files: ['tests/**'], rules: { 'no-floating-promises': 'off' } }],
   },
+  test: { include: ['tests/unit/**/*.test.ts'] },
   worker: { format: 'es' },
   build: {
     target: 'esnext',

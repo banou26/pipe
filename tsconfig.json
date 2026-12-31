@@ -1,11 +1,8 @@
 {
   "compilerOptions": {
-    "module": "esnext",
     "target": "ESNext",
-    "lib": ["dom", "dom.iterable", "dom.asynciterable", "webworker.iterable", "esnext"],
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
-    "resolveJsonModule": true,
     "noEmit": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -13,6 +10,5 @@
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
     "types": ["node", "vite-plus/client"]
-  },
-  "exclude": ["node_modules", "build"]
+  }
 }
