@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { brokerFrameScript } from '@fkn/lib/broker-frame'
 import preact from '@preact/preset-vite'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 
@@ -49,6 +50,23 @@ export default defineConfig({
     {
       name: 'pipe-commit',
       transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'pipe-commit', content: commit() }, injectTo: 'head' as const }],
+    },
+    {
+      // FKN's hidden page loads beside the app and not after it. A test build has none.
+      name: 'pipe-broker-frame',
+      apply: (_config, { mode }) => mode !== 'fake',
+      transformIndexHtml: () => [{ tag: 'script', children: brokerFrameScript, injectTo: 'body-prepend' as const }],
+    },
+    {
+      // Each hashed file by its name: the website answers a missing path with its start page, and under a pattern a browser
+      // would keep that page as the script for a year.
+      name: 'pipe-headers',
+      apply: 'build' as const,
+      generateBundle(_options, bundle) {
+        const source = Object.keys(bundle).filter(file => /-[\w-]{8}\.\w+$/.test(file))
+          .map(file => `/${file}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('')
+        this.emitFile({ type: 'asset', fileName: '_headers', source })
+      },
     },
   ]),
 })
