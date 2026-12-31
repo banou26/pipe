@@ -1,0 +1,34 @@
+{
+ "platform_id": "itch",
+ "external_id": "362459",
+ "first_release_date": null,
+ "title": {
+  "*": "goodbye, doggy",
+  "en-US": "goodbye, doggy"
+ },
+ "type": "spam",
+ "summary": {
+  "*": "",
+  "en-US": ""
+ },
+ "game": {
+  "first_release_date": null,
+  "title": {
+   "*": "goodbye, doggy",
+   "en-US": "goodbye, doggy"
+  },
+  "type": "spam",
+  "summary": {
+   "*": "",
+   "en-US": ""
+  },
+  "developers": [],
+  "genres": [],
+  "releases": [
+   {
+    "platform_id": "itch",
+    "external_id": "362459"
+   }
+  ]
+ }
+}

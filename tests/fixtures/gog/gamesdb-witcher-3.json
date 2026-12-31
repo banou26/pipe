@@ -1,0 +1,84 @@
+{
+ "platform_id": "gog",
+ "external_id": "1207664643",
+ "first_release_date": "2015-05-19T00:00:00+0000",
+ "title": {
+  "*": "The Witcher 3: Wild Hunt \u2014 Remastered",
+  "en-US": "The Witcher 3: Wild Hunt \u2014 Remastered"
+ },
+ "type": "game",
+ "summary": {
+  "*": "Hunt monsters.",
+  "en-US": "Hunt monsters."
+ },
+ "game": {
+  "first_release_date": "2015-05-19T00:00:00+0000",
+  "title": {
+   "*": "The Witcher 3: Wild Hunt \u2014 Remastered",
+   "en-US": "The Witcher 3: Wild Hunt \u2014 Remastered"
+  },
+  "type": "game",
+  "summary": {
+   "*": "Hunt monsters.",
+   "en-US": "Hunt monsters."
+  },
+  "developers": [
+   {
+    "id": "51071842246821153",
+    "name": "CD Projekt RED",
+    "slug": "cd-projekt-red"
+   }
+  ],
+  "genres": [
+   {
+    "id": "51071842242881003",
+    "name": {
+     "*": "Role-playing (RPG)",
+     "en-US": "Role-playing (RPG)"
+    },
+    "slug": "role-playing-rpg"
+   },
+   {
+    "id": "51071842251704278",
+    "name": {
+     "*": "Adventure",
+     "en-US": "Adventure"
+    },
+    "slug": "adventure"
+   }
+  ],
+  "vertical_cover": {
+   "url_format": "https://images.gog.com/1414bb8777e6c88bf3f0b8afc08e3ec065730fe89dbe76412a1e405cb3646fd7{formatter}.{ext}?namespace=gamesdb"
+  },
+  "releases": [
+   {
+    "platform_id": "steam",
+    "external_id": "292030"
+   },
+   {
+    "platform_id": "steam",
+    "external_id": "420699"
+   },
+   {
+    "platform_id": "steam",
+    "external_id": "steam_292030"
+   },
+   {
+    "platform_id": "gog",
+    "external_id": "1207664643"
+   },
+   {
+    "platform_id": "gog",
+    "external_id": "1425895904"
+   },
+   {
+    "platform_id": "gog",
+    "external_id": "1428055479"
+   },
+   {
+    "platform_id": "itch",
+    "external_id": "e24b6f654169e2e8d9622deb5840a9f5b74668f31a21211104f00524"
+   }
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "_links": {
+  "self": {
+   "href": "/api/products/1640424747/prices?countryCode=US&currency=USD"
+  },
+  "product": {
+   "href": "https://api.gog.com/products/1640424747"
+  }
+ },
+ "_embedded": {
+  "prices": [
+   {
+    "currency": {
+     "code": "USD"
+    },
+    "basePrice": "4999 USD",
+    "finalPrice": "1999 USD",
+    "lowestPrice": "1999 USD",
+    "bonusWalletFunds": "0 USD"
+   }
+  ]
+ }
+}

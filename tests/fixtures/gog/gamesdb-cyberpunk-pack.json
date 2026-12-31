@@ -1,0 +1,34 @@
+{
+ "platform_id": "gog",
+ "external_id": "2093619782",
+ "first_release_date": "2020-12-10T00:00:00+0000",
+ "title": {
+  "*": "Cyberpunk 2077",
+  "en-US": "Cyberpunk 2077"
+ },
+ "type": "spam",
+ "summary": {
+  "*": "<img alt=\"\" src=\"https://items.gog.com/not_a_cp/ENG_product-page-addons_v2.png\">\r\n<hr>\r\n<br>\r\n<b>Cyberpunk 2077</b> is a story in a city. It is large.<br><br>\r\nMore of it.",
+  "en-US": "<img alt=\"\" src=\"https://items.gog.com/not_a_cp/ENG_product-page-addons_v2.png\">\r\n<hr>\r\n<br>\r\n<b>Cyberpunk 2077</b> is a story in a city. It is large.<br><br>\r\nMore of it."
+ },
+ "game": {
+  "first_release_date": null,
+  "title": {
+   "*": "Cyberpunk 2077",
+   "en-US": "Cyberpunk 2077"
+  },
+  "type": "spam",
+  "summary": {
+   "*": "<img alt=\"\" src=\"https://items.gog.com/not_a_cp/ENG_product-page-addons_v2.png\">\r\n<hr>\r\n<br>\r\n<b>Cyberpunk 2077</b> is a story in a city. It is large.<br><br>\r\nMore of it.",
+   "en-US": "<img alt=\"\" src=\"https://items.gog.com/not_a_cp/ENG_product-page-addons_v2.png\">\r\n<hr>\r\n<br>\r\n<b>Cyberpunk 2077</b> is a story in a city. It is large.<br><br>\r\nMore of it."
+  },
+  "developers": [],
+  "genres": [],
+  "releases": [
+   {
+    "platform_id": "gog",
+    "external_id": "2093619782"
+   }
+  ]
+ }
+}

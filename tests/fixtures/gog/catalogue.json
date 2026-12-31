@@ -1,0 +1,419 @@
+{
+ "pages": 241,
+ "currentlyShownProductCount": 8663,
+ "productCount": 8663,
+ "searchAlgo": "default",
+ "products": [
+  {
+   "id": "1640424747",
+   "slug": "the_witcher_3_wild_hunt_game_of_the_year_edition",
+   "title": "The Witcher 3: Wild Hunt \u2014 Remastered",
+   "productType": "pack",
+   "productState": "default",
+   "releaseDate": "2016.08.30",
+   "storeReleaseDate": "2016.08.29",
+   "coverVertical": "https://images.gog-statics.com/79ac87014addb87a16fb636a404ff8b667865f7059b9bc0a8438b69d17ddd88b.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/536b00d90b91d9248d08aff37920d9706995337cb708cb69fa45e7900edf80b7.png",
+   "screenshots": [
+    "https://images.gog-statics.com/7f90d3ceac2d240ff069544bd11ea2f5c3bab17c39a812dc2d37479e8958e243_{formatter}.jpg"
+   ],
+   "developers": [
+    "CD PROJEKT RED"
+   ],
+   "publishers": [
+    "CD PROJEKT RED"
+   ],
+   "operatingSystems": [
+    "windows"
+   ],
+   "price": {
+    "final": "\uffe52,640",
+    "base": "\uffe56,600",
+    "discount": "-60%",
+    "finalMoney": {
+     "amount": "2640",
+     "currency": "JPY",
+     "discount": "3960"
+    },
+    "baseMoney": {
+     "amount": "6600",
+     "currency": "JPY"
+    }
+   },
+   "genres": [
+    {
+     "name": "Role-playing",
+     "slug": "rpg"
+    },
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    },
+    {
+     "name": "Fantasy",
+     "slug": "fantasy"
+    }
+   ],
+   "reviewsRating": 48,
+   "reviewsCount": 14403
+  },
+  {
+   "id": "1207658787",
+   "slug": "heroes_of_might_and_magic_3_complete_edition",
+   "title": "Heroes of Might and Magic\u00ae 3: Complete",
+   "productType": "game",
+   "productState": "default",
+   "releaseDate": "1999.06.01",
+   "storeReleaseDate": null,
+   "coverVertical": "https://images.gog-statics.com/869b56a1048405d97f48358ea537af2c08c9d8cd508f8e4a82883bf8eafad361.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/a18a7017bdca7bdd14fb003a46522e320051d3e9c1fb939559a4517d90f86170.png",
+   "screenshots": [
+    "https://images.gog-statics.com/585207428de200a4e827011f98bc9ebd2403b9a2f0a69d4017a580f754737edf_{formatter}.jpg"
+   ],
+   "developers": [
+    "New World Computing, Inc."
+   ],
+   "publishers": [
+    "Ubisoft"
+   ],
+   "operatingSystems": [
+    "windows"
+   ],
+   "price": {
+    "final": "$4.99",
+    "base": "$9.99",
+    "discount": "-50%",
+    "finalMoney": {
+     "amount": "4.99",
+     "currency": "USD",
+     "discount": "5.00"
+    },
+    "baseMoney": {
+     "amount": "9.99",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "Strategy",
+     "slug": "strategy"
+    },
+    {
+     "name": "Turn-based",
+     "slug": "turnbased"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Fantasy",
+     "slug": "fantasy"
+    },
+    {
+     "name": "Atmospheric",
+     "slug": "atmospheric"
+    }
+   ],
+   "reviewsRating": 48,
+   "reviewsCount": 16214
+  },
+  {
+   "id": "1587135163",
+   "slug": "the_witcher_4",
+   "title": "The Witcher 4",
+   "productType": "game",
+   "productState": "coming-soon",
+   "releaseDate": null,
+   "storeReleaseDate": null,
+   "coverVertical": "https://images.gog-statics.com/cab03740220399d64e87f63956ea90165a49d930d8bf360b0ac4ef98a02b0388.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/981df3bd86d080efce24660670677f99284cf5cc64e972dffcf07bd112d3c916.png",
+   "screenshots": [
+    "https://images.gog-statics.com/97755c3f82ed259a3cfd282b143e007720a9f736f5167280d85585e5ba0fc7ea_{formatter}.jpg"
+   ],
+   "developers": [
+    "CD PROJEKT RED"
+   ],
+   "publishers": [
+    "CD PROJEKT RED"
+   ],
+   "operatingSystems": [
+    "windows"
+   ],
+   "price": null,
+   "genres": [
+    {
+     "name": "Role-playing",
+     "slug": "rpg"
+    },
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    },
+    {
+     "name": "Action",
+     "slug": "action"
+    }
+   ],
+   "reviewsRating": 0,
+   "reviewsCount": 0
+  },
+  {
+   "id": "1361243432",
+   "slug": "manor_lords",
+   "title": "Manor Lords",
+   "productType": "game",
+   "productState": "early-access",
+   "releaseDate": "2024.04.26",
+   "storeReleaseDate": "2024.04.26",
+   "coverVertical": "https://images.gog-statics.com/a4d1753f0a443a79ac4fa5a07ed85796089b424a6f4f647cd006d86b120be2fe.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/1e07143b952181ab7b723c2df2adfe26d9f653b38d7fd4717631cb881a305732.png",
+   "screenshots": [
+    "https://images.gog-statics.com/2c0b1932ff654f1224b074ebcc8ac0da0abf488b2f5192eae1fa9d2c4f131208_{formatter}.jpg"
+   ],
+   "developers": [
+    "Slavic Magic"
+   ],
+   "publishers": [
+    "Hooded Horse"
+   ],
+   "operatingSystems": [
+    "windows"
+   ],
+   "price": {
+    "final": "$25.99",
+    "base": "$39.99",
+    "discount": "-35%",
+    "finalMoney": {
+     "amount": "25.99",
+     "currency": "USD",
+     "discount": "14.00"
+    },
+    "baseMoney": {
+     "amount": "39.99",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "Strategy",
+     "slug": "strategy"
+    },
+    {
+     "name": "Historical",
+     "slug": "historical"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Indie",
+     "slug": "indie"
+    },
+    {
+     "name": "Atmospheric",
+     "slug": "atmospheric"
+    }
+   ],
+   "reviewsRating": 41,
+   "reviewsCount": 542
+  },
+  {
+   "id": "1702533097",
+   "slug": "moons_of_ardan",
+   "title": "Moons of Ardan",
+   "productType": "game",
+   "productState": "early-access",
+   "releaseDate": "2021.10.21",
+   "storeReleaseDate": "2024.02.28",
+   "coverVertical": "https://images.gog-statics.com/4d42b1c10fa3c199c59eeb03f60f97798a55493a46cbee40efe933a3a1a341fa.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/b824c22d44959ae5a4d84517a1f37cd43bd02423dc0b30d7304bdc7e2142af7c.png",
+   "screenshots": [
+    "https://images.gog-statics.com/c6721f73bb3a1bd2aedb730a61cac41d9e987e6ca115c7f01424503a3d9f5668_{formatter}.jpg"
+   ],
+   "developers": [
+    "Pandora Technology"
+   ],
+   "publishers": [
+    "Pandora Technology"
+   ],
+   "operatingSystems": [
+    "windows"
+   ],
+   "price": {
+    "final": "$14.99",
+    "base": "$19.99",
+    "discount": "-25%",
+    "finalMoney": {
+     "amount": "14.99",
+     "currency": "USD",
+     "discount": "5.00"
+    },
+    "baseMoney": {
+     "amount": "19.99",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "Simulation",
+     "slug": "simulation"
+    },
+    {
+     "name": "Building",
+     "slug": "building"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Indie",
+     "slug": "indie"
+    },
+    {
+     "name": "Exploration",
+     "slug": "exploration"
+    },
+    {
+     "name": "Demo",
+     "slug": "demo"
+    }
+   ],
+   "reviewsRating": 43,
+   "reviewsCount": 9
+  },
+  {
+   "id": "1691128039",
+   "slug": "shogun_showdown_prologue",
+   "title": "Shogun Showdown: Prologue",
+   "productType": "game",
+   "productState": "default",
+   "releaseDate": "2023.04.04",
+   "storeReleaseDate": "2023.04.12",
+   "coverVertical": "https://images.gog-statics.com/8aced7491c5d8ff1cc13d67f427a51268b84a77dadbca9cae7b7656cbd430d58.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/b036aa55f25a21c5a85c469662c6b301842b7ee28b55d0fb54a73b0209252ee3.png",
+   "screenshots": [
+    "https://images.gog-statics.com/28aa27818d66c7a913b1e6905002403d36e3d74662a47b7c9b10e1621db17ff1_{formatter}.jpg"
+   ],
+   "developers": [
+    "Roboatino"
+   ],
+   "publishers": [
+    "Goblinz Publishing"
+   ],
+   "operatingSystems": [
+    "windows",
+    "linux",
+    "osx"
+   ],
+   "price": {
+    "final": "$0.00",
+    "base": "$0.00",
+    "discount": null,
+    "finalMoney": {
+     "amount": "0.00",
+     "currency": "USD",
+     "discount": "0.00"
+    },
+    "baseMoney": {
+     "amount": "0.00",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "Strategy",
+     "slug": "strategy"
+    },
+    {
+     "name": "Turn-based",
+     "slug": "turnbased"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Strategy",
+     "slug": "strategy"
+    },
+    {
+     "name": "2D",
+     "slug": "two-dimensional"
+    }
+   ],
+   "reviewsRating": 42,
+   "reviewsCount": 17
+  },
+  {
+   "id": "1882498589",
+   "slug": "norco_act_one",
+   "title": "NORCO Act One",
+   "productType": "game",
+   "productState": "default",
+   "releaseDate": "2021.08.19",
+   "storeReleaseDate": "2022.01.20",
+   "coverVertical": "https://images.gog-statics.com/c8db82fe4f0a6f4ff5e01a72ba5dab956b1ec463d386268816da0be309335eaa.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/d21005334773124c2417c36e68fa6c8cd827340c017d1fa9fede9c6843453f05.png",
+   "screenshots": [
+    "https://images.gog-statics.com/8c3706f110168abfe2bcbf85735a54dcafbcde410e28231a2b5963cb7a8eca9e_{formatter}.jpg"
+   ],
+   "developers": [
+    "Geography of Robots"
+   ],
+   "publishers": [
+    "Raw Fury"
+   ],
+   "operatingSystems": [
+    "windows",
+    "osx"
+   ],
+   "price": {
+    "final": "$0.00",
+    "base": "$0.00",
+    "discount": null,
+    "finalMoney": {
+     "amount": "0.00",
+     "currency": "USD",
+     "discount": "0.00"
+    },
+    "baseMoney": {
+     "amount": "0.00",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    },
+    {
+     "name": "Point-and-click",
+     "slug": "pointandclick"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    },
+    {
+     "name": "Indie",
+     "slug": "indie"
+    },
+    {
+     "name": "Demo",
+     "slug": "demo"
+    }
+   ],
+   "reviewsRating": 39,
+   "reviewsCount": 15
+  }
+ ]
+}

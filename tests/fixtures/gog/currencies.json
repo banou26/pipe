@@ -1,0 +1,203 @@
+{
+ "AE": [
+  "AED",
+  "USD"
+ ],
+ "AR": [
+  "USD"
+ ],
+ "AU": [
+  "AUD",
+  "USD"
+ ],
+ "BA": [
+  "USD"
+ ],
+ "BG": [
+  "EUR",
+  "USD"
+ ],
+ "BO": [
+  "USD"
+ ],
+ "BR": [
+  "BRL",
+  "USD"
+ ],
+ "CA": [
+  "CAD",
+  "USD"
+ ],
+ "CH": [
+  "CHF",
+  "EUR",
+  "USD"
+ ],
+ "CL": [
+  "USD"
+ ],
+ "CN": [
+  "CNY",
+  "USD"
+ ],
+ "CO": [
+  "USD"
+ ],
+ "CZ": [
+  "CZK",
+  "EUR",
+  "USD"
+ ],
+ "DE": [
+  "EUR",
+  "USD"
+ ],
+ "DK": [
+  "DKK",
+  "EUR",
+  "USD"
+ ],
+ "EE": [
+  "EUR",
+  "USD"
+ ],
+ "EG": [
+  "USD"
+ ],
+ "GB": [
+  "GBP",
+  "USD",
+  "EUR"
+ ],
+ "GE": [
+  "USD"
+ ],
+ "HK": [
+  "USD"
+ ],
+ "HR": [
+  "EUR",
+  "USD"
+ ],
+ "HU": [
+  "EUR",
+  "HUF",
+  "USD"
+ ],
+ "ID": [
+  "IDR",
+  "USD"
+ ],
+ "IL": [
+  "ILS",
+  "USD"
+ ],
+ "IN": [
+  "USD"
+ ],
+ "IS": [
+  "EUR",
+  "USD"
+ ],
+ "JP": [
+  "JPY",
+  "USD"
+ ],
+ "KR": [
+  "KRW",
+  "USD"
+ ],
+ "KW": [
+  "USD"
+ ],
+ "KZ": [
+  "KZT",
+  "USD"
+ ],
+ "LT": [
+  "EUR",
+  "USD"
+ ],
+ "MX": [
+  "MXN",
+  "USD"
+ ],
+ "MY": [
+  "USD"
+ ],
+ "NO": [
+  "NOK",
+  "EUR",
+  "USD"
+ ],
+ "NZ": [
+  "AUD",
+  "NZD",
+  "USD"
+ ],
+ "PE": [
+  "USD"
+ ],
+ "PH": [
+  "USD"
+ ],
+ "PL": [
+  "PLN",
+  "EUR",
+  "USD"
+ ],
+ "QA": [
+  "USD"
+ ],
+ "RO": [
+  "EUR",
+  "RON",
+  "USD"
+ ],
+ "RS": [
+  "EUR",
+  "USD"
+ ],
+ "RU": [
+  "RUB",
+  "USD"
+ ],
+ "SA": [
+  "SAR",
+  "USD"
+ ],
+ "SE": [
+  "SEK",
+  "EUR",
+  "USD"
+ ],
+ "SG": [
+  "SGD",
+  "USD"
+ ],
+ "TH": [
+  "THB",
+  "USD"
+ ],
+ "TR": [
+  "TRY",
+  "USD"
+ ],
+ "TW": [
+  "USD"
+ ],
+ "UA": [
+  "UAH",
+  "USD"
+ ],
+ "UY": [
+  "USD"
+ ],
+ "VN": [
+  "USD"
+ ],
+ "ZA": [
+  "USD",
+  "ZAR"
+ ]
+}

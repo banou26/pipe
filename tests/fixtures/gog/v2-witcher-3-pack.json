@@ -1,0 +1,220 @@
+{
+ "inDevelopment": {
+  "active": false
+ },
+ "releaseStatus": "default",
+ "description": "<p class=\"module\">\nTwo <i>expansions</i> &amp; the game.\n</p>\n\n<p>\n<a href=\"https://www.gog.com/game/the_witcher_4\"><img src=\"https://items.gog.com/the_witcher_4/W4WLEN.png\"></a>\n</p>\n<hr>\n<p>\n&nbsp;<a href=\"https://www.gog.com/game/another\"><img src=\"https://items.gog.com/another.png\">&nbsp;</a>&nbsp;\n</p>\n<p>\n<img src=\"https://images.gog.com/2c36590b99f4813b54060d32dfe4ec4710e7f672db48b2baf387fe2711d54934.jpg\"> <img>\n</p>",
+ "_links": {
+  "store": {
+   "href": "https://www.gog.com/en/game/the_witcher_3_wild_hunt_game_of_the_year_edition"
+  },
+  "boxArtImage": {
+   "href": "https://images.gog-statics.com/79ac87014addb87a16fb636a404ff8b667865f7059b9bc0a8438b69d17ddd88b.jpg"
+  }
+ },
+ "_embedded": {
+  "product": {
+   "id": 1640424747,
+   "title": "The Witcher 3: Wild Hunt \u2014 Remastered",
+   "isInstallable": false,
+   "isPreorder": false,
+   "globalReleaseDate": "2016-08-30T00:00:00+02:00",
+   "gogReleaseDate": "2016-08-29T23:00:00+02:00",
+   "category": "PACK",
+   "_links": {
+    "image": {
+     "href": "https://images.gog-statics.com/536b00d90b91d9248d08aff37920d9706995337cb708cb69fa45e7900edf80b7_{formatter}.png",
+     "templated": true
+    }
+   }
+  },
+  "productType": "PACK",
+  "localizations": [
+   {
+    "_embedded": {
+     "language": {
+      "code": "ar",
+      "name": "Arabic"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "br",
+      "name": "Portuguese (Brazilian)"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "br",
+      "name": "Portuguese (Brazilian)"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cn",
+      "name": "Chinese Simplified"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cn",
+      "name": "Chinese Simplified"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cz",
+      "name": "Czech"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "de",
+      "name": "German"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   }
+  ],
+  "videos": [
+   {
+    "provider": "youtube",
+    "videoId": "xisSY6YhvXQ",
+    "_links": {
+     "self": {
+      "href": "https://www.youtube.com/embed/xisSY6YhvXQ?wmode=opaque&rel=0"
+     },
+     "thumbnail": {
+      "href": "https://img.youtube.com/vi/xisSY6YhvXQ/hqdefault.jpg"
+     }
+    }
+   }
+  ],
+  "screenshots": [
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/7f90d3ceac2d240ff069544bd11ea2f5c3bab17c39a812dc2d37479e8958e243_{formatter}.jpg"
+     }
+    }
+   },
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/cace52b541391f95311bb24c2cb029f540fde9bef5172424ca67c28dcc7da9ce_{formatter}.jpg"
+     }
+    }
+   }
+  ],
+  "publishers": [
+   {
+    "name": "CD PROJEKT RED",
+    "searchIndex": "cd-projekt-red"
+   }
+  ],
+  "developers": [
+   {
+    "name": "CD PROJEKT RED",
+    "searchIndex": "cd-projekt-red"
+   }
+  ],
+  "supportedOperatingSystems": [
+   {
+    "operatingSystem": {
+     "name": "windows",
+     "versions": "Windows"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "64-bit Windows 11"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "12 GB RAM"
+       }
+      ]
+     },
+     {
+      "type": "recommended",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "64-bit Windows 11"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "16 GB RAM"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "tags": [
+   {
+    "id": 57,
+    "name": "Role-playing",
+    "level": 1,
+    "slug": "rpg"
+   },
+   {
+    "id": 69,
+    "name": "Adventure",
+    "level": 2,
+    "slug": "adventure"
+   }
+  ],
+  "properties": [
+   {
+    "name": "Adventure",
+    "slug": "adventure"
+   },
+   {
+    "name": "Fantasy",
+    "slug": "fantasy"
+   }
+  ]
+ }
+}

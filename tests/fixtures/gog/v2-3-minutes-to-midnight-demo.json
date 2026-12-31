@@ -1,0 +1,286 @@
+{
+ "inDevelopment": {
+  "active": false
+ },
+ "releaseStatus": "default",
+ "description": "A demo.",
+ "_links": {
+  "store": {
+   "href": "https://www.gog.com/en/game/3_minutes_to_midnight_demo"
+  },
+  "boxArtImage": {
+   "href": "https://images.gog-statics.com/3c54c83b79efa91ad63b839ffb0b5126bde7257116f8d5b4f51c3852c3aaeaa5.jpg"
+  }
+ },
+ "_embedded": {
+  "product": {
+   "id": 2145089994,
+   "title": "3 Minutes to Midnight Demo",
+   "isInstallable": true,
+   "isPreorder": false,
+   "gogReleaseDate": "2024-12-18T14:55:00+01:00",
+   "category": "GAME",
+   "_links": {
+    "image": {
+     "href": "https://images.gog-statics.com/be9a24e35c3bb5cb6ef5fe8a13456b888bbd6f459291118e01a3fff96c08aeb3_{formatter}.png",
+     "templated": true
+    }
+   }
+  },
+  "productType": "GAME",
+  "localizations": [
+   {
+    "_embedded": {
+     "language": {
+      "code": "br",
+      "name": "Portuguese (Brazilian)"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "ca",
+      "name": "Catalan"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cn",
+      "name": "Chinese Simplified"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "de",
+      "name": "German"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "en",
+      "name": "English"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "en",
+      "name": "English"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "es",
+      "name": "Spanish"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   }
+  ],
+  "videos": [],
+  "screenshots": [
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/85a591fd9165d95053e9386f66d6c8f8645493492616e9fc44d6cacb40d35f3a_{formatter}.jpg"
+     }
+    }
+   },
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/526ab96aff973d6f8e40675d7d57ede7a6c3854095391b5dcd8241a6dfbbb315_{formatter}.jpg"
+     }
+    }
+   }
+  ],
+  "publishers": [
+   {
+    "name": "Scarecrow Studio",
+    "searchIndex": "scarecrow-studio"
+   }
+  ],
+  "developers": [
+   {
+    "name": "Scarecrow Studio",
+    "searchIndex": "scarecrow-studio"
+   }
+  ],
+  "supportedOperatingSystems": [
+   {
+    "operatingSystem": {
+     "name": "windows",
+     "versions": "Windows"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "Windows 10 version 21H1"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "8 GB RAM"
+       }
+      ]
+     },
+     {
+      "type": "recommended",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "Windows 10 version 21H1"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "8 GB RAM"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "operatingSystem": {
+     "name": "linux",
+     "versions": "Linux"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "Ubuntu 20.04 or newer"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "8 GB RAM"
+       }
+      ]
+     },
+     {
+      "type": "recommended",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "Ubuntu 20.04 or newer"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "8 GB RAM"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "operatingSystem": {
+     "name": "osx",
+     "versions": "Mac OS X"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "macOS 12 Monterey"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "8 GB RAM"
+       }
+      ]
+     },
+     {
+      "type": "recommended",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "macOS 12 Monterey"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "8 GB RAM"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "tags": [
+   {
+    "id": 87,
+    "name": "Adventure",
+    "level": 1,
+    "slug": "adventure"
+   },
+   {
+    "id": 88,
+    "name": "Point-and-click",
+    "level": 2,
+    "slug": "pointandclick"
+   }
+  ],
+  "properties": [
+   {
+    "name": "Adventure",
+    "slug": "adventure"
+   },
+   {
+    "name": "Story Rich",
+    "slug": "story-rich"
+   }
+  ]
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "id": 1453375253,
+ "title": "Stardew Valley",
+ "slug": "stardew_valley",
+ "is_installable": true,
+ "game_type": "game",
+ "release_date": "2016-02-26T18:59:00+0100",
+ "downloads": {
+  "installers": [
+   {
+    "id": "installer_windows_en",
+    "name": "Stardew Valley",
+    "os": "windows",
+    "language": "en",
+    "language_full": "English",
+    "version": "1.6.15.24357.8705766150",
+    "total_size": 645922816,
+    "files": [
+     {
+      "id": "en1installer0",
+      "size": 645922816,
+      "downlink": "https://api.gog.com/products/1453375253/downlink/installer/en1installer0"
+     }
+    ]
+   },
+   {
+    "id": "installer_mac_en",
+    "name": "Stardew Valley",
+    "os": "mac",
+    "language": "en",
+    "language_full": "English",
+    "version": "1.6.15.24357.8705766150",
+    "total_size": 489684992,
+    "files": [
+     {
+      "id": "en2installer0",
+      "size": 489684992,
+      "downlink": "https://api.gog.com/products/1453375253/downlink/installer/en2installer0"
+     }
+    ]
+   },
+   {
+    "id": "installer_linux_en",
+    "name": "Stardew Valley",
+    "os": "linux",
+    "language": "en",
+    "language_full": "English",
+    "version": "1.6.15.24357.8705766150",
+    "total_size": 493879296,
+    "files": [
+     {
+      "id": "en3installer0",
+      "size": 493879296,
+      "downlink": "https://api.gog.com/products/1453375253/downlink/installer/en3installer0"
+     }
+    ]
+   }
+  ],
+  "patches": [
+   {
+    "id": "en1patch0",
+    "name": "Patch (1.6.15.24355.8684237877 to 1.6.15.24357.8705766150)",
+    "os": "windows",
+    "language": "en",
+    "language_full": "English",
+    "version": "1.6.15.24357.8705766150",
+    "total_size": 5242880,
+    "files": [
+     {
+      "id": "en1patch0",
+      "size": 5242880,
+      "downlink": "https://api.gog.com/products/1453375253/downlink/patch/en1patch0"
+     }
+    ]
+   }
+  ],
+  "language_packs": [],
+  "bonus_content": [
+   {
+    "id": 93064,
+    "name": "MAC 1.5.6 32bit Build",
+    "type": "game add-ons",
+    "count": 1,
+    "total_size": 512753664,
+    "files": [
+     {
+      "id": 93064,
+      "size": 512753664,
+      "downlink": "https://api.gog.com/products/1453375253/downlink/product_bonus/93064"
+     }
+    ]
+   }
+  ]
+ }
+}

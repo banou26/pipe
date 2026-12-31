@@ -1,0 +1,32 @@
+{
+ "_links": {
+  "self": {
+   "href": "/api/products/1453375253/prices?countryCode=JP"
+  },
+  "product": {
+   "href": "https://api.gog.com/products/1453375253"
+  }
+ },
+ "_embedded": {
+  "prices": [
+   {
+    "currency": {
+     "code": "JPY"
+    },
+    "basePrice": "148000 JPY",
+    "finalPrice": "148000 JPY",
+    "lowestPrice": null,
+    "bonusWalletFunds": "0 JPY"
+   },
+   {
+    "currency": {
+     "code": "USD"
+    },
+    "basePrice": "935 USD",
+    "finalPrice": "935 USD",
+    "lowestPrice": null,
+    "bonusWalletFunds": "0 USD"
+   }
+  ]
+ }
+}

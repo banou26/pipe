@@ -1,0 +1,57 @@
+{
+ "id": 1207658787,
+ "title": "Heroes of Might and Magic\u00ae 3: Complete",
+ "slug": "heroes_of_might_and_magic_3_complete_edition",
+ "is_installable": true,
+ "game_type": "game",
+ "release_date": null,
+ "downloads": {
+  "installers": [
+   {
+    "id": "installer_windows_en",
+    "name": "Heroes of Might and Magic\u00ae 3: Complete",
+    "os": "windows",
+    "language": "en",
+    "language_full": "English",
+    "version": "4.0 (3.2) GOG 0.1",
+    "total_size": 1006632960,
+    "files": [
+     {
+      "id": "en1installer0",
+      "size": 1048576,
+      "downlink": "https://api.gog.com/products/1207658787/downlink/installer/en1installer0"
+     },
+     {
+      "id": "en1installer1",
+      "size": 1005584384,
+      "downlink": "https://api.gog.com/products/1207658787/downlink/installer/en1installer1"
+     }
+    ]
+   },
+   {
+    "id": "installer_windows_pl",
+    "name": "Heroes of Might and Magic\u00ae 3: Complete",
+    "os": "windows",
+    "language": "pl",
+    "language_full": "polski",
+    "version": "4.0 (3.2) GOG 0.1",
+    "total_size": 852492288,
+    "files": [
+     {
+      "id": "pl1installer0",
+      "size": 1048576,
+      "downlink": "https://api.gog.com/products/1207658787/downlink/installer/pl1installer0"
+     },
+     {
+      "id": "pl1installer1",
+      "size": 851443712,
+      "downlink": "https://api.gog.com/products/1207658787/downlink/installer/pl1installer1"
+     }
+    ]
+   }
+  ],
+  "patches": [],
+  "language_packs": [],
+  "bonus_content": []
+ }
+}

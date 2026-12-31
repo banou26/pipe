@@ -1,0 +1,267 @@
+{
+ "inDevelopment": {
+  "active": false
+ },
+ "releaseStatus": "default",
+ "description": " <img src=\"https://items.gog.com/stardew_valley/animalStrip2.png\">\n\n<br>\nA farm of your own.\n<br>\n\n<br>\n<b>Features </b>\n<br>\n<ul class=\"bb_ul\"><li><b>Farm!  </b> Grow crops. \n<br>\n\n<br>\n</li><li><b>Fish. </b></li></ul>",
+ "_links": {
+  "store": {
+   "href": "https://www.gog.com/en/game/stardew_valley"
+  },
+  "boxArtImage": {
+   "href": "https://images.gog-statics.com/882582078ddac553dd0a63c4a1f9cbe1a20774692cffce786cf9bc89338be930.jpg"
+  }
+ },
+ "_embedded": {
+  "product": {
+   "id": 1453375253,
+   "title": "Stardew Valley",
+   "isInstallable": true,
+   "isPreorder": false,
+   "globalReleaseDate": "2016-02-26T00:00:00+01:00",
+   "gogReleaseDate": "2016-02-26T18:59:00+01:00",
+   "category": "GAME",
+   "_links": {
+    "image": {
+     "href": "https://images.gog-statics.com/27d65260098fedca970a717b09a3e2513d8c2a84d02a81ac508b768c011cb46b_{formatter}.png",
+     "templated": true
+    }
+   }
+  },
+  "productType": "GAME",
+  "localizations": [
+   {
+    "_embedded": {
+     "language": {
+      "code": "br",
+      "name": "Portuguese (Brazilian)"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cn",
+      "name": "Chinese Simplified"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "de",
+      "name": "German"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "en",
+      "name": "English"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "es",
+      "name": "Spanish"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "fr",
+      "name": "French"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "hu",
+      "name": "Hungarian"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   }
+  ],
+  "videos": [
+   {
+    "provider": "youtube",
+    "videoId": "UqC_MELvUXQ",
+    "_links": {
+     "self": {
+      "href": "https://www.youtube.com/embed/UqC_MELvUXQ?wmode=opaque&rel=0"
+     },
+     "thumbnail": {
+      "href": "https://img.youtube.com/vi/UqC_MELvUXQ/hqdefault.jpg"
+     }
+    }
+   }
+  ],
+  "screenshots": [
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/3f56b69c38b21a44c8e1b526dd8835a1e391caf121339dcaf7ed0cb5b173e24a_{formatter}.jpg"
+     }
+    }
+   },
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/c2b5fafe3295f9c8a34f1df45446236fbeeaea2336846629cd8e194d4b69691a_{formatter}.jpg"
+     }
+    }
+   }
+  ],
+  "publishers": [
+   {
+    "name": "ConcernedApe",
+    "searchIndex": "concernedape"
+   }
+  ],
+  "developers": [
+   {
+    "name": "ConcernedApe",
+    "searchIndex": "concernedape"
+   }
+  ],
+  "supportedOperatingSystems": [
+   {
+    "operatingSystem": {
+     "name": "windows",
+     "versions": "Windows"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "Windows 7 / 8 / 10"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "2 GB RAM"
+       },
+       {
+        "id": "network",
+        "name": "Network:",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "operatingSystem": {
+     "name": "linux",
+     "versions": "Linux"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "Ubuntu 14.04, 16.04 or newer"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "2 GB RAM"
+       },
+       {
+        "id": "network",
+        "name": "Network:",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "operatingSystem": {
+     "name": "osx",
+     "versions": "Mac OS X"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "OS X 10.10 or later"
+       },
+       {
+        "id": "memory",
+        "name": "Memory:",
+        "description": "2 GB RAM"
+       },
+       {
+        "id": "network",
+        "name": "Network:",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "tags": [
+   {
+    "id": 61,
+    "name": "Simulation",
+    "level": 1,
+    "slug": "simulation"
+   },
+   {
+    "id": 95,
+    "name": "Managerial",
+    "level": 3,
+    "slug": "managerial"
+   }
+  ],
+  "properties": [
+   {
+    "name": "Indie",
+    "slug": "indie"
+   },
+   {
+    "name": "Role-playing",
+    "slug": "role-playing"
+   }
+  ]
+ }
+}

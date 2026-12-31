@@ -1,0 +1,108 @@
+{
+ "inDevelopment": {
+  "active": false
+ },
+ "releaseStatus": "default",
+ "description": "Music.",
+ "_links": {
+  "store": {
+   "href": "https://www.gog.com/en/game/outward_ost"
+  },
+  "boxArtImage": {
+   "href": "https://images.gog-statics.com/0211f1ccefa38870402a882afca1078a09ff5a4af82ff04e17dcb568012d5dac.jpg"
+  }
+ },
+ "_embedded": {
+  "product": {
+   "id": 1181883665,
+   "title": "Outward OST",
+   "isInstallable": false,
+   "isPreorder": false,
+   "globalReleaseDate": "2020-02-20T00:00:00+01:00",
+   "gogReleaseDate": "2020-02-20T15:55:00+01:00",
+   "category": "GAME",
+   "_links": {
+    "image": {
+     "href": "https://images.gog-statics.com/16fe4bc8bac05b29117fbc10f8cf398f593bd9b9ccd21b1780c4d6845f6f3ec2_{formatter}.png",
+     "templated": true
+    }
+   }
+  },
+  "productType": "GAME",
+  "localizations": [
+   {
+    "_embedded": {
+     "language": {
+      "code": "en",
+      "name": "English"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   }
+  ],
+  "videos": [],
+  "screenshots": [
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/9b87184c0223768c8e7e1df102ce8b73a2d508a4713a45b2600ecfaec49e2d6a_{formatter}.jpg"
+     }
+    }
+   },
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/bbedd618d4f2ce263ac6c9deed6aa1b5f2a7df32282367013dc06eadb5204d26_{formatter}.jpg"
+     }
+    }
+   }
+  ],
+  "publishers": [
+   {
+    "name": "Prime Matter",
+    "searchIndex": "prime-matter"
+   }
+  ],
+  "developers": [
+   {
+    "name": "Nine Dots Studio",
+    "searchIndex": "nine-dots-studio"
+   }
+  ],
+  "supportedOperatingSystems": [
+   {
+    "operatingSystem": {
+     "name": "windows",
+     "versions": "Windows"
+    },
+    "systemRequirements": []
+   }
+  ],
+  "tags": [
+   {
+    "id": 57,
+    "name": "Role-playing",
+    "level": 1,
+    "slug": "rpg"
+   },
+   {
+    "id": 71,
+    "name": "Fantasy",
+    "level": 3,
+    "slug": "fantasy"
+   }
+  ],
+  "properties": [
+   {
+    "name": "Fantasy",
+    "slug": "fantasy"
+   },
+   {
+    "name": "Atmospheric",
+    "slug": "atmospheric"
+   }
+  ]
+ }
+}

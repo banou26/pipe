@@ -1,0 +1,76 @@
+{
+ "platform_id": "itch",
+ "external_id": "216996",
+ "first_release_date": null,
+ "title": {
+  "*": "Celeste",
+  "en-US": "Celeste"
+ },
+ "type": "game",
+ "summary": {
+  "*": "Climb a mountain!\n\nBe brave",
+  "en-US": "Climb a mountain!\n\nBe brave"
+ },
+ "game": {
+  "first_release_date": "2018-01-25T00:00:00+0000",
+  "title": {
+   "*": "Celeste",
+   "en-US": "Celeste"
+  },
+  "type": "game",
+  "summary": {
+   "*": "Climb a mountain!\n\nBe brave",
+   "en-US": "Climb a mountain!\n\nBe brave"
+  },
+  "developers": [
+   {
+    "id": "54320110862645565",
+    "name": "Extremely OK Games",
+    "slug": "extremely-ok-games"
+   }
+  ],
+  "genres": [
+   {
+    "id": "51071842251704278",
+    "name": {
+     "*": "Adventure",
+     "en-US": "Adventure"
+    },
+    "slug": "adventure"
+   },
+   {
+    "id": "51121492616405278",
+    "name": {
+     "*": "Indie",
+     "en-US": "Indie"
+    },
+    "slug": "indie"
+   }
+  ],
+  "vertical_cover": {
+   "url_format": "https://images.gog.com/fe42b5849501e56e09430bde9c45694b27f0496c0d81ea01278249c8b2296528{formatter}.{ext}?namespace=gamesdb"
+  },
+  "releases": [
+   {
+    "platform_id": "steam",
+    "external_id": "504230"
+   },
+   {
+    "platform_id": "epic",
+    "external_id": "Salt"
+   },
+   {
+    "platform_id": "itch",
+    "external_id": "216996"
+   },
+   {
+    "platform_id": "epic",
+    "external_id": "b671fbc7be424e888c9346a9a6d3d9db"
+   },
+   {
+    "platform_id": "itch",
+    "external_id": "celeste"
+   }
+  ]
+ }
+}

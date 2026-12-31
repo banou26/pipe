@@ -1,0 +1,118 @@
+{
+ "pages": 1,
+ "productCount": 3,
+ "searchAlgo": "similarity",
+ "products": [
+  {
+   "id": "1207665513",
+   "slug": "qube_directors_cut",
+   "title": "Q.U.B.E.: Director's Cut",
+   "productType": "game",
+   "productState": "default",
+   "releaseDate": "2014.08.21",
+   "storeReleaseDate": "2014.08.28",
+   "coverVertical": "https://images.gog-statics.com/4a8bd29cbbbef193eb8c6b8e119e8dce94c8f9c02c38575035870706599e29c3.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/7676d14365344f543257b447691d412054053b28ebcbed687ba257c4974e7c45.png",
+   "screenshots": [
+    "https://images.gog-statics.com/53a600690d587125cc6c55755fb60d4dcc11e5582186620847c7a29354af76d3_{formatter}.jpg"
+   ],
+   "developers": [
+    "Toxic Games"
+   ],
+   "publishers": [
+    "Toxic Games"
+   ],
+   "operatingSystems": [
+    "windows",
+    "osx"
+   ],
+   "price": {
+    "final": "$9.99",
+    "base": "$9.99",
+    "discount": null,
+    "finalMoney": {
+     "amount": "9.99",
+     "currency": "USD",
+     "discount": "0.00"
+    },
+    "baseMoney": {
+     "amount": "9.99",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "FPP",
+     "slug": "fpp"
+    },
+    {
+     "name": "Sci-fi",
+     "slug": "scifi"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    }
+   ],
+   "reviewsRating": 39,
+   "reviewsCount": 133
+  },
+  {
+   "id": "1862308430",
+   "slug": "mari_and_bayu_the_road_home",
+   "title": "Mari and Bayu - The Road Home",
+   "productType": "game",
+   "productState": "default",
+   "releaseDate": "2022.07.19",
+   "storeReleaseDate": "2022.07.19",
+   "coverVertical": "https://images.gog-statics.com/342f3e79157dac1dec0914ce7ee64e6a85ec4a088cf454ab38e8880dc9966a79.jpg",
+   "coverHorizontal": "https://images.gog-statics.com/16ce185ae8860d16f48493170f64ff7fb35cea79245c2ff755bf8f67148df4f2.png",
+   "screenshots": [
+    "https://images.gog-statics.com/1e06948bd48d35c973dc397c4febdd3319c2171a8511200ecbfeb852e9ae513e_{formatter}.jpg"
+   ],
+   "developers": [
+    "Skinny Bandit"
+   ],
+   "publishers": [
+    "PID Games"
+   ],
+   "operatingSystems": [
+    "windows"
+   ],
+   "price": {
+    "final": "$12.99",
+    "base": "$12.99",
+    "discount": null,
+    "finalMoney": {
+     "amount": "12.99",
+     "currency": "USD",
+     "discount": "0.00"
+    },
+    "baseMoney": {
+     "amount": "12.99",
+     "currency": "USD"
+    }
+   },
+   "genres": [
+    {
+     "name": "Action",
+     "slug": "action"
+    },
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    }
+   ],
+   "tags": [
+    {
+     "name": "Adventure",
+     "slug": "adventure"
+    }
+   ],
+   "reviewsRating": 39,
+   "reviewsCount": 12
+  }
+ ]
+}

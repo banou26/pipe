@@ -1,0 +1,46 @@
+{
+ "id": 1552771812,
+ "title": "A Plague Tale: Requiem",
+ "slug": "a_plague_tale_requiem",
+ "is_installable": true,
+ "game_type": "game",
+ "release_date": "2022-10-17T23:54:00+0200",
+ "downloads": {
+  "installers": [
+   {
+    "id": "installer_windows_en",
+    "name": "A Plague Tale: Requiem",
+    "os": "windows",
+    "language": "en",
+    "language_full": "English",
+    "version": "20230706_1126",
+    "total_size": 51887734784,
+    "files": [
+     {
+      "id": "en1installer0",
+      "size": 1048576,
+      "downlink": "https://api.gog.com/products/1552771812/downlink/installer/en1installer0"
+     },
+     {
+      "id": "en1installer1",
+      "size": 4292870144,
+      "downlink": "https://api.gog.com/products/1552771812/downlink/installer/en1installer1"
+     },
+     {
+      "id": "en1installer10",
+      "size": 4293918720,
+      "downlink": "https://api.gog.com/products/1552771812/downlink/installer/en1installer10"
+     },
+     {
+      "id": "en1installer2",
+      "size": 4293918720,
+      "downlink": "https://api.gog.com/products/1552771812/downlink/installer/en1installer2"
+     }
+    ]
+   }
+  ],
+  "patches": [],
+  "language_packs": [],
+  "bonus_content": []
+ }
+}

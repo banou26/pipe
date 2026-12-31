@@ -1,0 +1,76 @@
+{
+ "platform_id": "gog",
+ "external_id": "2044653500",
+ "first_release_date": "2019-07-30T00:00:00+0000",
+ "title": {
+  "*": "A Short Hike",
+  "en-US": "A Short Hike"
+ },
+ "type": "game",
+ "summary": {
+  "*": "A bird walks up a mountain. It waits for a phone call. A third sentence is too much.",
+  "en-US": "A bird walks up a mountain. It waits for a phone call. A third sentence is too much."
+ },
+ "game": {
+  "first_release_date": "2019-07-30T00:00:00+0000",
+  "title": {
+   "*": "A Short Hike",
+   "en-US": "A Short Hike"
+  },
+  "type": "game",
+  "summary": {
+   "*": "A bird walks up a mountain. It waits for a phone call. A third sentence is too much.",
+   "en-US": "A bird walks up a mountain. It waits for a phone call. A third sentence is too much."
+  },
+  "developers": [
+   {
+    "id": "52431031575245190",
+    "name": "adamgryu",
+    "slug": "adamgryu"
+   }
+  ],
+  "genres": [
+   {
+    "id": "51071842251704278",
+    "name": {
+     "*": "Adventure",
+     "en-US": "Adventure"
+    },
+    "slug": "adventure"
+   },
+   {
+    "id": "51121492616405278",
+    "name": {
+     "*": "Indie",
+     "en-US": "Indie"
+    },
+    "slug": "indie"
+   }
+  ],
+  "vertical_cover": {
+   "url_format": "https://images.gog.com/7cffad16560764af2a9cfdb34df54b12bd3e042913e7219b9a8f7e647a053097{formatter}.{ext}?namespace=gamesdb"
+  },
+  "releases": [
+   {
+    "platform_id": "steam",
+    "external_id": "1055540"
+   },
+   {
+    "platform_id": "gog",
+    "external_id": "2044653500"
+   },
+   {
+    "platform_id": "epic",
+    "external_id": "d6407c9e6fd54cb492b8c6635480d792"
+   },
+   {
+    "platform_id": "itch",
+    "external_id": "424895"
+   },
+   {
+    "platform_id": "itch",
+    "external_id": "a-short-hike"
+   }
+  ]
+ }
+}

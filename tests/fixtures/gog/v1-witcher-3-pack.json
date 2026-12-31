@@ -1,0 +1,29 @@
+{
+ "id": 1640424747,
+ "title": "The Witcher 3: Wild Hunt \u2014 Remastered",
+ "slug": "the_witcher_3_wild_hunt_game_of_the_year_edition",
+ "is_installable": false,
+ "game_type": "pack",
+ "release_date": "2016-08-29T23:00:00+0200",
+ "downloads": {
+  "installers": [],
+  "patches": [],
+  "language_packs": [],
+  "bonus_content": [
+   {
+    "id": 70273,
+    "name": "artworks",
+    "type": "artworks",
+    "count": 44,
+    "total_size": 0,
+    "files": [
+     {
+      "id": 70273,
+      "size": 0,
+      "downlink": "https://api.gog.com/products/1640424747/downlink/product_bonus/70273"
+     }
+    ]
+   }
+  ]
+ }
+}

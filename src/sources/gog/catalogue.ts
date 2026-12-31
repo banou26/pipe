@@ -1,0 +1,134 @@
+import type { System } from '../../generated/schema/types.generated.ts'
+import type { GamePageQuestion, GameRow, SourceContext } from '../types.ts'
+import type { Named } from './words.ts'
+
+import { askJson } from './ask.ts'
+import { marketOf } from './prices.ts'
+import {
+  coversOf, dayOf, entryOf, fieldsOf, kindOf, namesOf, ratingOf, rowsOf, screenshotsOf, stageOf, storeUrl, systemsOf,
+} from './words.ts'
+
+type Money = { amount: string, currency: string }
+type Product = {
+  id: string
+  slug: string
+  title: string
+  productType: string
+  productState: string
+  releaseDate: string | null
+  storeReleaseDate: string | null
+  coverVertical: string
+  coverHorizontal: string
+  screenshots: string[]
+  developers: string[]
+  publishers: string[]
+  operatingSystems: string[]
+  price: { finalMoney: Money, baseMoney: Money } | null
+  genres: Named[]
+  tags: Named[]
+  reviewsRating: number
+  reviewsCount: number
+}
+type Catalogue = { pages: number, searchAlgo: string, products: Product[] }
+
+const PAGE_SIZE = 36
+
+const askCatalogue = async (question: Record<string, string>, context: SourceContext) => {
+  const words = new URLSearchParams({
+    productType: 'in:game,pack',
+    limit: String(PAGE_SIZE),
+    ...await marketOf(context),
+    locale: 'en-US',
+    ...question,
+  })
+  return (await askJson<Catalogue>(`https://catalog.gog.com/v1/catalog?${words}`, context))!
+}
+
+const priceIn = ({ price }: Product) => price
+  ? { amount: Number(price.finalMoney.amount), fullAmount: Number(price.baseMoney.amount), currency: price.finalMoney.currency }
+  : undefined
+
+const rowOf = (product: Product): GameRow => ({
+  ...entryOf(product.id, product.slug, product.title),
+  ...fieldsOf({
+    kind: () => kindOf({ id: product.id, type: product.productType, title: product.title, tags: product.tags, price: priceIn(product) }),
+    stage: () => stageOf(product.productState),
+    developers: () => namesOf(product.developers),
+    publishers: () => namesOf(product.publishers),
+    releaseDate: () => dayOf(product.releaseDate),
+    systems: () => systemsOf(product.operatingSystems),
+    genres: () => namesOf(product.genres),
+    tags: () => namesOf(product.tags),
+    covers: () => coversOf(product.coverVertical, product.coverHorizontal),
+    screenshots: () => screenshotsOf(product.screenshots),
+  }),
+  listing: {
+    url: storeUrl(product.slug),
+    ...fieldsOf({
+      addedAt: () => dayOf(product.storeReleaseDate),
+      price: () => priceIn(product),
+      rating: () => ratingOf(product.reviewsRating * 2, product.reviewsCount),
+    }),
+  },
+})
+
+/** Those of the products that GOG sells, at most 100, by their uri. A game sold only inside a pack is none of them. */
+export const soldProducts = async (ids: readonly string[], context: SourceContext) => {
+  const { products } = await askCatalogue({ offerIds: `in:${ids.join(',')}`, limit: '100' }, context)
+  return new Map(rowsOf(products, rowOf).map(row => [row.uri, row]))
+}
+
+/** Every free game, the best known first. GOG's own orders begin with those nobody knows, and its tag misses one demo in ten. */
+const freeGames = async (filters: Record<string, string>, context: SourceContext) => {
+  const question = { ...filters, price: 'between:0,0', excludeTags: 'in:demo,nsfw', order: 'desc:bestselling', limit: '100' }
+  const ask = (page: number) => askCatalogue({ ...question, page: String(page) }, context)
+  const first = await ask(1)
+  const others = await Promise.all(Array.from({ length: first.pages - 1 }, (_, index) => ask(index + 2)))
+  const ratings = ({ listing }: GameRow) => listing?.rating?.count ?? 0
+  return rowsOf([first, ...others].flatMap(({ products }) => products), rowOf)
+    .filter(({ kind }) => kind !== 'DEMO')
+    .sort((one, other) => ratings(other) - ratings(one))
+}
+
+/**
+ * The words of a search that GOG can find. It wants each of them in the title, and never sees one there that is a sign alone,
+ * such as `&` or a dash, two that such a sign joins, or one in another script than Latin. `and` goes, since the title may
+ * write it `&`. A long question it refuses, and twelve words tell any title.
+ */
+const findable = (search: string) =>
+  search.split(/ |(?<=[a-z])[&+:/](?=[a-z])/i).filter(word => /[a-z\d]/i.test(word) && word.toLowerCase() !== 'and').slice(0, 12).join(' ')
+
+const SYSTEMS: Partial<Record<System, string>> = { WINDOWS: 'windows', MACOS: 'osx', LINUX: 'linux' }
+const NOTHING = { games: [], hasMore: false }
+
+export const gamePage = async ({ search, sort, price, system, genre, page }: GamePageQuestion, context: SourceContext) => {
+  const ask = async (question: Record<string, string>) => {
+    const { products, pages, searchAlgo } = await askCatalogue({ ...question, page: String(page) }, context)
+    // Where no title fits the words, GOG answers with games that have nothing to do with them.
+    return searchAlgo === 'similarity' ? NOTHING : { games: rowsOf(products, rowOf), hasMore: page < pages }
+  }
+  if (search) {
+    const words = findable(search)
+    return words ? ask({ query: `like:${words}`, order: 'desc:score', scoring: 'tiered' }) : NOTHING
+  }
+  if (sort === 'TOP_RATED' || (system && !SYSTEMS[system])) return null
+
+  const filters = {
+    // As on the other stores' own shelves. A search still finds them.
+    excludeTags: 'in:nsfw',
+    ...sort === 'NEW' && { releaseStatuses: 'in:new-arrival' },
+    ...system && { systems: `in:${SYSTEMS[system]}` },
+    ...genre && { genres: `in:${genre}` },
+  }
+  if (price === 'FREE') {
+    const games = await freeGames(filters, context)
+    const end = page * PAGE_SIZE
+    return { games: games.slice(end - PAGE_SIZE, end), hasMore: games.length > end }
+  }
+  return ask({
+    ...filters,
+    ...price === 'ON_SALE' && { discounted: 'eq:true' },
+    // An order that GOG does not know is answered as this one is, without a word.
+    order: !sort || sort === 'POPULAR' ? 'desc:trending' : 'desc:bestselling',
+  })
+}

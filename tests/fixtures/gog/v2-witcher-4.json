@@ -1,0 +1,208 @@
+{
+ "inDevelopment": {
+  "active": false
+ },
+ "releaseStatus": "coming-soon",
+ "description": "<p>\n<img src=\"https://items.gog.com/the_witcher_4/EN1.png\">\n</p>",
+ "_links": {
+  "store": {
+   "href": "https://www.gog.com/en/game/the_witcher_4"
+  },
+  "boxArtImage": {
+   "href": "https://images.gog-statics.com/cab03740220399d64e87f63956ea90165a49d930d8bf360b0ac4ef98a02b0388.jpg"
+  }
+ },
+ "_embedded": {
+  "product": {
+   "id": 1587135163,
+   "title": "The Witcher 4",
+   "isInstallable": true,
+   "isPreorder": false,
+   "category": "GAME",
+   "_links": {
+    "image": {
+     "href": "https://images.gog-statics.com/981df3bd86d080efce24660670677f99284cf5cc64e972dffcf07bd112d3c916_{formatter}.png",
+     "templated": true
+    }
+   }
+  },
+  "productType": "GAME",
+  "localizations": [
+   {
+    "_embedded": {
+     "language": {
+      "code": "ar",
+      "name": "Arabic"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "br",
+      "name": "Portuguese (Brazilian)"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "br",
+      "name": "Portuguese (Brazilian)"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cn",
+      "name": "Chinese Simplified"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cn",
+      "name": "Chinese Simplified"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "cz",
+      "name": "Czech"
+     },
+     "localizationScope": {
+      "type": "text"
+     }
+    }
+   },
+   {
+    "_embedded": {
+     "language": {
+      "code": "de",
+      "name": "German"
+     },
+     "localizationScope": {
+      "type": "audio"
+     }
+    }
+   }
+  ],
+  "videos": [
+   {
+    "provider": "youtube",
+    "videoId": "qHV8GOIy0d8",
+    "_links": {
+     "self": {
+      "href": "https://www.youtube.com/embed/qHV8GOIy0d8?wmode=opaque&rel=0"
+     },
+     "thumbnail": {
+      "href": "https://img.youtube.com/vi/qHV8GOIy0d8/hqdefault.jpg"
+     }
+    }
+   }
+  ],
+  "screenshots": [
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/97755c3f82ed259a3cfd282b143e007720a9f736f5167280d85585e5ba0fc7ea_{formatter}.jpg"
+     }
+    }
+   },
+   {
+    "_links": {
+     "self": {
+      "href": "https://images.gog-statics.com/0dd9304fcf1bc55095470338230d62479215e4d3a23285801f78679f3aeb7b9f_{formatter}.jpg"
+     }
+    }
+   }
+  ],
+  "publishers": [
+   {
+    "name": "CD PROJEKT RED",
+    "searchIndex": "cd-projekt-red"
+   }
+  ],
+  "developers": [
+   {
+    "name": "CD PROJEKT RED",
+    "searchIndex": "cd-projekt-red"
+   }
+  ],
+  "supportedOperatingSystems": [
+   {
+    "operatingSystem": {
+     "name": "windows",
+     "versions": "Windows"
+    },
+    "systemRequirements": [
+     {
+      "type": "minimum",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "TBA"
+       }
+      ]
+     },
+     {
+      "type": "recommended",
+      "description": "",
+      "requirements": [
+       {
+        "id": "system",
+        "name": "System:",
+        "description": "TBA"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "tags": [
+   {
+    "id": 57,
+    "name": "Role-playing",
+    "level": 1,
+    "slug": "rpg"
+   },
+   {
+    "id": 69,
+    "name": "Adventure",
+    "level": 2,
+    "slug": "adventure"
+   }
+  ],
+  "properties": [
+   {
+    "name": "Adventure",
+    "slug": "adventure"
+   },
+   {
+    "name": "Action",
+    "slug": "action"
+   }
+  ]
+ }
+}

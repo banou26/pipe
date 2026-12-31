@@ -15,6 +15,7 @@
     "dev": "npm run gql-generate && vp dev --port 4630 --strictPort",
     "gql-generate": "graphql-codegen --config codegen.ts",
     "known-ids": "node scripts/known-ids.ts",
+    "gog-packs": "node scripts/gog-packs.ts",
     "type-check": "tsc --noEmit",
     "lint": "vp lint",
     "test": "vitest run",
