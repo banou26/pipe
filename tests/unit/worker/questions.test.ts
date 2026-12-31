@@ -71,20 +71,21 @@ test('a game fills in as sources answer, and an id one of them knows is asked of
     source('itch', { asksFor: ids => ids.filter(id => id.startsWith('itch-id:')), game: itch, gamePage: byName }),
   ])
   const answers = await within(2_000, questions.game('gog:1', abort.signal))
-  expect(answers[0]).toMatchObject({ uri: 'gog:1', settled: false })
+  expect(answers[0]).toEqual({ game: undefined, sources: [{ origin: 'gog', state: 'PENDING' }, { origin: 'gamesdb', state: 'PENDING' }] })
+  expect(answers[1]).toMatchObject({ game: { uri: 'gog:1' }, sources: [{ state: 'PENDING' }, { state: 'PENDING' }] })
   expect(itch.mock.calls.map(([id]) => id)).toEqual(['itch-id:5'])
   expect(byName).not.toHaveBeenCalled()
-  expect(answers.at(-1)).toMatchObject({ uri: 'gog:1', summary: 'Climb.', settled: true })
-  expect(answers.at(-1)!.listings.map(({ origin }) => origin)).toEqual(['gog', 'itch'])
+  expect(answers.at(-1)).toMatchObject({ game: { uri: 'gog:1', summary: 'Climb.' }, sources: [{ origin: 'gog', state: 'ANSWERED' }, { origin: 'gamesdb', state: 'ANSWERED' }, { origin: 'itch', state: 'ANSWERED' }] })
+  expect(answers.at(-1)!.game!.listings.map(({ origin }) => origin)).toEqual(['gog', 'itch'])
 })
 
 test('a game nobody knows is said to be none only once everyone answered', async () => {
   const { questions, abort } = setup([source('gog', { game: none(200) })])
   const answers = questions.game('gog:404', abort.signal)
   const given = await within(150, answers)
-  expect(given).toEqual([])
+  expect(given).toEqual([{ sources: [{ origin: 'gog', state: 'PENDING' }] }])
   await vi.advanceTimersByTimeAsync(200)
-  expect(given).toEqual([null])
+  expect(given.at(-1)).toEqual({ sources: [{ origin: 'gog', state: 'ANSWERED' }] })
 })
 
 test('a store no id leads to is asked for the title, once the others are through', async () => {
@@ -101,10 +102,10 @@ test('a store no id leads to is asked for the title, once the others are through
     byName('gamesdb', ['Moon'], { origin: { id: 'gamesdb', name: '', url: '', isStore: false } }),
   ])
   const given = await within(400, questions.game('gog:1', abort.signal))
-  expect(given.at(-1)).toMatchObject({ settled: false, listings: [{ origin: 'gog' }] })
+  expect(given.at(-1)).toMatchObject({ game: { listings: [{ origin: 'gog' }] }, sources: [{ origin: 'gog', state: 'ANSWERED' }, { origin: 'itch', state: 'PENDING' }, { origin: 'shut' }] })
   expect(asked.mock.calls).toEqual([['itch', { search: 'Moon', page: 1 }]])
   await vi.advanceTimersByTimeAsync(500)
-  expect(given.at(-1)).toMatchObject({ settled: true, summary: 'From its page.', listings: [{ origin: 'gog' }, { origin: 'itch', uri: 'itch:Moon' }] })
+  expect(given.at(-1)).toMatchObject({ game: { summary: 'From its page.', listings: [{ origin: 'gog' }, { origin: 'itch', uri: 'itch:Moon' }] }, sources: [{ origin: 'gog' }, { origin: 'itch', state: 'ANSWERED' }, { origin: 'shut', state: 'NEEDS_EXTENSION' }] })
   expect(page.mock.calls.map(([id]) => id)).toEqual(['itch:Moon'])
   expect(asked).toHaveBeenCalledTimes(1)
 })
@@ -180,7 +181,7 @@ test('a hidden game leaves the lists at once and keeps its page', async () => {
   store.changed()
   await vi.advanceTimersByTimeAsync(200)
   expect(given.map(titles).slice(-2)).toEqual([['One', 'Two'], ['Two']])
-  expect((await within(100, questions.game('gog:one', abort.signal))).at(-1)).toMatchObject({ title: 'One', isHidden: true })
+  expect((await within(100, questions.game('gog:one', abort.signal))).at(-1)!.game).toMatchObject({ title: 'One', isHidden: true })
 })
 
 test('the library is what the person owns anywhere or follows, as it is read', async () => {

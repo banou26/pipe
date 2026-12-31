@@ -1,5 +1,5 @@
 import type { AskState, Fanout } from '../../fanout/index.ts'
-import type { Account, AnswerState, Game, GamePage, GamePageInput, Library } from '../generated/schema/types.generated.ts'
+import type { Account, AnswerState, GameAnswer, GamePage, GamePageInput, Library, SourceAnswer } from '../generated/schema/types.generated.ts'
 import type { GameRow, Source, SourceContext } from '../sources/types.ts'
 import type { Accounts } from './accounts.ts'
 import type { Store } from './store.ts'
@@ -48,7 +48,7 @@ export const createQuestions = ({ store, accounts, sources, contextOf }: {
 
   const game = (uri: string, signal: AbortSignal) => {
     const asked = new Map<string, Source>()
-    return live<Game | null, GameRow | GameRow[]>(signal, (key, given) => store.put(asked.get(key)!, [given].flat()), fanout => {
+    return live<GameAnswer, GameRow | GameRow[]>(signal, (key, given) => store.put(asked.get(key)!, [given].flat()), fanout => {
       const ask = (source: Source, what: string, answers: (context: SourceContext) => AsyncIterable<GameRow | GameRow[]>) => {
         const key = `${source.origin.id} ${what}`
         if (asked.has(key)) return
@@ -68,8 +68,8 @@ export const createQuestions = ({ store, accounts, sources, contextOf }: {
           yield (await source.gamePage!({ search: found!.title, page: 1 }, context))?.games ?? []
         })
       }
-      const settled = fanout.settled()
-      return found ? { ...found, settled } : settled ? null : undefined
+      const states = Map.groupBy(fanout.states(), ([key]) => asked.get(key)!.origin.id)
+      return { game: found, sources: [...states].map(([origin, asks]): SourceAnswer => ({ origin, state: answerState(asks.map(([, state]) => state)) })) }
     }).answers
   }
 

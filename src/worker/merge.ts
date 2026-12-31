@@ -43,7 +43,7 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
     developers: first('developers') ?? [],
     publishers: first('publishers') ?? [],
     releaseDate: first('releaseDate'),
-    isUnfinished: first('isUnfinished') ?? false,
+    stage: first('stage') ?? 'RELEASED',
     summary: first('summary'),
     description: first('description') ?? [],
     covers: every(row => row.covers, ({ url }) => url),

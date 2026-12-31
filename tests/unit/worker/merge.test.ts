@@ -16,7 +16,7 @@ const itch: Row = {
 }
 const gog: Row = {
   uri: 'gog:1', origin: 'gog', isStore: true, title: 'Celeste', developers: ['Maddy Makes Games'],
-  systems: ['WINDOWS', 'MACOS'], tags: ['platformer'], covers: [{ url: 'gog.png' }], summary: '', screenshots: [], isUnfinished: false,
+  systems: ['WINDOWS', 'MACOS'], tags: ['platformer'], covers: [{ url: 'gog.png' }], summary: '', screenshots: [], stage: 'EARLY',
   listing: { url: 'https://www.gog.com/en/game/celeste', price: usd(4.99, 19.99), title: 'Celeste Deluxe' },
 }
 const gamesdb: Row = {
@@ -28,7 +28,7 @@ test('the preferred source has the word on a field, and the next one where it sa
   const game = mergeRows([itch, gog, gamesdb], order, nobody)
   expect(game).toMatchObject({
     title: 'Celeste', developers: ['Maddy Makes Games'],
-    summary: 'Help Madeline.', releaseDate: '2018-01-25', screenshots: [{ url: '1.png' }], isUnfinished: false,
+    summary: 'Help Madeline.', releaseDate: '2018-01-25', screenshots: [{ url: '1.png' }], stage: 'EARLY',
   })
 })
 
@@ -67,7 +67,7 @@ test('owned, followed and hidden hold for the whole game, whichever entry they w
 
 test('a lone entry that says little still makes a game', () => {
   const game = mergeRows([{ uri: 'itch:a.b', origin: 'itch', isStore: true, title: 'B' }], order, nobody)
-  expect(game).toMatchObject({ uri: 'itch:a.b', kind: 'GAME', developers: [], covers: [], listings: [], systems: [], isUnfinished: false })
+  expect(game).toMatchObject({ uri: 'itch:a.b', kind: 'GAME', developers: [], covers: [], listings: [], systems: [], stage: 'RELEASED' })
 })
 
 test('a game goes by the first store entry that came, which a later entry never changes', () => {

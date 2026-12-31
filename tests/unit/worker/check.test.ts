@@ -19,7 +19,7 @@ const left = (given: Record<string, unknown>) => {
 
 test('a row that fits comes back as it was, without what the schema does not know', () => {
   const row = {
-    uri: 'gog:1', title: 'Celeste', kind: 'GAME', releaseDate: '2018-01-25', isUnfinished: false, systems: ['WINDOWS', 'WEB'],
+    uri: 'gog:1', title: 'Celeste', kind: 'GAME', releaseDate: '2018-01-25', stage: 'EARLY', systems: ['WINDOWS', 'WEB'],
     description: [{ heading: 'Story' }, { items: ['One', 'Two'] }, { image: 'http://images.test/1.png' }],
     covers: [{ url: 'https://images.test/1.png', width: 342, height: 482 }],
     listing: {

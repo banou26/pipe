@@ -11,7 +11,7 @@ export type ListingRow = Pick<Listing, 'url'> & Unknown<Omit<Listing, '__typenam
  * may give little and the game's own page the rest.
  */
 export type GameRow = Pick<Game, 'uri' | 'title'>
-  & Unknown<Omit<Game, '__typename' | 'uri' | 'title' | 'listings' | 'isOwned' | 'isFollowed' | 'isHidden' | 'settled'>>
+  & Unknown<Omit<Game, '__typename' | 'uri' | 'title' | 'listings' | 'isOwned' | 'isFollowed' | 'isHidden'>>
   & { listing?: ListingRow | undefined }
 
 /** Why a source has no answer for this person. It is an error's `name`, since only that and its message cross a worker. */
