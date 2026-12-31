@@ -3,9 +3,10 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 import { openFkn } from './fkn.ts'
+import { REAL } from './ports.ts'
 
 // The real build with the real FKN library, whose other end is played by tests/fakes/fkn.app.
-test.use({ baseURL: 'http://localhost:4635' })
+test.use({ baseURL: REAL })
 
 const GOG = ['https://auth.gog.com/', 'https://www.gog.com/on_login_success'] as const
 const ITCH = ['https://itch.io/login', 'https://itch.io/my-feed'] as const
