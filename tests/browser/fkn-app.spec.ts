@@ -18,9 +18,9 @@ const carryLinks = () => {
   })
 }
 
-const openInFkn = async (page: Page, context: BrowserContext, path: string) => {
+const openInFkn = async (page: Page, context: BrowserContext, path: string, stock?: Parameters<typeof openStores>[1]) => {
   const links: string[] = []
-  await openStores(page)
+  await openStores(page, stock)
   await context.grantPermissions(['local-network-access'], { origin: 'https://fkn.app' })
   await page.exposeFunction('carry', (url: string) => { links.push(url) })
   await page.addInitScript(carryLinks)
@@ -51,6 +51,15 @@ test('a file that is kept elsewhere opens beside Pipe', async ({ page, context }
   await press('macOS')
   await expect.poll(() => links).toEqual(['https://drive.test/300'])
   await expect(app.getByRole('heading', { level: 1 })).toHaveText('Pixel 1')
+})
+
+test('a game that a program of the computer starts is had at its store, since a frame starts none', async ({ page, context }) => {
+  const { app } = await openInFkn(page, context, '/game/steam:9007', { more: [{ id: 7, title: 'Open Sky', maker: 'Low Tide', steam: [0] }] })
+  await expect(app.locator('.acts').getByRole('link')).toHaveText('Get')
+  await expect(app.locator('.acts').getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/9007')
+  await page.goto('/game/steam:9007')
+  await expect(page.locator('.acts').getByRole('link')).toHaveText('Play')
+  await expect(page.locator('.acts').getByRole('link')).toHaveAttribute('href', 'steam://run/9007')
 })
 
 test('the link to the privacy policy of FKN leaves Pipe standing', async ({ page, context }) => {
