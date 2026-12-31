@@ -14,6 +14,10 @@ const itemOf = (page: Page, name: string) => page.getByRole('listitem').filter({
 const remedy = (page: Page) => page.locator('.store-rows .remedy')
 const look = (route: Route) => route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
 
+/** The stores look at whoever comes from FKN's address, and let the person's own browser in. */
+const lookAtFkn = (page: Page) => page.route(url => url.pathname === '/account', async route =>
+  await page.evaluate(() => localStorage.getItem('fake.extension') !== null) ? route.fallback() : look(route))
+
 test('what one lacks without the extension stands before the button for it', async ({ page }) => {
   await openStores(page)
   await page.goto('/search?q=pixel')
@@ -117,8 +121,7 @@ test('Get the extension in the library asks a store again that lets nobody in wi
   await page.getByRole('button', { name: 'Connect GOG' }).click()
   const games = page.locator('main').getByRole('link')
   await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
-  const hasExtension = () => page.evaluate(() => localStorage.getItem('fake.extension') !== null)
-  await page.route(url => url.pathname === '/account', async route => await hasExtension() ? route.fallback() : look(route))
+  await lookAtFkn(page)
   await page.reload()
   await expect(itemOf(page, 'GOG')).toHaveText('GOGNo accessGet the extension')
   await page.getByRole('button', { name: 'Get the extension' }).click()
@@ -126,6 +129,20 @@ test('Get the extension in the library asks a store again that lets nobody in wi
   await expect(page.locator('main > .notes')).toHaveText('GOG')
   await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
 })
+
+for (const name of ['GOG', 'FKN']) {
+  test(`in Settings the extension that somebody gets at ${name} is there for every row`, async ({ page }) => {
+    await openStores(page)
+    await keep(page, 'fake.session.gog')
+    await lookAtFkn(page)
+    await page.goto('/settings')
+    await itemOf(page, 'GOG').getByRole('button', { name: 'Connect' }).click()
+    await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(2)
+    await itemOf(page, name).getByRole('button').click()
+    await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(0)
+    await expect(itemOf(page, 'FKN')).toHaveText('FKNInstalled')
+  })
+}
 
 test('a way out of two lines keeps clear of the lines of its row', async ({ page }) => {
   await openStores(page)

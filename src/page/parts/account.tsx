@@ -44,7 +44,7 @@ export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = fa
   const name = nameOf(origin)
   const [isNobody, setNobody] = useState(false)
   const [isBusy, setBusy] = useState(false)
-  const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension()
+  const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
   const needsSignIn = isNobody || (isLinked && state === 'SIGNED_OUT')
   const connect = async () => {
     setBusy(true)
