@@ -57,6 +57,17 @@ test('itch.io, whose form stands beside its library, is done when its head shows
   expect(state.cards).toEqual([{ isWindow: false, hosts: ['itch.io'] }])
 })
 
+test('Steam, whose form also stands beside its library, brings the games of whoever signs in', async ({ page, context }) => {
+  const { state, press, fillIn } = await start(page, context)
+  const window = await press('Connect Steam')
+  await page.waitForTimeout(2_500)
+  expect(window.isClosed()).toBe(false)
+  await fillIn(window, 'https://store.steampowered.com/login/', 'https://store.steampowered.com/subscriber_agreement/english/')
+  await expect(owned(page)).toHaveText([/Lanterns/, /Moon Garden/])
+  expect(state.cards).toEqual([{ isWindow: false, hosts: ['store.steampowered.com'] }])
+  await expect.poll(() => state.kept).toEqual(['store.steampowered.com'])
+})
+
 test('a no to the card ends it, and one can try again', async ({ page, context }) => {
   const { state, press, fillIn } = await start(page, context)
   state.allows = false

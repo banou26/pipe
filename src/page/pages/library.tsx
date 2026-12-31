@@ -1,14 +1,15 @@
 import type { Card, Sort } from '../games.ts'
 
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { useSearchParams } from 'wouter-preact'
 
 import { SORTS } from '../games.ts'
 import { useLive } from '../live.ts'
 import { ConnectStores, StoreNotes } from '../parts/account.tsx'
 import { GameCell, GameLine } from '../parts/cell.tsx'
-import { Choice, StoreChoice, storesOf } from '../parts/choice.tsx'
+import { change, Choice, StoreChoice, storesOf } from '../parts/choice.tsx'
 import { Icon } from '../parts/icon.tsx'
+import { useNear } from '../parts/near.ts'
 import { LIBRARY } from '../questions.ts'
 import { useTitle } from '../title.ts'
 
@@ -18,6 +19,9 @@ const TABS: { id: string, name: string, has: (game: Card) => boolean }[] = [
   { id: 'followed', name: 'Followed', has: ({ isFollowed, isHidden }) => isFollowed && !isHidden },
   { id: 'hidden', name: 'Hidden', has: ({ isHidden }) => isHidden },
 ]
+
+/** All of a library of thousands drawn at once holds the page for a second or more. */
+const PAGE_SIZE = 60
 
 /** Kept on this device: rows in place of the grid. */
 const ROWS = 'pipe rows'
@@ -40,6 +44,12 @@ export const Library = () => {
   const shown = games
     .filter(game => tab.has(game) && (!stores || game.listings.some(({ origin, isOwned }) => stores.includes(origin) && (isOwned || !game.isOwned))))
     .sort(SORTS[params.get('sort') as Sort]?.compare ?? SORTS.title.compare)
+  const pages = Number(params.get('pages')) || 1
+  const drawn = shown.slice(0, pages * PAGE_SIZE)
+  const end = useRef<HTMLDivElement>(null)
+  useNear(end, () => {
+    if (drawn.length < shown.length) setParams(params => { params.set('pages', String(pages + 1)); return params }, { replace: true })
+  }, [drawn.length, shown.length])
   return (
     <main>
       <h1 class="unseen">Library</h1>
@@ -47,7 +57,7 @@ export const Library = () => {
         <>
           <div class="tabs" role="group" aria-label="Show">
             {TABS.map(({ id, name, has }) => (
-              <button key={id} aria-pressed={id === tab.id} onClick={() => setParams(params => { if (id) params.set('tab', id); else params.delete('tab'); return params }, { replace: true })}>
+              <button key={id} aria-pressed={id === tab.id} onClick={() => setParams(params => change(params, 'tab', id), { replace: true })}>
                 {name} <span class="dim">{games.filter(has).length}</span>
               </button>
             ))}
@@ -64,9 +74,10 @@ export const Library = () => {
       )}
       <StoreNotes sources={sources} />
       {isRows
-        ? <div class="lines">{shown.map(game => <GameLine key={game.uri} game={game} />)}</div>
-        : <div class="grid">{shown.map(game => <GameCell key={game.uri} game={game} isLibrary />)}</div>}
-      {isDone && !shown.length && <p class="none">No games</p>}
+        ? <div class="lines">{drawn.map(game => <GameLine key={game.uri} game={game} />)}</div>
+        : <div class="grid">{drawn.map(game => <GameCell key={game.uri} game={game} isLibrary />)}</div>}
+      <div ref={end} />
+      {isDone && !shown.length && !sources.some(({ state }) => state === 'FAILED') && <p class="none">No games</p>}
       {isDone && !games.length && <ConnectStores />}
       {!isDone && <div class="busy" />}
     </main>

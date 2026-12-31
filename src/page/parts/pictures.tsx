@@ -29,7 +29,8 @@ const Large = ({ title, videos, screenshots, open, setOpen }: Pick<FullGame, 'ti
   const count = videos.length + screenshots.length
   const turn = (by: number) => setOpen((open + by + count) % count)
   useEffect(() => {
-    const onKey = ({ key }: KeyboardEvent) => {
+    const onKey = ({ key, target }: KeyboardEvent) => {
+      if (target instanceof HTMLVideoElement) return // It winds itself with these keys.
       if (key === 'ArrowLeft') turn(-1)
       if (key === 'ArrowRight') turn(1)
     }
@@ -41,11 +42,11 @@ const Large = ({ title, videos, screenshots, open, setOpen }: Pick<FullGame, 'ti
     <Dialog title={title} look="dialog-picture" onClose={() => setOpen(undefined)} extra={count > 1 && (
       <>
         <span class="dim">{open + 1} / {count}</span>
-        <button class="square" aria-label="Before" onClick={() => turn(-1)}><Icon name="left" /></button>
+        <button class="square" aria-label="Previous" onClick={() => turn(-1)}><Icon name="left" /></button>
         <button class="square" aria-label="Next" onClick={() => turn(1)}><Icon name="right" /></button>
       </>
     )}>
-      {!video ? <img key={open} src={screenshots[open - videos.length]?.url} alt="" />
+      {!video ? <img key={open} src={screenshots[open - videos.length]?.url} alt={`Screenshot ${open - videos.length + 1}`} />
         : video.embedUrl ? <iframe key={open} title={title} src={video.embedUrl} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" />
           : <video key={open} controls autoplay poster={video.thumbnail ?? undefined}>{video.files?.map(({ url, type }) => <source key={url} src={url} type={type} />)}</video>}
     </Dialog>

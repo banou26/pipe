@@ -29,7 +29,7 @@ const Price = ({ listing: { price, isOwned } }: { listing: Pick<Listing, 'price'
   return (
     <span class="price">
       <b>{moneyText(amount, currency)}</b>
-      {amount < fullAmount && <><s>{moneyText(fullAmount, currency)}</s> <span class="dim">{saleText(price)}</span>{saleEnds && <> <span class="dim">until {soonText(saleEnds)}</span></>}</>}
+      {amount < fullAmount && <> <s><span class="unseen">was </span>{moneyText(fullAmount, currency)}</s> <span class="dim">{saleText(price)}</span>{saleEnds && <> <span class="dim">until {soonText(saleEnds)}</span></>}</>}
     </span>
   )
 }
@@ -54,7 +54,7 @@ const Lead = ({ game }: { game: FullGame }) => {
         <Act game={game} class="main big" />
         <button class="square big" aria-label="Follow" title="Follow" aria-pressed={isFollowed} onClick={() => void ask(FOLLOW, { uri, on: !isFollowed })}><Icon name="follow" /></button>
         <Menu label="More" isBig>
-          <button onClick={() => void hide(!isHidden)}>{isHidden ? 'Show in library' : 'Hide from library'}</button>
+          <button onClick={() => void hide(!isHidden)}>{isHidden ? 'Show again' : 'Hide'}</button>
           <button onClick={() => setJoining(true)}>Join with</button>
         </Menu>
         {listing && (listing.price || listing.isOwned) && <span class="cost" title={nameOf(listing.origin)}><StoreMark origin={listing.origin} size={18} /><Price listing={listing} /></span>}
@@ -98,14 +98,14 @@ const Store = ({ game, listing, state = 'ANSWERED' }: { game: FullGame, listing:
   const file = fileFor(listing, ownSystem()) ?? files.find(({ kind }) => kind === 'GAME')
   const separate = async () => {
     await ask(SPLIT, { uris: [uri] })
-    say('Separated', { label: 'Undo', run: () => void ask(JOIN, { uris: [game.uri, uri] }) })
+    say('Separated', { label: 'Undo', run: () => void ask(JOIN, { uris: game.listings.map(({ uri }) => uri) }) })
   }
   return (
     <li>
       <div class="store">
         <span class="store-name"><StoreMark origin={origin} size={24} /><b>{nameOf(origin)}</b></span>
         <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span><Remedy origin={origin} state={state} /></span>
-        <span class="dim" title={rating?.count ? `${rating.count} ratings` : undefined}>{rating && `${Math.round(rating.score)}%`}</span>
+        <span class="dim" title={rating?.count ? `${rating.count} ratings` : undefined}>{rating && <><span class="unseen">Rating </span>{Math.round(rating.score)}%</>}</span>
         <span class="dim">{file?.version ?? listing.version}</span>
         <span class="dim">{file?.size && sizeText(file.size)}</span>
         <Price listing={listing} />
@@ -187,11 +187,13 @@ export const Game = ({ uri }: { uri: string }) => {
   const { game, sources } = data?.game ?? { game: null, sources: [] }
   useTitle(game?.title)
   const isPending = !data || sources.some(({ state }) => state === 'PENDING')
+  const { origins } = usePlaces()
+  const stores = sources.filter(({ origin }) => origins.find(({ id }) => id === origin)?.isStore)
   if (!game) {
     return (
       <main>
-        {isPending ? <div class="busy" /> : <p class="none">No such game</p>}
-        <StoreNotes sources={sources} />
+        {isPending ? <div class="busy" /> : !sources.some(({ state }) => state === 'FAILED') && <p class="none">No such game</p>}
+        <StoreNotes sources={stores} />
       </main>
     )
   }
@@ -204,10 +206,13 @@ export const Game = ({ uri }: { uri: string }) => {
         {picture && <img src={picture.url} alt="" onLoad={showLarge} />}
       </div>
       <Lead game={game} />
-      <section>
-        <h2>Stores</h2>
-        <ul class="store-rows">{game.listings.map(listing => <Store key={listing.uri} game={game} listing={listing} state={sources.find(({ origin }) => origin === listing.origin)?.state} />)}</ul>
-      </section>
+      {game.listings.length > 0 && (
+        <section>
+          <h2>Stores</h2>
+          <ul class="store-rows">{game.listings.map(listing => <Store key={listing.uri} game={game} listing={listing} state={sources.find(({ origin }) => origin === listing.origin)?.state} />)}</ul>
+        </section>
+      )}
+      <StoreNotes sources={stores.filter(({ origin, state }) => state === 'FAILED' && !game.listings.some(listing => listing.origin === origin))} />
       <Pictures {...game} />
       <Description blocks={game.description} />
       <Requirements requirements={game.requirements} />

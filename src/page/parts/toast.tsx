@@ -10,15 +10,16 @@ export const say = (text: string, action?: Toast['action']) => show({ text, ...a
 
 export const Toasts = () => {
   const [toast, setToast] = useState<Toast>()
+  const [isHeld, setHeld] = useState(false)
   show = setToast
   useEffect(() => {
-    if (!toast) return
+    if (!toast || isHeld) return
     const timer = setTimeout(() => setToast(undefined), SHOWN_MS)
     return () => clearTimeout(timer)
-  }, [toast])
+  }, [toast, isHeld])
   return (
-    <div class="toasts" role="status">
-      {toast && <p>{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(undefined) }}>{toast.action.label}</button>}</p>}
+    <div class="toasts" role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onFocusIn={() => setHeld(true)} onFocusOut={() => setHeld(false)}>
+      {toast && <p>{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(undefined); setHeld(false) }}>{toast.action.label}</button>}</p>}
     </div>
   )
 }

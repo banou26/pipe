@@ -1,20 +1,20 @@
 import { expect, test } from '@playwright/test'
 
-import { openStores } from './stores.ts'
+import { DEAR, openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
-test('the shelves fill from every store, and a game that two of them have stands there once', async ({ page }) => {
-  await openStores(page)
+test('the shelves fill from every store, and a game that all of them have stands there once', async ({ page }) => {
+  await openStores(page, { more: [DEAR] })
   await page.goto('/')
   const popular = page.getByRole('region', { name: 'Popular' })
-  const both = popular.getByRole('link', { name: 'Moon Garden' })
-  await expect(both).toHaveCount(1)
-  await expect(both.getByRole('img', { name: 'itch.io $4.99, GOG $9.99' })).toBeVisible()
-  await expect(both).toContainText('$4.99$14.99')
+  const shared = popular.getByRole('link', { name: 'Moon Garden' })
+  await expect(shared).toHaveCount(1)
+  await expect(shared).toHaveAccessibleName(/itch\.io \$4\.99, GOG \$9\.99, Steam \$12\.99 \$4\.99 was \$14\.99$/)
   await expect(popular.getByRole('link', { name: 'Knight 2' }).first()).toContainText('$19.99')
   await expect(popular.getByRole('link', { name: 'Pixel 1' }).first()).toContainText('Free')
-  await expect(page.getByRole('region', { name: 'On sale' }).getByRole('link', { name: 'Moon Garden' })).toBeVisible()
+  // Moon Garden and Lanterns are on sale too, but stand in the shelf above.
+  await expect(page.getByRole('region', { name: 'On sale' }).locator('.cell')).toHaveText([/Dear Game/])
 })
 
 test('the page of a game compares its stores, opens its files, and lets one of them go and come back', async ({ page }) => {
@@ -24,10 +24,7 @@ test('the page of a game compares its stores, opens its files, and lets one of t
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Moon Garden')
   await expect(page).toHaveTitle('Moon Garden - Pipe')
   const rows = page.locator('.store-rows > li')
-  await expect(rows).toHaveCount(2)
-  await expect(rows.nth(0)).toContainText('itch.io')
-  await expect(rows.nth(1)).toContainText('GOG')
-  await expect(rows.nth(1)).toContainText('90%')
+  await expect(rows).toHaveText([/itch\.io/, /GOG.*90%/, /Steam.*93%/])
   await expect(page.locator('.acts').getByRole('link', { name: 'Buy' })).toHaveAttribute('href', 'https://ana-reis.itch.io/moon-garden')
 
   await rows.nth(1).getByRole('button', { name: 'Files' }).click()
@@ -36,9 +33,28 @@ test('the page of a game compares its stores, opens its files, and lets one of t
 
   await rows.nth(1).getByRole('button', { name: 'More at GOG' }).click()
   await page.getByRole('button', { name: 'Separate' }).click()
-  await expect(rows).toHaveCount(1)
-  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(rows).toHaveCount(2)
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(rows).toHaveCount(3)
+})
+
+test('a film that is a file plays in the page, large, and steps aside for the next picture', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/game/steam:9003')
+  await page.getByRole('button', { name: 'Video 1' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Lanterns' })
+  await expect(dialog.locator('video source')).toHaveCount(2)
+  expect(await dialog.locator('video source').evaluateAll(all => all.map(source => source.getAttribute('src')!.replace(/^.*\//, '')))).toEqual(['hls_264_master.m3u8', 'microtrailer.webm'])
+  // The film winds itself with the arrow keys while it has the focus.
+  await dialog.locator('video').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog).toContainText('1 / 2')
+  await dialog.getByRole('button', { name: 'Close' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.locator('video')).toHaveCount(0)
+  await expect(dialog.getByRole('img', { name: 'Screenshot 1' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })
 
 test('a file comes to the browser, and one that is kept elsewhere opens beside Pipe', async ({ page, context }) => {
@@ -80,11 +96,11 @@ test('a search shows what it finds, and a store that needs the extension asks fo
   await expect(page).toHaveURL(/\/search\?q=moon%20gar$/)
   const found = page.locator('.grid').getByRole('link')
   await expect(found).toHaveCount(1)
-  await expect(found.getByRole('img', { name: 'GOG $9.99' })).toBeVisible()
+  await expect(found.getByRole('img', { name: 'GOG $9.99, Steam $12.99' })).toBeVisible()
   // The refusal is made in the page and read in the worker: its name has to survive the way there.
   const note = page.getByRole('listitem').filter({ hasText: 'itch.io' })
   await note.getByRole('button', { name: 'Get the extension' }).click()
-  await expect(found.getByRole('img', { name: 'itch.io $4.99, GOG $9.99' })).toBeVisible()
+  await expect(found.getByRole('img', { name: 'itch.io $4.99, GOG $9.99, Steam $12.99' })).toBeVisible()
   await expect(note).toBeHidden()
 })
 
@@ -99,7 +115,7 @@ test('an account brings its games, which can be filed, followed and hidden, and 
   await games.nth(0).click()
   await expect(page.locator('.cost')).toHaveText('Owned')
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('button', { name: 'Hide from library' }).click()
+  await page.getByRole('button', { name: 'Hide' }).click()
   await expect(page.getByRole('status')).toContainText('Hidden')
   await page.goto('/game/gog:2')
   await page.getByRole('button', { name: 'Follow' }).click()
@@ -126,19 +142,19 @@ test('a library without a game has nothing to choose among, and offers the store
   await openStores(page, { library: [] })
   await page.goto('/library')
   const connect = page.getByRole('button', { name: /^Connect/ })
-  await expect(connect).toHaveText(['Connect GOG', 'Connect itch.io'])
+  await expect(connect).toHaveText(['Connect GOG', 'Connect Steam', 'Connect itch.io'])
   await expect(page.getByRole('group')).toHaveCount(0)
   await connect.first().click()
-  await expect(connect).toHaveText(['Connect itch.io'])
+  await expect(connect).toHaveText(['Connect Steam', 'Connect itch.io'])
 })
 
 test('a list goes on as one scrolls, and stands where it was when one comes back', async ({ page }) => {
   await openStores(page)
   await page.goto('/browse')
   const cells = page.locator('.grid').getByRole('link')
-  await expect(cells).toHaveCount(71)
+  await expect(cells).toHaveCount(72)
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
-  await expect(cells).toHaveCount(122)
+  await expect(cells).toHaveCount(123)
   const last = page.getByRole('link', { name: 'Pixel 58' })
   await last.scrollIntoViewIfNeeded()
   const before = await page.evaluate(() => scrollY)
@@ -152,7 +168,10 @@ test('a list goes on as one scrolls, and stands where it was when one comes back
 
 test('the words over a list change what it shows, and the address says so', async ({ page }) => {
   const { asked } = await openStores(page)
-  await page.goto('/browse')
+  await page.goto('/')
+  const browse = page.getByRole('navigation').getByRole('link', { name: 'Browse' })
+  await browse.click()
+  await expect(browse).toHaveAttribute('aria-current', 'page')
   await page.getByLabel('Price').selectOption('Free')
   await expect(page).toHaveURL(/\/browse\?price=free$/)
   await page.getByRole('button', { name: 'GOG' }).click()
@@ -179,7 +198,7 @@ for (const isLeft of [true, false]) {
 test('nothing is wider than a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openStores(page, { library: [1, 100] })
-  for (const [path, name] of [['/', 'Popular'], ['/browse', 'Moon Garden'], ['/search?q=moon', 'Moon Garden'], ['/library', 'Connect GOG'], ['/game/gog:1', 'Requirements'], ['/settings', 'Stores']]) {
+  for (const [path, name] of [['/', 'Popular'], ['/browse', 'Moon Garden'], ['/search?q=moon', 'Moon Garden'], ['/library', 'Connect GOG'], ['/game/gog:1', 'Requirements'], ['/game/steam:9003', 'Lanterns'], ['/settings', 'Stores']]) {
     await page.goto(path!)
     await expect(page.getByText(name!).first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390)

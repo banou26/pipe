@@ -1,13 +1,15 @@
 import type { Card } from '../games.ts'
 
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 
 import { ask, useLive } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { GAME_PAGE, JOIN, SPLIT } from '../questions.ts'
+import { StoreNotes } from './account.tsx'
 import { Cover } from './cover.tsx'
 import { Dialog } from './dialog.tsx'
 import { Icon } from './icon.tsx'
+import { PAUSE_MS } from './search-field.tsx'
 import { StoreMark } from './store-mark.tsx'
 import { say } from './toast.tsx'
 
@@ -19,7 +21,12 @@ export const JoinDialog = ({ game, onClose }: { game: Pick<Card, 'uri' | 'title'
   const [text, setText] = useState(game.title)
   const [search, setSearch] = useState(game.title)
   const [picked, setPicked] = useState<Card[]>([])
-  const { data } = useLive(GAME_PAGE, { input: { search } }, search !== '')
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text.trim()), PAUSE_MS)
+    return () => clearTimeout(timer)
+  }, [text])
+  const { data, isOld } = useLive(GAME_PAGE, { input: { search } }, search !== '')
+  const sources = data?.gamePage.sources ?? []
   const own = urisOf(game)
   const found = data?.gamePage.games.filter(other => other && !own.includes(other.uri)) as Card[] | undefined ?? []
   const shown = [...picked, ...found.filter(({ uri }) => !picked.some(other => other.uri === uri))]
@@ -31,9 +38,14 @@ export const JoinDialog = ({ game, onClose }: { game: Pick<Card, 'uri' | 'title'
   return (
     <Dialog title="Join with" onClose={onClose}>
       <form class="search" role="search" onSubmit={event => { event.preventDefault(); setSearch(text.trim()) }}>
-        <Icon name="search" size={18} />
-        <input type="search" aria-label="Search" value={text} onInput={({ currentTarget }) => setText(currentTarget.value)} />
+        <label>
+          <Icon name="search" size={18} />
+          {/* In a field of the type `search` Escape would empty it and leave the window open. */}
+          <input role="searchbox" enterkeyhint="search" aria-label="Search" autofocus value={text} onFocus={({ currentTarget }) => currentTarget.select()} onInput={({ currentTarget }) => setText(currentTarget.value)} />
+        </label>
       </form>
+      <StoreNotes sources={sources.filter(({ state }) => state !== 'ANSWERED' && state !== 'PENDING')} />
+      {!isOld && !shown.length && sources.some(({ state }) => state === 'ANSWERED') && !sources.some(({ state }) => state === 'PENDING') && <p class="dim" role="status">No games</p>}
       <ul class="picks">
         {shown.map(other => {
           const isPicked = picked.includes(other)

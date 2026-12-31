@@ -25,6 +25,7 @@ const Header = () => (
     <Link class="logo" href="/">pipe</Link>
     <nav>
       <Way href="/" icon="home" name="Home" />
+      <Way href="/browse" icon="grid" name="Browse" />
       <Way href="/library" icon="library" name="Library" />
       <Way href="/search" icon="search" name="Search" look="on-phones" />
     </nav>

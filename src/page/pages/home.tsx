@@ -1,5 +1,7 @@
 import type { GamePageInput } from '../../generated/graphql.ts'
 
+import { useState } from 'preact/hooks'
+
 import { SORTS } from '../games.ts'
 import { useLive } from '../live.ts'
 import { ConnectStores, useAccounts } from '../parts/account.tsx'
@@ -38,11 +40,14 @@ const YourGames = () => {
 
 export const Home = () => {
   useTitle()
+  const [shown, setShown] = useState<Record<string, string[]>>({})
   return (
     <main>
       <h1 class="unseen">Home</h1>
       <YourGames />
-      {SHELVES.map(shelf => <StoreShelf key={shelf.title} {...shelf} />)}
+      {SHELVES.map((shelf, index) => (
+        <StoreShelf key={shelf.title} {...shelf} above={SHELVES.slice(0, index).flatMap(({ title }) => shown[title] ?? [])} onShow={uris => setShown(shown => ({ ...shown, [shelf.title]: uris }))} />
+      ))}
     </main>
   )
 }

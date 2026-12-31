@@ -1,7 +1,7 @@
 // FKN and the stores around the real build: the real @fkn/lib talks to the stand-ins in tests/fakes/fkn.app.
 import type { BrowserContext, Page } from '@playwright/test'
 
-import { answerOf } from './stores.ts'
+import { ANSWERED, answerOf } from './stores.ts'
 
 const file = (path: string) => new URL(`../${path}`, import.meta.url).pathname
 
@@ -14,6 +14,10 @@ const RUNNER = `<script>addEventListener('message', async event => {
 }); parent.postMessage({ loaded: true }, 'https://fkn.app')</script>`
 /** The head of itch.io's own pages, as it stood on January 1, 2027 for a visitor. */
 const itchHead = (isSignedIn: boolean) => `<div class="user_panel_widget base_widget">${isSignedIn ? '<a href="/my-feed">ana</a>' : '<a class="panel_button" href="/login" data-label="log_in">Log in</a>'}</div>`
+
+/** The head of Steam's own pages, by what the store's scripts look for there. */
+const steamHead = (isSignedIn: boolean) => `<div id="global_actions">${isSignedIn ? '<button id="account_pulldown">ana</button>' : '<a class="global_action_link" href="https://store.steampowered.com/login/">login</a>'}</div>`
+const HEADS: Record<string, (isSignedIn: boolean) => string> = { 'itch.io': itchHead, 'store.steampowered.com': steamHead }
 
 export type Card = { isWindow: boolean, hosts: string[] }
 
@@ -49,7 +53,7 @@ export const openFkn = async (context: BrowserContext) => {
     const html = (body: string) => route.fulfill({ contentType: 'text/html', body })
     const store = (address: string, library: readonly number[]) => {
       const answer = answerOf(address, { library })
-      return route.fulfill(answer === undefined ? { status: 404, json: {} } : typeof answer === 'string' ? { contentType: 'text/html', body: answer } : { json: answer })
+      return route.fulfill(answer === undefined ? { status: 404, json: {} } : typeof answer === 'string' ? { contentType: 'text/html', body: answer } : { json: answer, headers: ANSWERED })
     }
     if (url.hostname === 'fkn.app') {
       if (url.pathname === '/osra.js') return route.fulfill({ path: file('../node_modules/osra/build/index.js') })
@@ -59,13 +63,15 @@ export const openFkn = async (context: BrowserContext) => {
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')
     }
-    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${url.hostname === 'itch.io' ? itchHead(state.isSignedIn) : ''}${RUNNER}`)
+    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${HEADS[url.hostname]?.(state.isSignedIn) ?? ''}${RUNNER}`)
     // What the browser asks itself: pictures, and what itch.io lets every site read.
     if (request.frame().parentFrame()?.url().startsWith('https://fkn.app/') !== true) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })
 
     state.asked.push(url.hostname + url.pathname)
     if (state.isChecked) return route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
     if (url.pathname === '/userData.json') return route.fulfill({ json: state.isSignedIn ? { isLoggedIn: true, username: 'ana' } : { isLoggedIn: false } })
+    if (url.pathname === '/api/appuserdetails/') return route.fulfill({ json: { 440: { success: state.isSignedIn } } })
+    if (url.pathname === '/dynamicstore/userdata/') return route.fulfill({ json: state.isSignedIn ? { rgOwnedApps: [9001, 9003], rgOwnedPackages: [1] } : { rgOwnedApps: [], rgOwnedPackages: [] } })
     if (url.pathname === '/my-purchases') return route.fulfill(state.isSignedIn ? { json: { num_items: 0, content: '' } } : { status: 403, json: { errors: ['Please log in to continue'], login_url: 'https://itch.io/login' } })
     return state.isSignedIn ? store(url.href, [1, 100]) : route.fulfill({ status: 403, json: {} })
   })

@@ -22,7 +22,7 @@ const SYSTEMS = [['', 'All systems'], ...Object.entries(SYSTEM_NAMES).map(([id, 
 
 /** The person's own games with these words, before what the stores have. */
 const Mine = ({ search }: { search: string }) => {
-  const games = matching(useLive(LIBRARY, {}).data?.library.games ?? [], search)
+  const games = matching(useLive(LIBRARY, {}).data?.library.games.filter(({ isHidden }) => !isHidden) ?? [], search)
   return games.length > 0 && <Shelf title="Your games" href="/library">{games.slice(0, 36).map(game => <GameCell key={game.uri} game={game} />)}</Shelf>
 }
 
@@ -41,7 +41,7 @@ const Games = ({ input }: { input: GamePageInput }) => {
     <>
       <StoreNotes sources={sources} />
       <div class="grid" aria-busy={isBusy}>{games.map((game, index) => game ? <GameCell key={game.uri} game={game} /> : <EmptyCell key={index} />)}</div>
-      {!isBusy && !games.length && <p class="none">No games</p>}
+      <div role="status">{!isBusy && !games.length && sources.some(({ state }) => state === 'ANSWERED') && <p class="none">No games</p>}</div>
       <div ref={end} />
       {isBusy && <div class="busy" />}
     </>
@@ -49,13 +49,13 @@ const Games = ({ input }: { input: GamePageInput }) => {
 }
 
 export const Browse = () => {
-  useTitle('Games')
+  useTitle('Browse')
   const { genres } = usePlaces()
   const [params] = useSearchParams()
   const enumOf = <Value extends string>(name: string) => params.get(name)?.toUpperCase() as Value | undefined
   return (
     <main>
-      <h1 class="unseen">Games</h1>
+      <h1 class="unseen">Browse</h1>
       <div class="choices">
         <StoreChoice />
         <Choice name="sort" label="Sort" options={SORTS} />

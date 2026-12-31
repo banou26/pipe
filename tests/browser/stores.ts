@@ -22,9 +22,11 @@ export const GAMES: Game[] = [
   ...many('Pixel', 300, 60, index => ({ itch: [index % 3 ? 2 : 0] })),
 ]
 
+/** A game with long prices, on sale at two stores. Popular lists have no room left for it. */
+export const DEAR: Game = { id: 5, title: 'Dear Game', maker: 'Low Tide', gog: [69.99, 139.99], itch: [59.99, 119.99] }
+
 const slugOf = ({ title }: Game) => title.toLowerCase().replaceAll(' ', '_')
 const placeOf = ({ title, maker }: Game) => `https://${maker.toLowerCase().replaceAll(' ', '-')}.itch.io/${title.toLowerCase().replaceAll(' ', '-')}`
-const named = (id: string) => GAMES.find(game => game.gog && String(game.id) === id)
 const money = (amount: number) => ({ amount: String(amount), currency: 'USD' })
 
 const product = (game: Game) => ({
@@ -38,10 +40,10 @@ const product = (game: Game) => ({
   price: { finalMoney: money(game.gog![0]), baseMoney: money(game.gog![1] ?? game.gog![0]) },
 })
 
-const catalogue = ({ searchParams }: URL) => {
+const catalogue = ({ searchParams }: URL, games: Game[]) => {
   const [words, ids] = [searchParams.get('query')?.slice('like:'.length).toLowerCase(), searchParams.get('offerIds')?.slice('in:'.length).split(',')]
   const [page, limit] = [Number(searchParams.get('page') ?? 1), Number(searchParams.get('limit'))]
-  const found = GAMES.filter(({ id, title, gog }) => gog
+  const found = games.filter(({ id, title, gog }) => gog
     && (!words || title.toLowerCase().includes(words))
     && (!ids || ids.includes(String(id)))
     && (searchParams.get('price') !== 'between:0,0' || !gog[0])
@@ -67,7 +69,7 @@ const item = (game: Game) => {
     <price>$${now}</price><currency>USD</currency>${full ? `<fullPrice>$${full}</fullPrice><saleends>Tue, 05 Jan 2027 18:00:00 GMT</saleends>` : ''}<link>${placeOf(game)}</link>
     <description>A game by ${game.maker}.</description><pubDate>Tue, 10 Jun 2025 02:36:13 GMT</pubDate></item>`
 }
-const feed = (page: number, games = GAMES.filter(({ itch }) => itch)) => `<rss><channel>${games.slice((page - 1) * 36, page * 36).map(item).join('')}</channel></rss>`
+const feed = (page: number, games: Game[]) => `<rss><channel>${games.filter(({ itch }) => itch).slice((page - 1) * 36, page * 36).map(item).join('')}</channel></rss>`
 
 /** One of Steam's numbers for a game: none of them is also a number at GOG here. */
 const steamItem = ({ id, title, maker, steam }: Game) => ({
@@ -87,11 +89,11 @@ const steamItem = ({ id, title, maker, steam }: Game) => ({
   }] },
 })
 
-const steamAnswer = (pathname: string, question: { ids?: { appid: number }[], search_term?: string, query?: { start: number, filters: { price_filters?: object } } }) => {
+const steamAnswer = (pathname: string, question: { ids?: { appid: number }[], search_term?: string, query?: { start: number, filters: { price_filters?: object } } }, games: Game[]) => {
   if (pathname.includes('/GetTagList/')) return { tags: [{ tagid: 19, name: 'Action' }, { tagid: 21, name: 'Adventure' }] }
   if (pathname.includes('/GetPriceStops/')) return { price_stops: [{ formatted_amount: '$0.99', amount_in_cents: '99' }], currency_code: 'USD' }
   const { ids, search_term: words, query } = question
-  const found = GAMES.filter(({ id, title, steam }) => steam
+  const found = games.filter(({ id, title, steam }) => steam
     && (!ids || ids.some(({ appid }) => appid === 9000 + id))
     && (!words || title.toLowerCase().includes(words.toLowerCase()))
     && (!query?.filters.price_filters || steam[1]))
@@ -100,7 +102,7 @@ const steamAnswer = (pathname: string, question: { ids?: { appid: number }[], se
   return query?.start || !found.length ? { metadata } : { metadata, store_items: found.map(steamItem) }
 }
 
-const cells = (words: string) => GAMES.filter(({ title, itch }) => itch && title.toLowerCase().includes(words)).map(game => `
+const cells = (words: string, games: Game[]) => games.filter(({ title, itch }) => itch && title.toLowerCase().includes(words)).map(game => `
   <div class="game_cell" data-game_id="${game.id}"><img data-lazy_src="https://img.itch.zone/${game.id}/315x250/a.png"><a class="title" href="${placeOf(game)}">${game.title}</a>
   ${game.itch![0] ? `<div class="price_value">$${game.itch![0]}</div>` : ''}<div class="game_author"><a>${game.maker}</a></div></div>`).join('')
 
@@ -109,32 +111,36 @@ const itchPage = (game: Game) => fixture('itch/page-our-life.html').replaceAll('
   .replace(/(<h1[^>]*class="game_title"[^>]*>)[^<]*/, `$1${game.title}`)
 const itchFile = (game: Game, id: string) => id === '5829966' ? { url: `https://drive.test/${game.id}`, external: true } : { url: `https://files.test/${game.id}.zip`, external: false }
 
-const owned = (ids: readonly number[]) => ({
+const owned = (ids: readonly number[], games: Game[]) => ({
   totalPages: 1,
-  products: GAMES.filter(({ id }) => ids.includes(id)).map(game => ({ id: game.id, slug: slugOf(game), title: game.title, image: '', worksOn: { Windows: true, Mac: false, Linux: true } })),
+  products: games.filter(({ id }) => ids.includes(id)).map(game => ({ id: game.id, slug: slugOf(game), title: game.title, image: '', worksOn: { Windows: true, Mac: false, Linux: true } })),
 })
 
-/** What the stores answer an address, undefined for one they do not know. `library` is what the person owns at GOG. */
-export const answerOf = (address: string, { library = [] }: { library?: readonly number[] } = {}): object | string | undefined => {
+/** `library` is what the person owns at GOG, `more` are games of this test alone, at the end of every list. */
+type Stock = { library?: readonly number[] | undefined, more?: readonly Game[] | undefined }
+
+/** What the stores answer an address, undefined for one they do not know. */
+export const answerOf = (address: string, { library = [], more = [] }: Stock = {}): object | string | undefined => {
+  const games = [...GAMES, ...more]
   const url = new URL(address)
   const { hostname, pathname, searchParams } = url
   const place = hostname + pathname
-  if (place === 'catalog.gog.com/v1/catalog') return catalogue(url)
-  if (hostname === 'api.steampowered.com') return { response: steamAnswer(pathname, JSON.parse(searchParams.get('input_json')!)) }
+  if (place === 'catalog.gog.com/v1/catalog') return catalogue(url, games)
+  if (hostname === 'api.steampowered.com') return { response: steamAnswer(pathname, JSON.parse(searchParams.get('input_json')!), games) }
   if (place === 'www.gog.com/userData.json') return { isLoggedIn: true, username: 'ana' }
-  if (place === 'www.gog.com/account/getFilteredProducts') return owned(library)
-  if (/^itch\.io\/games.*\.xml$/.test(place)) return feed(Number(searchParams.get('page')), /on-sale/.test(place) ? GAMES.filter(({ itch }) => itch?.[1]) : undefined)
-  if (place === 'itch.io/search') return cells(searchParams.get('q')!.toLowerCase())
+  if (place === 'www.gog.com/account/getFilteredProducts') return owned(library, games)
+  if (/^itch\.io\/games.*\.xml$/.test(place)) return feed(Number(searchParams.get('page')), /on-sale/.test(place) ? games.filter(({ itch }) => itch?.[1]) : games)
+  if (place === 'itch.io/search') return cells(searchParams.get('q')!.toLowerCase(), games)
   if (hostname.endsWith('.itch.io')) {
-    const game = GAMES.find(game => game.itch && `https://${place}/`.startsWith(`${placeOf(game)}/`))
+    const game = games.find(game => game.itch && `https://${place}/`.startsWith(`${placeOf(game)}/`))
     const [, file] = /\/file\/(\d+)$/.exec(pathname) ?? []
     if (!game || !pathname.endsWith('/data.json')) return game && !game.itch![0] ? file ? itchFile(game, file) : itchPage(game) : undefined
-    return { id: game.id, title: game.title, links: { self: placeOf(game) }, tags: [], authors: [{ name: game.maker, url: new URL(placeOf(game)).origin }], cover_image: `https://img.itch.zone/${game.id}/315x250/a.png`, price: game.itch![0] ? `$${game.itch![0]}` : undefined }
+    return { id: game.id, title: game.title, links: { self: placeOf(game) }, tags: [], authors: [{ name: game.maker, url: new URL(placeOf(game)).origin }], cover_image: `https://img.itch.zone/${game.id}/315x250/a.png`, price: game.itch![0] ? `$${game.itch![0]}` : undefined, ...game.itch![1] && { original_price: `$${game.itch![1]}`, sale: { end_date: '2027-01-05 18:00:00' } } }
   }
   const [, what, id] = /^(api\.gog\.com\/v2\/games|api\.gog\.com\/products|reviews\.gog\.com\/v1\/products)\/(\d+)/.exec(place) ?? []
   // By this one Pipe learns the currency of a country.
   if (place === 'api.gog.com/products/1453375253/prices') return prices({ ...GAMES[1]! })
-  const game = named(id ?? '')
+  const game = games.find(game => game.gog && String(game.id) === id)
   if (!game) return undefined
   if (what!.startsWith('reviews')) return { value: 4.5, count: 1200 }
   if (what!.endsWith('games')) return description(game)
@@ -143,8 +149,11 @@ export const answerOf = (address: string, { library = [] }: { library?: readonly
 
 const PICTURE = Buffer.from('R0lGODlhAQABAIAAAHd3dwAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64')
 
+/** By this header Steam says that it answered a question, and did not refuse it. */
+export const ANSWERED = { 'x-eresult': '1' }
+
 /** Puts the stores behind every request of the page. `asked` lists them, and those that match `hold` wait for `release`. */
-export const openStores = async (page: Page, { library, hold }: { library?: readonly number[], hold?: RegExp } = {}) => {
+export const openStores = async (page: Page, { hold, ...stock }: Stock & { hold?: RegExp } = {}) => {
   const asked: string[] = []
   const held = Promise.withResolvers<void>()
   await page.route(url => url.hostname !== 'localhost' || /^\/(relay|own|account)$/.test(url.pathname), async route => {
@@ -155,10 +164,10 @@ export const openStores = async (page: Page, { library, hold }: { library?: read
     asked.push(`${way} ${address}`)
     if (hold?.test(address)) await held.promise
     if (url.hostname === 'files.test') return route.fulfill({ headers: { 'content-disposition': 'attachment' }, body: 'a game' })
-    const answer = answerOf(address, { library })
+    const answer = answerOf(address, stock)
     if (answer === undefined) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}' })
     return route.fulfill({
-      headers: { 'access-control-allow-origin': '*' },
+      headers: { 'access-control-allow-origin': '*', ...ANSWERED },
       contentType: typeof answer === 'string' ? 'text/html' : 'application/json',
       body: typeof answer === 'string' ? answer : JSON.stringify(answer),
     })

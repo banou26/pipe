@@ -27,7 +27,7 @@ const Marks = ({ game: { listings, isOwned } }: { game: Card }) => {
 const Fact = ({ game, isLibrary }: { game: Card, isLibrary: boolean }) => {
   const fact = factOf(game)
   if (!fact || (isLibrary && game.isOwned)) return null
-  return <span class="fact">{fact.text}{fact.before && <s>{fact.before}</s>}</span>
+  return <span class="fact">{fact.text}{fact.before && <> <s><span class="unseen">was </span>{fact.before}</s></>}</span>
 }
 
 /** In the library every game is owned unless it says something else. */

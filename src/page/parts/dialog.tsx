@@ -14,9 +14,13 @@ export const Dialog = ({ title, look = '', extra, onClose, children }: {
   children: ComponentChildren
 }) => {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { dialog.current!.showModal() }, [])
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    dialog.current!.showModal()
+    return () => before?.focus()
+  }, [])
   return (
-    <dialog ref={dialog} class={`dialog ${look}`} aria-label={title} onClose={onClose} onClick={({ target }) => { if (target === dialog.current) dialog.current!.close() }}>
+    <dialog ref={dialog} class={`dialog ${look}`} aria-label={title} onClose={onClose} closedby="any">
       <div class="dialog-inside">
         <header><h2>{title}</h2>{extra}<button class="square plain" aria-label="Close" onClick={() => dialog.current!.close()}><Icon name="close" /></button></header>
         {children}
