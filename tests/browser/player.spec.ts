@@ -30,6 +30,13 @@ test('a game fills the screen at a press', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.tagName)).toBe('IFRAME')
 })
 
+test('a key goes to the game at once', async ({ page }) => {
+  const game = await play(page, '<p>The game</p><script>addEventListener("keydown", ({ key }) => { document.querySelector("p").textContent = key })</script>')
+  await expect(game.locator('p')).toHaveText('The game')
+  await page.keyboard.press('ArrowUp')
+  await expect(game.locator('p')).toHaveText('ArrowUp')
+})
+
 test('nothing offers the full screen where the browser has it for films alone, as on an iPhone', async ({ page }) => {
   await page.addInitScript(() => {
     for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) Reflect.deleteProperty(Element.prototype, name)

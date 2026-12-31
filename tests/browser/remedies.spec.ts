@@ -69,7 +69,7 @@ test('a library is not called empty while its store wants to look at somebody', 
   await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.getByRole('button', { name: 'Sign in to GOG' })).toBeEnabled()
   await page.getByRole('button', { name: 'Sign in to GOG' }).click()
-  await expect(page.getByRole('button', { name: 'Connect GOG' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'GOG' })).toHaveCount(0)
   await expect(page.getByText('No games')).toBeVisible()
   await page.route(url => url.pathname === '/account', look)
   await page.reload()

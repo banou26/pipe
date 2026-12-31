@@ -102,5 +102,5 @@ export const Remedy = ({ origin, state, page }: { origin: string, state: AnswerS
 /** The stores that keep something back from a list. */
 export const StoreNotes = ({ sources }: { sources: readonly { origin: string, state: AnswerState }[] }) => {
   const { nameOf } = usePlaces()
-  return <ul class="notes">{sources.map(({ origin, state }) => <li key={origin}><StoreMark origin={origin} size={20} /><b>{nameOf(origin)}</b><Remedy origin={origin} state={state} /></li>)}</ul>
+  return <ul class="notes" aria-live="polite">{sources.map(({ origin, state }) => <li key={origin}><StoreMark origin={origin} size={20} /><b>{nameOf(origin)}</b><Remedy origin={origin} state={state} /></li>)}</ul>
 }

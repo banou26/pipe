@@ -15,7 +15,9 @@ export const Player = ({ title, player: { url, width, height }, onClose }: { tit
   const frame = useRef<HTMLIFrameElement>(null)
   return (
     <Dialog title={title} look="dialog-play" onClose={onClose} extra={fullscreenEnabled(document) && <button onClick={() => void requestFullscreen(frame.current!)}>Full screen</button>}>
-      <iframe ref={frame} title={title} src={url} sandbox={MAY} allow="autoplay; fullscreen; gamepad; clipboard-write; cross-origin-isolated" style={{ '--width': width ?? 1280, '--height': height ?? 720 }} />
+      <iframe ref={frame} title={title} src={url} sandbox={MAY} allow="autoplay; fullscreen; gamepad; clipboard-write; cross-origin-isolated" style={{ '--width': width ?? 1280, '--height': height ?? 720 }}
+        // A key is for the game from the start.
+        onLoad={({ currentTarget }) => currentTarget.focus()} />
     </Dialog>
   )
 }

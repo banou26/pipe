@@ -52,7 +52,9 @@ export const Browse = () => {
   useTitle('Browse')
   const { genres } = usePlaces()
   const [params] = useSearchParams()
-  const enumOf = <Value extends string>(name: string) => params.get(name)?.toUpperCase() as Value | undefined
+  /** The word of the address, where it is one of the options. */
+  const wordOf = <Value extends string>(name: string, options: readonly (readonly [id: string, name: string])[]) =>
+    options.find(([id]) => id && id === params.get(name))?.[0].toUpperCase() as Value | undefined
   return (
     <main>
       <h1 class="unseen">Browse</h1>
@@ -64,7 +66,7 @@ export const Browse = () => {
         <Choice name="genre" label="Genre" options={[['', 'All genres'], ...genres.map(({ id, name }) => [id, name] as const)]} />
       </div>
       <Games input={{
-        sort: enumOf<GameSort>('sort') ?? 'POPULAR', price: enumOf<PriceFilter>('price'), system: enumOf<System>('system'),
+        sort: wordOf<GameSort>('sort', SORTS) ?? 'POPULAR', price: wordOf<PriceFilter>('price', PRICES), system: wordOf<System>('system', SYSTEMS),
         genre: params.get('genre') ?? undefined, origins: storesOf(params),
       }} />
     </main>

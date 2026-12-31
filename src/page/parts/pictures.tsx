@@ -25,7 +25,9 @@ export const Pictures = ({ title, screenshots, videos }: Pick<FullGame, 'title' 
   )
 }
 
-const Large = ({ title, videos, screenshots, open, setOpen }: Pick<FullGame, 'title' | 'screenshots' | 'videos'> & { open: number, setOpen: (open?: number) => void }) => {
+const Large = ({ title, open, setOpen, ...given }: Pick<FullGame, 'title' | 'screenshots' | 'videos'> & { open: number, setOpen: (open?: number) => void }) => {
+  // Another store can bring other pictures while somebody looks at these.
+  const [{ videos, screenshots }] = useState(given)
   const count = videos.length + screenshots.length
   const turn = (by: number) => setOpen((open + by + count) % count)
   useEffect(() => {
