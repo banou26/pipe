@@ -26,6 +26,13 @@ const SKIPPED = new Set(['audio', 'button', 'canvas', 'form', 'iframe', 'noscrip
 /** A line in bold that is longer than this is a sentence, not a heading. */
 const HEADING_LENGTH = 80
 
+/** The words of some nodes for one line, apart where a break or a block parts them. */
+const wordsOf = (nodes: readonly ChildNode[]): string => nodes.map(node => {
+  if (isText(node)) return node.data
+  if (!isTag(node) || SKIPPED.has(node.name)) return ''
+  return node.name === 'br' || BLOCKS.has(node.name) ? ` ${wordsOf(node.children)} ` : wordsOf(node.children)
+}).join('')
+
 /** What a store's description says, as plain text and pictures. A break in the text ends a line, and an empty line a paragraph. */
 export const textBlocks = (html: string | Element, base: string): TextBlock[] => {
   const blocks: TextBlock[] = []
@@ -50,7 +57,7 @@ export const textBlocks = (html: string | Element, base: string): TextBlock[] =>
 
   const itemsOf = (list: Element): string[] => list.children.filter(isTag).flatMap(item => {
     const isList = (node: ChildNode): node is Element => isTag(node) && (node.name === 'ul' || node.name === 'ol')
-    const text = tidy(textContent(item.children.filter(child => !isList(child))))
+    const text = tidy(wordsOf(item.children.filter(child => !isList(child))))
     return [...text ? [text] : [], ...item.children.filter(isList).flatMap(itemsOf)]
   })
 

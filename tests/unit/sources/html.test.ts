@@ -23,6 +23,12 @@ test('lists give their items, those of a list inside a list as well', () => {
   ])
 })
 
+test('the words of an item stay apart where a break or a block parts them', () => {
+  expect(blocks('<ul><li>One<br>two</li><li><p>Three</p><p>fo<b>ur</b></p></li><li><div>Five</div>six<style>p{}</style></li></ul>')).toEqual([
+    { items: ['One two', 'Three four', 'Five six'] },
+  ])
+})
+
 test('pictures keep their place and get a whole address, and what runs or asks is left out', () => {
   expect(blocks('Look:<img src="/a.png"> <a href="javascript:x()">here</a><figure><img src="//cdn.test/b.png"></figure><img><script>bad()</script><style>p{}</style><iframe src="https://x.test"></iframe><form>Mail <button>Send</button></form>')).toEqual([
     { paragraph: 'Look:' }, { image: 'https://store.test/a.png' }, { paragraph: 'here' }, { image: 'https://cdn.test/b.png' },
