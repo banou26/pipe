@@ -11,6 +11,31 @@
     "games",
     "pipe"
   ],
+  "fkn": {
+    "network": [
+      "*.gog-statics.com",
+      "*.itch.io",
+      "api.gog.com",
+      "api.steampowered.com",
+      "auth.gog.com",
+      "catalog.gog.com",
+      "gamesdb.gog.com",
+      "html-classic.itch.zone",
+      "i.ytimg.com",
+      "images.gog.com",
+      "img.itch.zone",
+      "itch.io",
+      "items.gog.com",
+      "player.vimeo.com",
+      "reviews.gog.com",
+      "shared.fastly.steamstatic.com",
+      "static.itch.io",
+      "store.steampowered.com",
+      "video.fastly.steamstatic.com",
+      "www.gog.com",
+      "www.youtube-nocookie.com"
+    ]
+  },
   "scripts": {
     "dev": "npm run gql-generate && vp dev --port 4630 --strictPort",
     "gql-generate": "graphql-codegen --config codegen.ts",
