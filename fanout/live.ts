@@ -55,15 +55,15 @@ export const createWakes = (
 
 /**
  * The answers of a live question: `read()` now and after every wake, each only when it differs from the one before.
- * `close` runs once, when the asker leaves or `wakes` ends.
+ * Undefined is no answer yet. `close` runs once, when the asker leaves or `wakes` ends.
  */
-export async function* liveAnswers<Answer>(wakes: Wakes, read: () => Answer, close: () => void): AsyncGenerator<Answer> {
+export async function* liveAnswers<Answer>(wakes: Wakes, read: () => Answer | undefined, close: () => void): AsyncGenerator<Answer> {
   try {
     let last: string | undefined
     do {
       const answer = read()
       const text = JSON.stringify(answer)
-      if (text === last) continue
+      if (answer === undefined || text === last) continue
       last = text
       yield answer
     } while (!(await wakes.next()).done)
