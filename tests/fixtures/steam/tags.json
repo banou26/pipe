@@ -1,0 +1,79 @@
+{
+ "response": {
+  "version_hash": "711684454",
+  "tags": [
+   {
+    "tagid": 9,
+    "name": "Strategy"
+   },
+   {
+    "tagid": 19,
+    "name": "Action"
+   },
+   {
+    "tagid": 21,
+    "name": "Adventure"
+   },
+   {
+    "tagid": 122,
+    "name": "RPG"
+   },
+   {
+    "tagid": 492,
+    "name": "Indie"
+   },
+   {
+    "tagid": 599,
+    "name": "Simulation"
+   },
+   {
+    "tagid": 699,
+    "name": "Racing"
+   },
+   {
+    "tagid": 701,
+    "name": "Sports"
+   },
+   {
+    "tagid": 1036,
+    "name": "Education"
+   },
+   {
+    "tagid": 1625,
+    "name": "Platformer"
+   },
+   {
+    "tagid": 1662,
+    "name": "Survival"
+   },
+   {
+    "tagid": 1664,
+    "name": "Puzzle"
+   },
+   {
+    "tagid": 1666,
+    "name": "Card Game"
+   },
+   {
+    "tagid": 1667,
+    "name": "Horror"
+   },
+   {
+    "tagid": 1743,
+    "name": "Fighting"
+   },
+   {
+    "tagid": 1774,
+    "name": "Shooter"
+   },
+   {
+    "tagid": 3799,
+    "name": "Visual Novel"
+   },
+   {
+    "tagid": 4182,
+    "name": "Singleplayer"
+   }
+  ]
+ }
+}

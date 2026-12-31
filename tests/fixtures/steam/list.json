@@ -1,0 +1,59 @@
+{
+ "response": {
+  "metadata": {"total_matching_records": 136250, "start": 0, "count": 36},
+  "ids": [{"appid": 2868840}, {"appid": 730}, {"appid": 381210}],
+  "store_items": [
+  {
+   "id": 2868840,
+   "success": 1,
+   "visible": true,
+   "name": "Slay the Spire 2",
+   "store_url_path": "app/2868840/Slay_the_Spire_2",
+   "appid": 2868840,
+   "type": 0,
+   "tagids": [1716, 1666, 32322, 1685, 9, 3859, 1091588, 4325, 791774, 492, 3959, 4026, 493, 3871, 4182, 4711, 1720, 1684, 5125, 11123],
+   "reviews": {"summary_filtered": {"review_count": 220172, "percent_positive": 66, "review_score": 5, "review_score_label": "Mixed"}},
+   "basic_info": {"short_description": "What the game is about.", "publishers": [{"name": "Mega Crit"}], "developers": [{"name": "Mega Crit"}]},
+   "assets": {"asset_url_format": "steam/apps/2868840/${FILENAME}?t=1797608977", "main_capsule": "6a19172e7bc3045dd4625018ca82dce8a18ed0ab/capsule_616x353.jpg", "main_capsule_2x": "6a19172e7bc3045dd4625018ca82dce8a18ed0ab/capsule_616x353_2x.jpg", "header": "b0958d387dc366211e0f353443710cfcf9fdb020/header.jpg", "header_2x": "b0958d387dc366211e0f353443710cfcf9fdb020/header_2x.jpg", "library_capsule": "4bf4dad2c9c82b1989eee4a664ca7ce7bf3cc4a7/library_600x900.jpg", "library_capsule_2x": "4bf4dad2c9c82b1989eee4a664ca7ce7bf3cc4a7/library_600x900_2x.jpg"},
+   "release": {"steam_release_date": 1772733048, "is_early_access": true},
+   "platforms": {"windows": true, "mac": true, "steamos_linux": true, "vr_support": {}},
+   "best_purchase_option": {"packageid": 1023134, "purchase_option_name": "Slay the Spire 2", "final_price_in_cents": "224000", "original_price_in_cents": "280000", "formatted_final_price": "\u00a52,240", "active_discounts": [{"discount_amount": "56000", "discount_end_date": 1799085600}], "included_game_count": 1},
+   "purchase_options": [{"packageid": 1023134, "purchase_option_name": "Slay the Spire 2", "final_price_in_cents": "224000", "original_price_in_cents": "280000", "formatted_final_price": "\u00a52,240", "active_discounts": [{"discount_amount": "56000", "discount_end_date": 1799085600}], "included_game_count": 1}, {"bundleid": 69223, "purchase_option_name": "Vampire Crawlers x Slay The Spire 2", "final_price_in_cents": "288000", "original_price_in_cents": "360000", "formatted_final_price": "\u00a52,880", "active_discounts": [{"discount_amount": "24000", "discount_end_date": 1799085600}, {"discount_amount": "56000", "discount_end_date": 1799085600}], "included_game_count": 2}]
+  },
+  {
+   "id": 730,
+   "success": 1,
+   "visible": true,
+   "name": "Counter-Strike 2",
+   "store_url_path": "app/730/CounterStrike_2",
+   "appid": 730,
+   "type": 0,
+   "is_free": true,
+   "tagids": [1663, 1774, 3859, 3878],
+   "reviews": {"summary_filtered": {"review_count": 10036937, "percent_positive": 85, "review_score": 8, "review_score_label": "Very Positive"}},
+   "basic_info": {"short_description": "What the game is about.", "publishers": [{"name": "Valve"}], "developers": [{"name": "Valve"}]},
+   "assets": {"asset_url_format": "steam/apps/730/${FILENAME}?t=1793054556", "main_capsule": "6328493f4cc4a8fb83e1149be1cac5a7823fe588/capsule_616x353.jpg", "main_capsule_2x": "6328493f4cc4a8fb83e1149be1cac5a7823fe588/capsule_616x353_2x.jpg", "header": "162664aa5da85f418105350c5d67ca565f6c3713/header.jpg", "header_2x": "162664aa5da85f418105350c5d67ca565f6c3713/header_2x.jpg", "library_capsule": "library_600x900.jpg", "library_capsule_2x": "library_600x900_2x.jpg"},
+   "release": {"steam_release_date": 1345568400},
+   "platforms": {"windows": true, "steamos_linux": true, "vr_support": {}},
+   "purchase_options": [{"packageid": 54029, "purchase_option_name": "Prime Status Upgrade", "final_price_in_cents": "240000", "formatted_final_price": "\u00a52,400", "included_game_count": 1}]
+  },
+  {
+   "id": 381210,
+   "success": 1,
+   "visible": true,
+   "name": "Dead by Daylight",
+   "store_url_path": "app/381210/Dead_by_Daylight",
+   "appid": 381210,
+   "type": 0,
+   "tagids": [1667, 3859, 3978, 4345],
+   "reviews": {"summary_filtered": {"review_count": 682096, "percent_positive": 78, "review_score": 6, "review_score_label": "Mostly Positive"}},
+   "basic_info": {"short_description": "What the game is about.", "publishers": [{"name": "Behaviour Interactive Inc."}], "developers": [{"name": "Behaviour Interactive Inc."}]},
+   "assets": {"asset_url_format": "steam/apps/381210/${FILENAME}?t=1797955144", "main_capsule": "capsule_616x353.jpg", "header": "header.jpg", "library_capsule": "90963ea60f082cdd919c1091196caf1e8e1877f5/library_capsule.jpg", "library_capsule_2x": "90963ea60f082cdd919c1091196caf1e8e1877f5/library_capsule_2x.jpg"},
+   "release": {"steam_release_date": 1465923600, "original_release_date": 1465887600},
+   "platforms": {"windows": true, "vr_support": {}},
+   "best_purchase_option": {"packageid": 71374, "purchase_option_name": "Dead by Daylight", "final_price_in_cents": "99900", "original_price_in_cents": "249900", "formatted_final_price": "\u00a5999", "active_discounts": [{"discount_amount": "150000", "discount_end_date": 1799085600}], "included_game_count": 1},
+   "purchase_options": [{"packageid": 71374, "purchase_option_name": "Dead by Daylight", "final_price_in_cents": "99900", "original_price_in_cents": "249900", "formatted_final_price": "\u00a5999", "active_discounts": [{"discount_amount": "150000", "discount_end_date": 1799085600}], "included_game_count": 1}, {"packageid": 1100714, "purchase_option_name": "Dead by Daylight - Gold Edition", "final_price_in_cents": "437400", "original_price_in_cents": "874900", "formatted_final_price": "\u00a54,374", "active_discounts": [{"discount_amount": "437500", "discount_end_date": 1799085600}], "included_game_count": 1}]
+  }
+  ]
+ }
+}

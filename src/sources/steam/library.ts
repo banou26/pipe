@@ -1,0 +1,83 @@
+import type { GameRow, Source, SourceContext } from '../types.ts'
+import type { Tables } from './ask.ts'
+import type { Item } from './entry.ts'
+
+import { refusal } from '../types.ts'
+import { askItems, askTables, CARD, MOST_ITEMS } from './ask.ts'
+import { entryOf, launcherOf, rowOf, shown } from './entry.ts'
+
+const askStore = async <Answer>(path: string, { accountFetch }: SourceContext) => {
+  const response = await accountFetch(`https://store.steampowered.com/${path}`)
+  if (!response.ok) throw Error(`store.steampowered.com answered ${response.status}`)
+  return await response.json() as Answer
+}
+
+const isSignedIn = async (context: SourceContext) =>
+  (await askStore<{ 440: { success: boolean } }>('api/appuserdetails/?appids=440', context))[440].success
+
+/** Every product of the person by its number, undefined for nobody and for whoever owns nothing. */
+const askOwned = async (context: SourceContext) => {
+  const { rgOwnedApps, rgOwnedPackages } = await askStore<Record<'rgOwnedApps' | 'rgOwnedPackages', number[]>>('dynamicstore/userdata/', context)
+  return rgOwnedApps.length || rgOwnedPackages.length ? rgOwnedApps : undefined
+}
+
+export const account: Source['account'] = {
+  signInUrl: 'https://store.steampowered.com/login/?redir=subscriber_agreement%2Fenglish%2F',
+  sessionUrl: 'https://store.steampowered.com/robots.txt',
+  domains: [
+    'store.steampowered.com', 'login.steampowered.com', 'api.steampowered.com', 'steamcommunity.com',
+    'help.steampowered.com', 'checkout.steampowered.com', 'steam.tv',
+  ],
+  // The person's name and picture in the head of a page. That the link to sign in is missing would also be true of half a page.
+  marker: '#account_pulldown, #account_dropdown, #global_actions .user_avatar',
+  check: async context => await isSignedIn(context) || await askOwned(context) ? {} : null,
+}
+
+const nameRow = (item: Item): GameRow => {
+  const { listing, ...entry } = entryOf(item)
+  return { ...entry, listing: { ...listing, launcher: launcherOf(item) } }
+}
+
+/** The games among some products of a person, which are add-ons, tools and soundtracks too. */
+const askGames = async (numbers: readonly number[], { country, ...tables }: Tables & { country: string }, context: SourceContext) => {
+  const items = await askItems(numbers, CARD, country, context)
+  // Of what Steam does not offer in this country it tells the name alone, and elsewhere most often the rest.
+  const hidden = items.filter(item => item?.name && item.success !== 1)
+  const elsewhere = hidden.length
+    ? shown(await askItems(hidden.map(({ appid }) => appid), CARD, country === 'US' ? 'JP' : 'US', context).catch(() => []))
+    : []
+  const rows = [
+    ...shown(items).map(item => rowOf(item, tables)),
+    // Without a currency, since their prices are not those of this country.
+    ...elsewhere.map(item => rowOf(item, { tagNames: tables.tagNames })),
+    ...hidden.filter(({ appid }) => !elsewhere.some(item => item.appid === appid)).map(nameRow),
+  ]
+  return rows.filter(({ kind }) => !kind || kind === 'GAME').map(row => ({ ...row, listing: { ...row.listing!, isOwned: true } }))
+}
+
+const AT_ONCE = 3
+
+export async function* library(context: SourceContext): AsyncGenerator<GameRow[]> {
+  const [owned, tables] = await Promise.all([askOwned(context), askTables(context)])
+  if (!owned) {
+    if (await isSignedIn(context)) return
+    throw refusal('SignedOut')
+  }
+
+  const asks = new Map<number, Promise<{ start: number, rows: GameRow[] }>>()
+  let failure: unknown
+  let next = 0
+  while (next < owned.length || asks.size) {
+    for (; asks.size < AT_ONCE && next < owned.length; next += MOST_ITEMS) {
+      const start = next
+      asks.set(start, askGames(owned.slice(start, start + MOST_ITEMS), tables, context)
+        .catch(error => { failure = error; return [] })
+        .then(rows => ({ start, rows })))
+    }
+    const { start, rows } = await Promise.race(asks.values())
+    asks.delete(start)
+    yield rows
+  }
+  // Only now, so that the other pages are there. A library that ends without an error takes away what it did not name.
+  if (failure) throw failure
+}
