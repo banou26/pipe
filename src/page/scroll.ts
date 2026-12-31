@@ -19,7 +19,11 @@ export const useScrollMemory = () => {
   useLayoutEffect(() => {
     history.scrollRestoration = 'manual'
     addEventListener('scroll', () => tops.set(entry(), scrollY), { passive: true })
-    addEventListener('click', ({ detail, target }) => links.set(entry(), detail ? null : (target as Element).closest('a')?.getAttribute('href') ?? null), { capture: true })
+    addEventListener('click', ({ detail, target }) => {
+      // Whoever leaves in the moment they scrolled is faster than the event of it.
+      tops.set(entry(), scrollY)
+      links.set(entry(), detail ? null : (target as Element).closest('a')?.getAttribute('href') ?? null)
+    }, { capture: true })
     // Comes before a reload, and before a browser puts a tab away.
     document.addEventListener('visibilitychange', () => keep(TOPS, JSON.stringify([...tops]), 'sessionStorage'))
   }, [])

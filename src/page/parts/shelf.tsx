@@ -51,8 +51,7 @@ export const StoreShelf = ({ title, href, shelf }: { title: string, href: string
   const isOut = sources.length > 0 && sources.every(({ state }) => state === 'FAILED')
   if (!games.length && !isOut) return null
   return (
-    // A new row with the first answer, since only one with games in it goes back to where it stood.
-    <Shelf key={String(!shelf)} title={title} href={href}>
+    <Shelf title={title} href={href}>
       {isOut ? <p class="note">No answer <button onClick={askAgain}>Retry</button></p>
         : games.map((game, index) => game ? <GameCell key={game.uri} game={game} /> : <EmptyCell key={index} />)}
     </Shelf>

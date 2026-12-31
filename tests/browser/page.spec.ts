@@ -22,7 +22,11 @@ const watchShelves = async (page: Page) => {
         const shelf = row.closest('section')!.getAttribute('aria-label')
         const cells = [...row.children].map(cell => cell.getAttribute('href'))
         cells.forEach((href, place) => { if (href && !places.has(`${shelf} ${href}`)) places.set(`${shelf} ${href}`, place) })
-        for (const [game, place] of places) if (game.startsWith(`${shelf} /`) && `${shelf} ${cells[place]}` !== game) void (globalThis as unknown as { note: (move: string) => void }).note(game)
+        for (const [game, place] of places) {
+          if (!game.startsWith(`${shelf} /`) || `${shelf} ${cells[place]}` === game) continue
+          places.delete(game)
+          void (globalThis as unknown as { note: (move: string) => void }).note(game)
+        }
       }
       requestAnimationFrame(look)
     }
@@ -236,6 +240,9 @@ test('a shelf that no store fills says so, and fills when they are asked again',
   await popular.getByRole('button', { name: 'Retry' }).click()
   await expect(popular.getByRole('link', { name: 'Moon Garden' })).toBeVisible()
   await expect(popular).not.toContainText('No answer')
+  // What is on sale here stands in the shelf above.
+  await expect(page.locator('.cell-empty')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'On sale' })).toHaveCount(0)
 })
 
 test('a shelf stands where it was when one comes back, and one with room to spare has no arrows', async ({ page }) => {
@@ -292,6 +299,17 @@ test('whoever comes back to a list with the keyboard is at the game they left it
   await expect(page.locator('.grid')).toHaveAttribute('aria-busy', 'false')
   await expect(knight).toBeFocused()
   expect(await page.evaluate(() => document.body.dataset['empty'])).toBe('0')
+})
+
+test('a list that is left in the moment it moves stands there when one comes back', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/browse')
+  await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
+  await page.evaluate(() => { scrollTo({ top: 900, behavior: 'instant' }); document.querySelector<HTMLElement>('.grid a:nth-child(20)')!.click() })
+  await expect(page.getByRole('heading', { name: 'Stores' })).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('.grid').getByRole('link')).toHaveCount(72)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900)
 })
 
 test('a list that is loaded again stands where it was, and another one at the same address starts at its top', async ({ page }) => {
