@@ -19,7 +19,7 @@
     "lint": "vp lint",
     "test": "vitest run",
     "build": "npm run gql-generate && vp build",
-    "test:browser": "npm run gql-generate && vp build --mode fake && playwright test",
+    "test:browser": "npm run gql-generate && vp build && vp build --mode fake && playwright test",
     "check": "npm run gql-generate && npm run type-check && npm run lint && npm test && vp build",
     "gate": "npm run check && vp build --mode fake && playwright test"
   },
@@ -47,5 +47,9 @@
     "vitest": "5.1.0",
     "wonka": "6.3.5",
     "wouter-preact": "3.13.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
+    "vitest": "5.1.0"
   }
 }
