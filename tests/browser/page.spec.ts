@@ -135,6 +135,19 @@ test('the keyboard comes back to where it was after a menu and a window', async 
   await expect(more(page)).toBeFocused()
 })
 
+test('a menu opens upwards where the window ends', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/game/gog:2')
+  const button = page.getByRole('button', { name: 'More at GOG' })
+  const { y, height } = (await button.boundingBox())!
+  for (const room of [200, 10]) {
+    await page.setViewportSize({ width: 1280, height: Math.ceil(y + height + room) })
+    await button.click()
+    await expect(page.getByRole('link', { name: 'Open on GOG' })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('Undo stays for as long as somebody is on it', async ({ page }) => {
   await page.clock.install()
   await openStores(page)
@@ -194,11 +207,11 @@ test('a shelf stands where it was when one comes back, and one with room to spar
 test('no page is wider than its window', async ({ page }) => {
   await openStores(page, { more: many('Bargain', 500, 30, () => ({ itch: [1, 2] })) })
   const pages = { '/': 'Bargain 30', '/browse?price=on_sale': 'Bargain 30', '/game/gog:2': 'Requirements', '/library': 'Connect GOG', '/settings': 'Connect', '/privacy': 'Who is asked' }
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 800 })
-    for (const [path, text] of Object.entries(pages)) {
-      await page.goto(path)
-      await expect(page.getByText(text, { exact: true }).first()).toBeAttached()
+  for (const [path, text] of Object.entries(pages)) {
+    await page.goto(path)
+    await expect(page.getByText(text, { exact: true }).first()).toBeAttached()
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${width}`).toBeLessThanOrEqual(0)
     }
   }

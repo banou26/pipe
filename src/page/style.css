@@ -141,7 +141,7 @@ main > .buttons { padding: 28px 0; }
 
 /* Over the page */
 .menu:has(:popover-open) > button { background: var(--raised); }
-.menu-items { inset: auto; position-area: bottom span-left; min-width: 200px; margin: 6px 0; padding: 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); color: inherit; }
+.menu-items { inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-block; min-width: 200px; margin: 6px 0; padding: 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); color: inherit; }
 .menu-items > * { display: flex; align-items: center; justify-content: start; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 6px; text-decoration: none; white-space: nowrap; }
 .menu-items > :hover { background: var(--raised); }
 .toasts p { position: fixed; bottom: 24px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 20px; min-height: 52px; max-width: calc(100vw - 32px); padding: 7px 8px 7px 20px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); translate: -50%; }
