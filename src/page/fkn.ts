@@ -1,7 +1,9 @@
-// The only module that asks FKN for anything, so that a test can stand in for it (tests/fakes/fkn.ts).
+// With sessions.ts the only module that asks FKN for anything, so that a test can stand in for them (tests/fakes).
 import type { Fetch } from '../../fanout/index.ts'
 
-import { cloud, extension, isExtensionExposed, promptInstall } from '@fkn/lib'
+// The library's main entry brings its sockets along, and those want Node's streams.
+import { fetch as cloudFetch } from '@fkn/lib/cloud/fetch'
+import { fetch as extensionFetch, isExtensionExposed, promptInstall } from '@fkn/lib/extension'
 
 import { withBackoff } from '../../fanout/index.ts'
 import { refusal } from '../sources/types.ts'
@@ -20,12 +22,12 @@ export const hasExtension = async () => {
 
 export const addExtension = (reason: string) => promptInstall(reason)
 
-export const relayFetch: Fetch = (input, init) => cloud.fetch(input, init)
+export const relayFetch: Fetch = (input, init) => cloudFetch(input, init)
 
-const extensionFetch = withBackoff((input, init) => extension.fetch(input, init))
+const patientFetch = withBackoff((input, init) => extensionFetch(input, init))
 export const ownFetch: Fetch = async (input, init) => {
   if (!await hasExtension()) throw refusal('NeedsExtension')
-  const response = await extensionFetch(input, init)
+  const response = await patientFetch(input, init)
   if (response.headers.get('cf-mitigated') === 'challenge') throw Error('The store wants to check its visitor first')
   return response
 }

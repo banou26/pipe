@@ -18,7 +18,12 @@ const server = createServer({
   },
 })
 
-const functions = { handleRequest: server.handleRequest, learnChoices: server.learnChoices }
+const functions = {
+  handleRequest: server.handleRequest,
+  learnChoices: server.learnChoices,
+  isSignedIn: server.isSignedIn,
+  places: server.places,
+}
 export type WorkerFunctions = typeof functions
 
 const page = expose<PageFunctions>(functions, { transport: globalThis, key: 'pipe' })

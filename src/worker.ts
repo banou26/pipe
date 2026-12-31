@@ -5,19 +5,20 @@ import { expose } from 'osra'
 
 import { keepChoices, readChoices, watchChoices } from './page/choices.ts'
 import { ownFetch, relayFetch } from './page/fkn.ts'
-import { refusal } from './sources/types.ts'
+import { createSessions } from './page/sessions.ts'
 
 const worker = new Worker(new URL('./worker/index.ts', import.meta.url), { type: 'module' })
 
 const functions: PageFunctions = {
   relayFetch,
   ownFetch,
-  accountFetch: async () => { throw refusal('SignedOut') },
+  accountFetch: (...request) => accountFetch(...request),
   keepChoices,
 }
-const { handleRequest, learnChoices } = await expose<WorkerFunctions>(functions, { transport: worker, key: 'pipe' })
+const { handleRequest, learnChoices, places, isSignedIn } = await expose<WorkerFunctions>(functions, { transport: worker, key: 'pipe' })
+const { accountFetch, signIn, signOut } = createSessions(places, isSignedIn)
 
 await learnChoices(readChoices())
 watchChoices(text => { void learnChoices(text) })
 
-export { handleRequest }
+export { handleRequest, signIn, signOut }

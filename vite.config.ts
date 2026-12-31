@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
-import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 
 const commit = () => {
@@ -38,13 +37,12 @@ export default defineConfig({
   // The scan for dependencies stops at a worker, and one found late reloads the page.
   optimizeDeps: { entries: ['index.html', 'src/worker/index.ts'], include: ['react', 'react-dom'] },
   plugins: lazyPlugins(() => [
-    nodePolyfills({ include: ['buffer', 'stream', 'events', 'process'] }),
     preact(),
     {
       // `vp build --mode fake`: the app the browser tests drive, with a stand-in for FKN alone.
       name: 'pipe-fake-fkn',
       config: (_config, { mode }) => mode === 'fake' ? {
-        resolve: { alias: [{ find: /^.*\/page\/fkn\.ts$/, replacement: fileURLToPath(new URL('./tests/fakes/fkn.ts', import.meta.url)) }] },
+        resolve: { alias: [{ find: /^.*\/(fkn|sessions)\.ts$/, replacement: fileURLToPath(new URL('./tests/fakes/$1.ts', import.meta.url)) }] },
         build: { outDir: 'build-fake' },
       } : undefined,
     },
