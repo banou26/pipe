@@ -2,7 +2,7 @@ import type { Card } from '../games.ts'
 
 import { wideCover } from '../games.ts'
 
-/** A game's picture cut to 4 to 3. Without one its title stands in the picture's place. */
+/** A game's picture, cut to the shape of a cell. Without one its title stands in the picture's place. */
 export const Cover = ({ game: { covers, title }, width }: { game: Pick<Card, 'covers' | 'title'>, width?: number }) => {
   const cover = wideCover(covers, width)
   if (!cover) return <span class="cover cover-none">{title}</span>

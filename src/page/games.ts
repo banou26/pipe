@@ -10,10 +10,11 @@ type Listing = FullGame['listings'][number]
 export const pathOf = (uri: string) => `/game/${uri}`
 
 type Cover = Card['covers'][number]
-const SHAPE = 4 / 3
+/** Between itch.io's 5 to 4, Steam's 7 to 4 and GOG's 2 to 1: at 4 to 3 eight of Steam's first 18 covers lost a part of their title. */
+const SHAPE = 3 / 2
 const cut = ({ width, height }: Cover) => width && height ? Math.abs(Math.log(width / height / SHAPE)) : 1
 
-/** The cover that loses least in a place of 4 to 3, of those at least `width` wide where there are any. */
+/** The cover that loses least in a cell, of those at least `width` wide where there are any. */
 export const wideCover = (covers: readonly Cover[], width = 0) => {
   const sharp = covers.filter(cover => (cover.width ?? 0) >= width)
   return [...sharp.length ? sharp : covers].sort((one, other) => cut(one) - cut(other))[0]
