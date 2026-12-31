@@ -34,6 +34,14 @@ test('the preferred source has the word on a field, and the next one where it sa
   })
 })
 
+test('a game of which one store sells an edition alone has the plain name that another one gives it', () => {
+  const titleOf = (...titles: string[]) => mergeRows([gog, itch, gamesdb].map((row, index) => ({ ...row, title: titles[index]! })), order, nobody).title
+  expect(titleOf('Fallout 4: Game of the Year Edition', 'FALLOUT 4', 'Fallout')).toBe('FALLOUT 4')
+  expect(titleOf('Fallout 4', 'Fallout 4: Game of the Year Edition', 'Fallout')).toBe('Fallout 4')
+  // Shorter, and no plainer.
+  expect(titleOf("Sid Meier's Civilization V", 'Civilization V: Complete', '')).toBe("Sid Meier's Civilization V")
+})
+
 test('what adds up is added up, each thing once', () => {
   const game = mergeRows([itch, gog, gamesdb], order, nobody)
   expect(game.ids).toEqual(['gog:1', 'gamesdb:7', 'itch:maddy.celeste', 'itch-id:216996'])

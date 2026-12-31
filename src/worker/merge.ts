@@ -1,6 +1,8 @@
 import type { Game, Link, Listing } from '../generated/schema/types.generated.ts'
 import type { Row } from './clusters.ts'
 
+import { titleKey } from './identity.ts'
+
 /** Each thing once, the first of those with one `key`. */
 export const unique = <Item>(items: readonly Item[], key: (item: Item) => unknown = item => item) => {
   const seen = new Set()
@@ -43,6 +45,9 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
   const first = <Field extends keyof Row>(field: Field) =>
     ranked.map(row => row[field]).find(value => Array.isArray(value) ? value.length : value !== undefined && value !== null && value !== '')
   const every = <Item>(pick: (row: Row) => readonly Item[] | undefined, key?: (item: Item) => unknown) => unique(ranked.flatMap(row => pick(row) ?? []), key)
+  // One store may sell an edition alone, and another one the plain game for less.
+  const plain = ranked.filter(({ isStore, title }) => isStore && titleKey(ranked[0]!.title).startsWith(titleKey(title)))
+    .sort((one, other) => titleKey(one.title).length - titleKey(other.title).length)
   const listings = byOffer(ranked.flatMap(listingOf))
   const uris = rows.map(({ uri }) => uri)
   const stages = ranked.flatMap(({ stage }) => stage ?? [])
@@ -56,7 +61,7 @@ export const mergeRows = (rows: readonly Row[], order: readonly string[], { foll
   return {
     uri: (rows.find(({ isStore }) => isStore) ?? rows[0]!).uri,
     ids: every(row => [row.uri, ...row.ids ?? []]),
-    title: ranked[0]!.title,
+    title: (plain[0] ?? ranked[0]!).title,
     kind: first('kind') ?? 'GAME',
     developers: first('developers') ?? [],
     publishers: first('publishers') ?? [],
