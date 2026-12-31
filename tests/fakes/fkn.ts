@@ -7,7 +7,8 @@ import { refusal } from '../../src/sources/types.ts'
 const EXTENSION = 'fake.extension'
 const asked = (way: 'relay' | 'own'): Fetch => (input, init) => fetch(`/${way}?${encodeURIComponent(String(input))}`, init)
 
-export const hasExtension = async () => localStorage.getItem(EXTENSION) !== null
+export const isExtensionHere = () => localStorage.getItem(EXTENSION) !== null
+export const hasExtension = async () => isExtensionHere()
 export const addExtension = async (_reason: string) => {
   localStorage.setItem(EXTENSION, 'yes')
   return true

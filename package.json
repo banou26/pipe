@@ -27,13 +27,10 @@
     "@banou/fkn-3p-auth": "0.2.1",
     "@banou/ponyfill": "0.0.25",
     "@eddeee888/gcg-typescript-resolver-files": "0.12.1",
-    "@emotion/react": "11.14.0",
     "@fkn/lib": "0.9.121",
     "@graphql-codegen/cli": "5.0.7",
     "@graphql-codegen/client-preset": "4.8.3",
-    "@graphql-codegen/urql-introspection": "3.0.1",
     "@playwright/test": "1.64.1",
-    "@preact/preset-vite": "2.10.2",
     "@types/node": "24.13.3",
     "@urql/core": "5.2.0",
     "css-select": "5.2.2",
@@ -45,11 +42,10 @@
     "osra": "0.6.19",
     "preact": "11.3.0",
     "typescript": "7.0.2",
-    "urql": "4.2.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
     "vite-plus": "1.5.1",
     "vitest": "5.1.0",
     "wonka": "6.3.5",
-    "wouter": "3.7.1"
+    "wouter-preact": "3.13.0"
   }
 }

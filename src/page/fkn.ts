@@ -14,6 +14,9 @@ const looked = (async () => {
   if (!isExtensionExposed()) await new Promise(resolve => setTimeout(resolve, 300))
 })()
 
+/** The same as `hasExtension` for a press that cannot wait. */
+export const isExtensionHere = isExtensionExposed
+
 /** Whether requests can leave from the person's own connection: with FKN's extension, or in FKN Desktop, which answers as one. */
 export const hasExtension = async () => {
   if (!isExtensionExposed()) await looked

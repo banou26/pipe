@@ -1,0 +1,68 @@
+import type { Card, Sort } from '../games.ts'
+
+import { useState } from 'preact/hooks'
+import { useSearchParams } from 'wouter-preact'
+
+import { SORTS } from '../games.ts'
+import { useLive } from '../live.ts'
+import { ConnectStores, StoreNotes } from '../parts/account.tsx'
+import { GameCell, GameLine } from '../parts/cell.tsx'
+import { Choice, StoreChoice, storesOf } from '../parts/choice.tsx'
+import { Icon } from '../parts/icon.tsx'
+import { LIBRARY } from '../questions.ts'
+import { useTitle } from '../title.ts'
+
+const TABS: { id: string, name: string, has: (game: Card) => boolean }[] = [
+  { id: '', name: 'All', has: ({ isHidden }) => !isHidden },
+  { id: 'owned', name: 'Owned', has: ({ isOwned, isHidden }) => isOwned && !isHidden },
+  { id: 'followed', name: 'Followed', has: ({ isFollowed, isHidden }) => isFollowed && !isHidden },
+  { id: 'hidden', name: 'Hidden', has: ({ isHidden }) => isHidden },
+]
+
+/** Kept on this device: rows in place of the grid. */
+const ROWS = 'pipe rows'
+
+export const Library = () => {
+  useTitle('Library')
+  const { data } = useLive(LIBRARY, {})
+  const [params, setParams] = useSearchParams()
+  const [isRows, setRows] = useState(() => localStorage.getItem(ROWS) !== null)
+  const showRows = (on: boolean) => {
+    if (on) localStorage.setItem(ROWS, '1')
+    else localStorage.removeItem(ROWS)
+    setRows(on)
+  }
+  const { games, sources } = data?.library ?? { games: [], sources: [] }
+  const isBusy = !data || sources.some(({ state }) => state === 'PENDING')
+  const tab = TABS.find(({ id }) => id === (params.get('tab') ?? ''))!
+  const stores = storesOf(params)
+  const shown = games
+    .filter(game => tab.has(game) && (!stores || game.listings.some(({ origin, isOwned }) => stores.includes(origin) && (isOwned || !game.isOwned))))
+    .sort(SORTS[params.get('sort') as Sort]?.compare ?? SORTS.title.compare)
+  return (
+    <main>
+      <h1 class="unseen">Library</h1>
+      <div class="tabs" role="group" aria-label="Show">
+        {TABS.map(({ id, name, has }) => (
+          <button key={id} aria-pressed={id === tab.id} onClick={() => setParams(params => { if (id) params.set('tab', id); else params.delete('tab'); return params }, { replace: true })}>
+            {name} <span class="dim">{games.filter(has).length}</span>
+          </button>
+        ))}
+      </div>
+      <div class="choices">
+        <StoreChoice />
+        <Choice name="sort" label="Sort" options={[['', SORTS.title.name], ['newest', SORTS.newest.name]]} />
+        <span class="views">
+          <button class="square" aria-label="Grid" aria-pressed={!isRows} onClick={() => showRows(false)}><Icon name="grid" /></button>
+          <button class="square" aria-label="Rows" aria-pressed={isRows} onClick={() => showRows(true)}><Icon name="rows" /></button>
+        </span>
+      </div>
+      <StoreNotes sources={sources} />
+      {isRows
+        ? <div class="lines">{shown.map(game => <GameLine key={game.uri} game={game} />)}</div>
+        : <div class="grid">{shown.map(game => <GameCell key={game.uri} game={game} isLibrary />)}</div>}
+      {!isBusy && !shown.length && (games.length ? <p class="none">No games</p> : <ConnectStores />)}
+      {isBusy && <div class="busy" />}
+    </main>
+  )
+}

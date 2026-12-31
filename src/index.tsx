@@ -1,15 +1,9 @@
 import { render } from 'preact'
-import { Provider, useQuery } from 'urql'
 
-import { createLiveClient } from '../fanout/page.ts'
-import { gql } from './generated/index.ts'
-import { handleRequest } from './worker.ts'
+import { App } from './page/app.tsx'
+import { askOnce } from './page/live.ts'
+import { PLACES } from './page/questions.ts'
+import './page/fonts.css'
+import './page/style.css'
 
-const ORIGINS = gql(`query Origins { origins { id name url } }`)
-
-const Home = () => {
-  const [{ data }] = useQuery({ query: ORIGINS })
-  return <ul>{data?.origins.map(origin => <li key={origin.id}>{origin.name}</li>)}</ul>
-}
-
-render(<Provider value={createLiveClient(handleRequest)}><Home /></Provider>, document.getElementById('pipe')!)
+render(<App known={await askOnce(PLACES, {})} />, document.getElementById('pipe')!)

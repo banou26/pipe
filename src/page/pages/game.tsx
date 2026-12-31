@@ -1,0 +1,220 @@
+import type { ComponentChildren } from 'preact'
+import type { AnswerState } from '../../generated/graphql.ts'
+import type { FullGame } from '../games.ts'
+
+import { useState } from 'preact/hooks'
+
+import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES } from '../formats.ts'
+import { actionOf, beginning, fileFor, ownSystem, wideCover } from '../games.ts'
+import { ask, useLive } from '../live.ts'
+import { Remedy, StoreNotes } from '../parts/account.tsx'
+import { Act, DownloadButton, Outward } from '../parts/act.tsx'
+import { Cover } from '../parts/cover.tsx'
+import { Icon } from '../parts/icon.tsx'
+import { JoinDialog } from '../parts/join-dialog.tsx'
+import { Menu } from '../parts/menu.tsx'
+import { Pictures } from '../parts/pictures.tsx'
+import { StoreMark } from '../parts/store-mark.tsx'
+import { say } from '../parts/toast.tsx'
+import { usePlaces } from '../places.ts'
+import { FOLLOW, GAME, HIDE, JOIN, SPLIT } from '../questions.ts'
+import { useTitle } from '../title.ts'
+
+type Listing = FullGame['listings'][number]
+
+const Price = ({ listing: { price, isOwned } }: { listing: Pick<Listing, 'price' | 'isOwned'> }) => {
+  if (isOwned) return <span>Owned</span>
+  if (!price) return null
+  const { amount, fullAmount, currency, saleEnds } = price
+  return (
+    <span class="price">
+      <b>{moneyText(amount, currency)}</b>
+      {amount < fullAmount && <><s>{moneyText(fullAmount, currency)}</s> <span class="dim">{saleText(price)}</span>{saleEnds && <> <span class="dim">until {soonText(saleEnds)}</span></>}</>}
+    </span>
+  )
+}
+
+const whenOf = ({ stage, releaseDate }: Pick<FullGame, 'stage' | 'releaseDate'>) => {
+  if (stage === 'UPCOMING') return releaseDate ? `Coming ${dayText(releaseDate)}` : 'Coming soon'
+  return [releaseDate?.slice(0, 4), stage === 'EARLY' && 'Early access'].filter(Boolean).join(', ')
+}
+
+const Lead = ({ game }: { game: FullGame }) => {
+  const { nameOf } = usePlaces()
+  const [isJoining, setJoining] = useState(false)
+  const { uri, isFollowed, isHidden } = game
+  const listing = actionOf(game, ownSystem())?.listing
+  const hide = async (on: boolean) => {
+    await ask(HIDE, { uri, on })
+    if (on) say('Hidden', { label: 'Undo', run: () => void hide(false) })
+  }
+  return (
+    <div class="lead">
+      <Cover game={game} width={640} />
+      <div>
+        <h1>{game.title}</h1>
+        <p class="dim">{[game.developers.slice(0, 2).join(', '), whenOf(game), ...game.genres.slice(0, 3)].filter(Boolean).join(' · ')}</p>
+      </div>
+      <div class="acts">
+        <Act game={game} class="main big" />
+        <button class="square big" aria-label="Follow" title="Follow" aria-pressed={isFollowed} onClick={() => void ask(FOLLOW, { uri, on: !isFollowed })}><Icon name="follow" /></button>
+        <Menu label="More" isBig>
+          <button onClick={() => void hide(!isHidden)}>{isHidden ? 'Show in library' : 'Hide from library'}</button>
+          <button onClick={() => setJoining(true)}>Join with</button>
+        </Menu>
+        {listing && (listing.price || listing.isOwned) && <span class="cost" title={nameOf(listing.origin)}><StoreMark origin={listing.origin} size={18} /><Price listing={listing} /></span>}
+      </div>
+      {game.summary && <p class="summary">{game.summary}</p>}
+      {isJoining && <JoinDialog game={game} onClose={() => setJoining(false)} />}
+    </div>
+  )
+}
+
+const KINDS = [['GAME', undefined], ['PATCH', 'Patches'], ['LANGUAGE', 'Languages'], ['EXTRA', 'Extras']] as const
+
+const Files = ({ listing: { origin, files, isOwned } }: { listing: Listing }) => (
+  <div class="files">
+    {KINDS.map(([kind, name]) => {
+      const some = files.filter(file => file.kind === kind)
+      if (!some.length) return null
+      return (
+        <section key={kind}>
+          {name && <h3>{name}</h3>}
+          {some.map(file => (
+            <div class="file" key={file.uri}>
+              <span>{file.name}</span>
+              <span class="dim">{file.systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span>
+              <span class="dim">{file.language && languageText(file.language)}</span>
+              <span class="dim">{file.version}</span>
+              <span class="dim">{file.size && sizeText(file.size)}</span>
+              {file.parts.length > 0 && (file.isFree || isOwned) ? <DownloadButton origin={origin} file={file} /> : <span />}
+            </div>
+          ))}
+        </section>
+      )
+    })}
+  </div>
+)
+
+const Store = ({ game, listing, state = 'ANSWERED' }: { game: FullGame, listing: Listing, state?: AnswerState | undefined }) => {
+  const { nameOf } = usePlaces()
+  const [isOpen, setOpen] = useState(false)
+  const { uri, origin, title, url, rating, systems, files } = listing
+  const file = fileFor(listing, ownSystem()) ?? files.find(({ kind }) => kind === 'GAME')
+  const separate = async () => {
+    await ask(SPLIT, { uris: [uri] })
+    say('Separated', { label: 'Undo', run: () => void ask(JOIN, { uris: [game.uri, uri] }) })
+  }
+  return (
+    <li>
+      <div class="store">
+        <span class="store-name"><StoreMark origin={origin} size={24} /><b>{nameOf(origin)}</b></span>
+        <span class="store-title">{title !== game.title && <>{title}<br /></>}<span class="dim">{systems.map(system => SYSTEM_NAMES[system]).join(', ')}</span><Remedy origin={origin} state={state} /></span>
+        <span class="dim" title={rating?.count ? `${rating.count} ratings` : undefined}>{rating && `${Math.round(rating.score)}%`}</span>
+        <span class="dim">{file?.version ?? listing.version}</span>
+        <span class="dim">{file?.size && sizeText(file.size)}</span>
+        <Price listing={listing} />
+        <span class="buttons">
+          <Act game={game} listings={[listing]} />
+          {files.length > 0 && <button class="square" aria-label="Files" title="Files" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}><Icon name="down" /></button>}
+          <Menu label={`More at ${nameOf(origin)}`}>
+            <Outward href={url}>Open on {nameOf(origin)}</Outward>
+            {game.listings.length > 1 && <button onClick={() => void separate()}>Separate</button>}
+          </Menu>
+        </span>
+      </div>
+      {isOpen && <Files listing={listing} />}
+    </li>
+  )
+}
+
+const Description = ({ blocks }: { blocks: FullGame['description'] }) => {
+  const [isWhole, setWhole] = useState(false)
+  if (!blocks.length) return null
+  const shown = isWhole ? blocks : beginning(blocks)
+  return (
+    <section>
+      <h2>About</h2>
+      <div class="prose">
+        {shown.map(({ heading, paragraph, items, image }, index) =>
+          heading ? <h3 key={index}>{heading}</h3>
+            : items ? <ul key={index}>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+              : image ? <img key={index} src={image} alt="" loading="lazy" />
+                : <p key={index}>{paragraph}</p>)}
+      </div>
+      {shown.length < blocks.length && <button onClick={() => setWhole(true)}>Show more</button>}
+    </section>
+  )
+}
+
+const Requirements = ({ requirements }: Pick<FullGame, 'requirements'>) => {
+  const [chosen, choose] = useState(ownSystem())
+  const shown = requirements.find(({ system }) => system === chosen) ?? requirements[0]
+  if (!shown) return null
+  const { minimum, recommended } = shown
+  return (
+    <section>
+      <h2>Requirements</h2>
+      {requirements.length > 1 && <p class="buttons">{requirements.map(({ system }) => <button key={system} aria-pressed={system === shown.system} onClick={() => choose(system)}>{SYSTEM_NAMES[system]}</button>)}</p>}
+      <div class="needs">
+        {([['Minimum', minimum], ['Recommended', recommended]] as const).map(([name, lines]) => lines.length > 0 && (
+          <div key={name}><h3>{name}</h3><ul>{lines.map(line => <li key={line}>{line}</li>)}</ul></div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const Details = ({ game }: { game: FullGame }) => {
+  const rows: [name: string, value: ComponentChildren][] = [
+    ['Developer', game.developers.join(', ')],
+    ['Publisher', game.publishers.join(', ')],
+    ['Released', game.stage !== 'UPCOMING' && game.releaseDate && dayText(game.releaseDate)],
+    ['Systems', game.systems.map(system => SYSTEM_NAMES[system]).join(', ')],
+    ['Genres', game.genres.join(', ')],
+    ['Tags', game.tags.join(', ')],
+    ['Languages', game.languages.map(languageText).join(', ')],
+    ['Links', game.links.length > 0 && <span class="links">{game.links.map(({ name, url }) => <Outward key={url} href={url}>{name}</Outward>)}</span>],
+  ]
+  return (
+    <section>
+      <h2>Details</h2>
+      <dl>{rows.filter(([, value]) => value).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
+  )
+}
+
+export const Game = ({ uri }: { uri: string }) => {
+  const { data } = useLive(GAME, { uri })
+  const { game, sources } = data?.game ?? { game: null, sources: [] }
+  useTitle(game?.title)
+  const isPending = !data || sources.some(({ state }) => state === 'PENDING')
+  if (!game) {
+    return (
+      <main>
+        {isPending ? <div class="busy" /> : <p class="none">No such game</p>}
+        <StoreNotes sources={sources} />
+      </main>
+    )
+  }
+  const cover = wideCover(game.covers)
+  const [picture] = game.screenshots
+  return (
+    <main class="game" aria-busy={isPending}>
+      <div class="banner">
+        {cover && <img class="banner-soft" src={cover.preview ?? cover.url} alt="" />}
+        {picture && <img src={picture.url} alt="" />}
+      </div>
+      <Lead game={game} />
+      <section>
+        <h2>Stores</h2>
+        <ul class="store-rows">{game.listings.map(listing => <Store key={listing.uri} game={game} listing={listing} state={sources.find(({ origin }) => origin === listing.origin)?.state} />)}</ul>
+      </section>
+      <Pictures {...game} />
+      <Description blocks={game.description} />
+      <Requirements requirements={game.requirements} />
+      <Details game={game} />
+      {isPending && <div class="busy" />}
+    </main>
+  )
+}

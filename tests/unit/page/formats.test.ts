@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 
-import { dayText, languageText, moneyText, saleText, sizeText } from '../../../src/page/formats.ts'
+import { dayText, languageText, moneyText, saleText, sizeText, soonText } from '../../../src/page/formats.ts'
 
 test('a price is written as its country does, without empty cents or marks between thousands', () => {
   expect([[4.99, 'USD'], [20, 'USD'], [1480, 'JPY'], [19.9, 'EUR'], [2.5, 'CAD'], [0, 'EUR']].map(([amount, currency]) => moneyText(amount as number, currency as string)))
@@ -16,6 +16,7 @@ test('a sale says how much less, and nothing without one', () => {
 test('a day stays that day wherever the reader is', () => {
   expect(dayText('2018-01-25')).toBe('Jan 25, 2018')
   expect(dayText('2027-01-01')).toBe('Jan 1, 2027')
+  expect(soonText('2027-01-01')).toBe('Jan 1')
 })
 
 test('a size is short and never less than its unit', () => {

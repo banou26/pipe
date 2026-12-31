@@ -10,14 +10,9 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
-    "jsx": "preserve",
-    "jsxImportSource": "@emotion/react",
-    "types": ["node", "vite-plus/client"],
-    "paths": {
-      "react": ["./node_modules/preact/compat/"],
-      "react-dom": ["./node_modules/preact/compat/"],
-      "react/jsx-runtime": ["./node_modules/preact/jsx-runtime/"]
-    }
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["node", "vite-plus/client"]
   },
   "exclude": ["node_modules", "build"]
 }

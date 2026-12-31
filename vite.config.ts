@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { brokerFrameScript } from '@fkn/lib/broker-frame'
-import preact from '@preact/preset-vite'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 
 const commit = () => {
@@ -11,12 +10,6 @@ const commit = () => {
   } catch {
     return 'dev'
   }
-}
-
-export const alias = {
-  react: 'preact/compat',
-  'react-dom': 'preact/compat',
-  'react/jsx-runtime': 'preact/jsx-runtime',
 }
 
 export default defineConfig({
@@ -32,13 +25,11 @@ export default defineConfig({
     ignorePatterns: ['src/generated/**'],
     overrides: [{ files: ['tests/**'], rules: { 'no-floating-promises': 'off' } }],
   },
-  resolve: { alias, dedupe: ['react', 'react-dom', '@emotion/react'] },
   worker: { format: 'es' },
   build: { target: 'esnext', outDir: 'build' },
   // The scan for dependencies stops at a worker, and one found late reloads the page.
-  optimizeDeps: { entries: ['index.html', 'src/worker/index.ts'], include: ['react', 'react-dom'] },
+  optimizeDeps: { entries: ['index.html', 'src/worker/index.ts'] },
   plugins: lazyPlugins(() => [
-    preact(),
     {
       // `vp build --mode fake`: the app the browser tests drive, with a stand-in for FKN alone.
       name: 'pipe-fake-fkn',

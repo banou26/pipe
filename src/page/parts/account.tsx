@@ -1,0 +1,74 @@
+import type { AccountsSubscription, AnswerState } from '../../generated/graphql.ts'
+
+import { useState } from 'preact/hooks'
+
+import { signIn, signOut } from '../../worker.ts'
+import { addExtension, isExtensionHere } from '../fkn.ts'
+import { ask, askAgain, useLive } from '../live.ts'
+import { usePlaces } from '../places.ts'
+import { ACCOUNTS, CONNECT, DISCONNECT } from '../questions.ts'
+import { StoreMark } from './store-mark.tsx'
+import { say } from './toast.tsx'
+
+type Account = AccountsSubscription['accounts'][number]
+
+export const useAccounts = () => useLive(ACCOUNTS, {}).data?.accounts ?? []
+
+/** Shows FKN's card for its extension, and asks every store again once it is there. */
+export const getExtension = async () => {
+  const isAdded = await addExtension('Read stores that answer only your own browser')
+  if (isAdded) askAgain()
+  return isAdded
+}
+
+/**
+ * Links a store's account. With FKN's extension the browser's own session is asked first, and only somebody who has none
+ * there needs the store's sign-in. A browser opens that window for a press alone, so nothing is awaited before it.
+ */
+export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = false }: { account: Account, isBig?: boolean }) => {
+  const { nameOf } = usePlaces()
+  const [isNobody, setNobody] = useState(false)
+  const [isBusy, setBusy] = useState(false)
+  const needsSignIn = isNobody || (isLinked && state === 'SIGNED_OUT')
+  const connect = async () => {
+    setBusy(true)
+    try {
+      if (needsSignIn || !isExtensionHere()) {
+        const status = await signIn(origin)
+        if (status === 'blocked') return say('Your browser blocked the window')
+      }
+      const { connect: found } = await ask(CONNECT, { origin })
+      setNobody(found?.state === 'SIGNED_OUT')
+      if (found?.state === 'FAILED') say(`No answer from ${nameOf(origin)}`)
+    } finally { setBusy(false) }
+  }
+  if (state === 'NEEDS_EXTENSION') return <button onClick={async () => { if (await getExtension()) void connect() }}>Get the extension</button>
+  return (
+    <button class={isBig ? 'connect' : undefined} disabled={isBusy || state === 'CHECKING'} onClick={() => void connect()}>
+      {isBig && <StoreMark origin={origin} size={20} />}{needsSignIn ? 'Sign in' : 'Connect'}{isBig && ` ${needsSignIn ? 'to ' : ''}${nameOf(origin)}`}
+    </button>
+  )
+}
+
+/** A way into every store there is. */
+export const ConnectStores = () => <p class="buttons">{useAccounts().map(account => <ConnectButton key={account.origin} account={account} isBig />)}</p>
+
+export const disconnect = async (origin: string) => {
+  await ask(DISCONNECT, { origin })
+  await signOut(origin)
+}
+
+/** The one thing to do about a store that keeps something back, where there is one. */
+export const Remedy = ({ origin, state }: { origin: string, state: AnswerState }) => {
+  const account = useAccounts().find(account => account.origin === origin)
+  if (state === 'FAILED') return <p class="remedy"><span>No answer</span><button onClick={askAgain}>Retry</button></p>
+  if (state === 'NEEDS_EXTENSION') return <p class="remedy"><button onClick={getExtension}>Get the extension</button></p>
+  if (state === 'SIGNED_OUT' && account?.isLinked) return <p class="remedy"><ConnectButton account={account} /></p>
+  return null
+}
+
+/** The stores that keep something back from a list. */
+export const StoreNotes = ({ sources }: { sources: readonly { origin: string, state: AnswerState }[] }) => {
+  const { nameOf } = usePlaces()
+  return <ul class="notes">{sources.map(({ origin, state }) => <li key={origin}><StoreMark origin={origin} size={20} /><b>{nameOf(origin)}</b><Remedy origin={origin} state={state} /></li>)}</ul>
+}

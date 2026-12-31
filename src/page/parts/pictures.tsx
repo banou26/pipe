@@ -1,0 +1,51 @@
+import type { FullGame } from '../games.ts'
+
+import { useEffect, useState } from 'preact/hooks'
+
+import { Dialog } from './dialog.tsx'
+import { Icon } from './icon.tsx'
+
+/** A game's films and screenshots in one row, each opening large. */
+export const Pictures = ({ title, screenshots, videos }: Pick<FullGame, 'title' | 'screenshots' | 'videos'>) => {
+  const [open, setOpen] = useState<number>()
+  const count = videos.length + screenshots.length
+  if (!count) return null
+  return (
+    <section aria-label="Pictures">
+      <div class="pictures">
+        {videos.map(({ embedUrl, thumbnail }, index) => (
+          <button key={embedUrl} aria-label={`Video ${index + 1}`} onClick={() => setOpen(index)}>{thumbnail && <img src={thumbnail} alt="" loading="lazy" />}<Icon name="play" size={40} /></button>
+        ))}
+        {screenshots.map(({ url, preview }, index) => (
+          <button key={url} aria-label={`Screenshot ${index + 1}`} onClick={() => setOpen(videos.length + index)}><img src={preview ?? url} alt="" loading="lazy" /></button>
+        ))}
+      </div>
+      {open !== undefined && <Large title={title} videos={videos} screenshots={screenshots} open={open} setOpen={setOpen} />}
+    </section>
+  )
+}
+
+const Large = ({ title, videos, screenshots, open, setOpen }: Pick<FullGame, 'title' | 'screenshots' | 'videos'> & { open: number, setOpen: (open?: number) => void }) => {
+  const count = videos.length + screenshots.length
+  const turn = (by: number) => setOpen((open + by + count) % count)
+  useEffect(() => {
+    const onKey = ({ key }: KeyboardEvent) => {
+      if (key === 'ArrowLeft') turn(-1)
+      if (key === 'ArrowRight') turn(1)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, count])
+  const video = videos[open]
+  return (
+    <Dialog title={title} look="dialog-picture" onClose={() => setOpen(undefined)} extra={count > 1 && (
+      <>
+        <span class="dim">{open + 1} / {count}</span>
+        <button class="square" aria-label="Before" onClick={() => turn(-1)}><Icon name="left" /></button>
+        <button class="square" aria-label="Next" onClick={() => turn(1)}><Icon name="right" /></button>
+      </>
+    )}>
+      {video ? <iframe key={video.embedUrl} title={title} src={video.embedUrl} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" /> : <img key={open} src={screenshots[open - videos.length]?.url} alt="" />}
+    </Dialog>
+  )
+}
