@@ -40,9 +40,15 @@ const isGame = ({ kind }: Row) => !kind || kind === 'GAME' || kind === 'PACK'
 /** Undefined while the store has told no price. A sale never makes a game free. */
 const isFree = ({ listing }: Row) => listing?.price ? listing.price.fullAmount === 0 : undefined
 
-/** A free page beside a paid product is nearly always a demo, an old build or nothing at all. What is to come has no price yet anywhere. */
-const mayBeOne = (one: Row, other: Row) => isGame(one) && isGame(other) && isFree(one) === isFree(other)
-  && (isFree(one) !== undefined || (one.stage === 'UPCOMING' && other.stage === 'UPCOMING'))
+/**
+ * A free page beside a paid product is nearly always a demo, an old build or nothing at all. A price is unknown of a game to
+ * come, and of one that is sold no more or only in a pack: that one needs an id that is sure to be of both products.
+ */
+const mayBeOne = (one: Row, other: Row, isSure = false) => {
+  if (!isGame(one) || !isGame(other)) return false
+  if (isFree(one) !== undefined && isFree(other) !== undefined) return isFree(one) === isFree(other)
+  return isSure ? !isFree(one) && !isFree(other) : isFree(one) === isFree(other) && one.stage === 'UPCOMING' && other.stage === 'UPCOMING'
+}
 
 /** Whether the store itself numbers its entry so: `itch:a.b` and `itch-id:7` for itch.io. */
 export const isOwn = ({ origin }: Pick<Row, 'origin'>, id: string) => id.split(/[:-]/, 1)[0] === origin
@@ -55,7 +61,7 @@ export const isOwn = ({ origin }: Pick<Row, 'origin'>, id: string) => id.split(/
 export const sameById = (one: Row, other: Row, id: string) => {
   if (!one.isStore || !other.isStore) return isOwn(one, id) || isOwn(other, id)
   const isSure = [one, other].every(row => isOwn(row, id) || row.known?.has(id))
-  return mayBeOne(one, other) && (titleKey(one.title) === titleKey(other.title) || isSure && isLonger(one.title, other.title))
+  return mayBeOne(one, other, isSure) && (titleKey(one.title) === titleKey(other.title) || isSure && isLonger(one.title, other.title))
 }
 
 /** Equal, or the shorter stands inside the longer: "Slug Disco", "Slug Disco Studios". */

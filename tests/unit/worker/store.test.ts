@@ -8,12 +8,14 @@ const setup = () => {
   return { choices, store: createStore(['gog', 'itch'].map(origin), () => choices) }
 }
 
-test('what a later answer leaves out stays what an earlier one said', () => {
+test('what a later answer leaves out stays what an earlier one said, and a null takes it back', () => {
   const { store } = setup()
   store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', summary: 'Climb.', listing: { url: 'https://a', price: { amount: 5, fullAmount: 20, currency: 'USD' }, version: '1.4' } }])
   store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', summary: undefined, tags: ['hard'], listing: { url: 'https://b', version: undefined } }])
   store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste' }])
   expect(store.game('gog:1')).toMatchObject({ summary: 'Climb.', tags: ['hard'], listings: [{ url: 'https://b', price: { amount: 5 }, version: '1.4' }] })
+  store.put(origin('gog'), [{ uri: 'gog:1', title: 'Celeste', listing: { url: 'https://b', price: null } }])
+  expect(store.game('gog:1')).toMatchObject({ summary: 'Climb.', listings: [{ price: null, version: '1.4' }] })
 })
 
 test('a choice counts from the moment the store is told', () => {

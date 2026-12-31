@@ -41,6 +41,7 @@ const fitting = (type: GraphQLOutputType, value: unknown, path: string, report: 
 const givenFields = (type: GraphQLNamedType | undefined, given: object, path: string, report: Report) =>
   Object.fromEntries(Object.entries(isObjectType(type) ? type.getFields() : {}).flatMap(([name, field]) => {
     const value = (given as Record<string, unknown>)[name]
+    if (value === null && !isNonNullType(field.type)) return [[name, null]]
     const part = value === undefined || value === null ? undefined : fitting(field.type, value, `${path}.${name}`, report)
     return part === undefined ? [] : [[name, part]]
   }))

@@ -90,23 +90,28 @@ test('a place that only knows games joins no two entries, whatever else the tabl
   expect(clusterRows([itch, gog, about]).map(rows => rows.map(({ uri }) => uri))).toEqual([['itch:a.moon', 'gamesdb:itch.1'], ['gog:1']])
 })
 
-test('a free page and a paid product are never one, a game on sale for nothing is still paid, and an unknown price waits', () => {
+test('a free page and a paid product are never one, and a game on sale for nothing is still paid', () => {
   for (const same of [(...pair: [Row, Row]) => sameById(...pair, 'gog:1'), sameByName]) {
     expect(same(row('Moon'), row('Moon', priced(0)))).toBe(false)
     expect(same(row('Moon'), row('Moon', priced(0, 5)))).toBe(true)
     expect(same(row('Moon', priced(0)), row('Moon', priced(0)))).toBe(true)
-    expect(same(row('Moon'), row('Moon', { listing: { url: '' } }))).toBe(false)
-    expect(same(row('Moon', { listing: undefined }), row('Moon', { listing: undefined }))).toBe(false)
   }
+})
+
+test('an entry without a price, such as of a game sold no more, needs an id that is sure of both, and is not joined to a free one', () => {
+  const unknown = row('Moon', { listing: { url: '' } })
+  const byId = (one: Row, other: Row) => sameById(one, other, 'gog:1')
+  expect([row('Moon'), unknown, row('Moon', { listing: undefined })].map(other => [byId(unknown, other), sameByName(unknown, other)]))
+    .toEqual([[true, false], [true, false], [true, false]])
+  expect(byId(unknown, row('Moon', priced(0)))).toBe(false)
+  expect(byId(unknown, row('Moon', { uri: 'steam:7', origin: 'steam', ids: ['gog:1'] }))).toBe(false)
 })
 
 test('a game to come has no price at either store, and once one of them sells it the other has to as well', () => {
   const coming = (more: Partial<Row> = {}) => row('Moon', { stage: 'UPCOMING', listing: { url: '' }, ...more })
-  for (const same of [(...pair: [Row, Row]) => sameById(...pair, 'gog:1'), sameByName]) {
-    expect(same(coming(), coming())).toBe(true)
-    expect(same(coming(), coming(priced(5)))).toBe(false)
-    expect(same(coming(), coming({ stage: 'RELEASED' }))).toBe(false)
-  }
+  expect(sameByName(coming(), coming())).toBe(true)
+  expect(sameByName(coming(), coming(priced(5)))).toBe(false)
+  expect(sameByName(coming(), coming({ stage: 'RELEASED' }))).toBe(false)
 })
 
 test('what is no game is never merged', () => {

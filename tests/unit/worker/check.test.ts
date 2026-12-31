@@ -41,7 +41,8 @@ test('a field that does not fit is left out alone and said', () => {
 })
 
 test('an unknown field is no fault, and one thing of a list that does not fit leaves the others', () => {
-  expect(left({ summary: null, releaseDate: undefined })).toEqual({ faults: [] })
+  expect(left({ summary: undefined, tags: null })).toEqual({ faults: [] })
+  expect(left({ summary: null, listing: { url: 'https://a.test', price: null } })).toEqual({ summary: null, listing: { url: 'https://a.test', price: null }, faults: [] })
   expect(left({ covers: [{ url: 'https://a.test' }, { width: 5 }, null], systems: ['WINDOWS', 'DOS'] })).toEqual({
     covers: [{ url: 'https://a.test' }], systems: ['WINDOWS'],
     faults: ['gog:1.covers[1].url is missing', 'gog:1.covers[2] is missing', 'gog:1.systems[1] is no System'],
