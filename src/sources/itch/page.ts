@@ -20,8 +20,7 @@ const priceIn = (page: Document) => {
   if (offer) return priceOf(offer.price, textOf(one('.buy_row .original_price', page)), offer.priceCurrency, offer.priceValidUntil || undefined)
   // Without an offer a game is free, or the buyer names the price, or for now it is not to be had.
   const button = textOf(one('.buy_row', page))
-  if (!button) return FREE
-  return button.includes('Name your own price') ? { ...FREE, isOpen: true } : null
+  return !button || button.includes('Name your own price') ? FREE : null
 }
 
 /** Everything the page at `address` tells. Undefined for a page of another kind, as itch.io shows for a game it has taken down. */
@@ -75,11 +74,9 @@ export const readPage = (html: string, address: string): GameRow | undefined => 
     links,
     listing: {
       url,
-      addedAt: day('Published'),
       price,
       rating: ratingOf(attribute(one('.aggregate_rating', page), 'data-tooltip')),
       version: newest?.version,
-      updatedAt: day('Updated') ?? newest?.updatedAt,
       files,
       webPlayer,
     },

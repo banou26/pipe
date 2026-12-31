@@ -18,10 +18,7 @@ type Data = {
 }
 
 const priceIn = ({ price: now, original_price: full, sale }: Data) => {
-  if (!now) return FREE
-  const price = priceOf(now, full, currencyOf(now), sale?.end_date)
-  // A price of nothing is one the buyer names. With a sale on it, the full price is told as nothing too.
-  return price && { ...price, ...!price.fullAmount && { isOpen: true } }
+  return now ? priceOf(now, full, currencyOf(now), sale?.end_date) : FREE
 }
 
 /** What `data.json` beside a game's page says, undefined for a game that itch.io does not have. */

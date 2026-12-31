@@ -48,7 +48,6 @@ test('a game of a list comes with all that its entry tells', async () => {
     tags: ['Card Game', 'Strategy', 'Indie', 'Singleplayer'],
     listing: {
       url: 'https://store.steampowered.com/app/2868840',
-      addedAt: '2026-03-05',
       price: { amount: 2240, fullAmount: 2800, currency: 'JPY', saleEnds: '2027-01-04' },
       rating: { score: 66, count: 220172 },
       launcher: 'steam://run/2868840',
@@ -64,7 +63,7 @@ test('whatever one field of an entry turns into, the list and the rest of the ga
     reviews: ['rating'],
     basic_info: ['developers', 'publishers', 'summary'],
     assets: ['covers'],
-    release: ['stage', 'releaseDate', 'addedAt', 'launcher'],
+    release: ['stage', 'releaseDate', 'launcher'],
     platforms: ['systems'],
     best_purchase_option: ['price'],
     purchase_options: ['price'],
@@ -355,32 +354,30 @@ test('a game runs on the systems that Steam names', async () => {
 
 test('of a game to come the day is told as closely as Steam tells it', async () => {
   const rows = checked(steam, await rowsOf([5604610, 3902160, 4197390, 2471330, 5660540].map(entry)))
-  expect(rows.map(({ title, stage, releaseDate, listing }) => [title, stage, releaseDate, listing!.addedAt, listing!.launcher])).toEqual([
-    ['ALL PASSENGERS BUCKLE UP', 'UPCOMING', '2027-01-12', null, undefined],
-    ['A Game About Breaking A Cube', 'UPCOMING', '2027-02', null, undefined],
+  expect(rows.map(({ title, stage, releaseDate, listing }) => [title, stage, releaseDate, listing!.launcher])).toEqual([
+    ['ALL PASSENGERS BUCKLE UP', 'UPCOMING', '2027-01-12', undefined],
+    ['A Game About Breaking A Cube', 'UPCOMING', '2027-02', undefined],
     // A quarter, and a year.
-    ['FENDERSHOT', 'UPCOMING', '2027', null, undefined],
-    ["Cathedral: Crow's Curse", 'UPCOMING', '2027', null, undefined],
-    ['The Witcher 4', 'UPCOMING', null, null, undefined],
+    ['FENDERSHOT', 'UPCOMING', '2027', undefined],
+    ["Cathedral: Crow's Curse", 'UPCOMING', '2027', undefined],
+    ['The Witcher 4', 'UPCOMING', null, undefined],
   ])
   // Steam may keep a day to itself.
   const [secret] = await rowsOf([{ ...entry(5604610), release: { ...entry(5604610).release, coming_soon_display: 'text_comingsoon' } }])
   expect(secret!.releaseDate).toBeNull()
 })
 
-test('a game came out when it first did anywhere, and came to Steam on its own day', async () => {
-  const daysOf = async (number: number, release: object = {}) => {
+test('a game came out when it first did anywhere', async () => {
+  const dayOf = async (number: number, release: object = {}) => {
     const [row] = checked(steam, await rowsOf([{ ...entry(number), release: { ...entry(number).release, ...release } }]))
-    return [row!.releaseDate, row!.listing!.addedAt]
+    return row!.releaseDate
   }
-  expect(await daysOf(254800)).toEqual(['2007-11-06', '2026-05-26'])
+  expect(await dayOf(254800)).toBe('2007-11-06')
   // 0 is a day that Steam does not know.
-  expect(await daysOf(1293830)).toEqual(['2021-03-09', '2021-03-09'])
-  // It was in the store before it was finished.
-  expect(await daysOf(1293830, { original_steam_release_date: 1514764800 })).toEqual(['2021-03-09', '2018-01-01'])
+  expect(await dayOf(1293830)).toBe('2021-03-09')
   // Of old games often no more is known than the year.
-  expect(await daysOf(254800, { original_release_date: 915177600 })).toEqual(['1999', '2026-05-26'])
-  expect(await daysOf(1293830, { steam_release_date: 0 })).toEqual([null, null])
+  expect(await dayOf(254800, { original_release_date: 915177600 })).toBe('1999')
+  expect(await dayOf(1293830, { steam_release_date: 0 })).toBeNull()
 })
 
 test('a cover is the best picture there is, and never a stand-in', async () => {

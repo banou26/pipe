@@ -52,7 +52,6 @@ test('a game of the catalogue comes with all that its entry tells', async () => 
     screenshots: [{ url: picture(screenshot, 'ggvgl_2x'), preview: picture(screenshot, 'product_card_screenshot_600') }],
     listing: {
       url: 'https://www.gog.com/en/game/the_witcher_3_wild_hunt_game_of_the_year_edition',
-      addedAt: '2016-08-29',
       price: { amount: 2640, fullAmount: 6600, currency: 'JPY' },
       rating: { score: 96, count: 14403 },
     },
@@ -137,7 +136,7 @@ test('what nobody can know yet is left out', async () => {
   const { games: [, heroes, witcher] } = (await setup(saved('catalogue')).ask())!
   expect(witcher!.title).toBe('The Witcher 4')
   expect([witcher!.releaseDate, witcher!.listing]).toEqual([undefined, { url: 'https://www.gog.com/en/game/the_witcher_4' }])
-  expect([heroes!.releaseDate, heroes!.listing!.addedAt]).toEqual(['1999-06-01', undefined])
+  expect(heroes!.releaseDate).toBe('1999-06-01')
 })
 
 test('a shelf asks for games and packs, at the prices of the country, and for none that is for adults', async () => {

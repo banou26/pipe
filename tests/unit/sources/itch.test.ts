@@ -190,9 +190,9 @@ test('the open data tell a price by its sign, and none for a free game', async (
     { amount: 0, fullAmount: 0, currency: 'USD' },
     { amount: 4.39, fullAmount: 7.99, currency: 'USD', saleEnds: '2027-01-05' },
     { amount: 5.4, fullAmount: 6, currency: 'EUR', saleEnds: '2027-01-05' },
-    { amount: 0, fullAmount: 0, currency: 'USD', isOpen: true },
+    { amount: 0, fullAmount: 0, currency: 'USD' },
     // It is on sale, for whatever the buyer names.
-    { amount: 0, fullAmount: 0, currency: 'USD', isOpen: true },
+    { amount: 0, fullAmount: 0, currency: 'USD' },
     { amount: 28.99, fullAmount: 28.99, currency: 'USD' },
   ])
   expect((await dataOf('celeste', { price: 'R$19.99' })).listing!.price).toBeUndefined()

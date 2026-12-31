@@ -87,8 +87,6 @@ type Price {
   fullAmount: Float!
   """ISO 4217, `USD`."""
   currency: String!
-  """The buyer names the price, `amount` or more."""
-  isOpen: Boolean
   """The last day of the sale that runs now."""
   saleEnds: Date
 }
@@ -136,7 +134,6 @@ type FilePart {
   """What the store calls it, for `download`."""
   id: String!
   size: Float
-  md5: String
 }
 
 """A game that plays in a frame of the page."""
@@ -154,14 +151,11 @@ type Listing {
   url: Url!
   """The store's own title, which can name an edition."""
   title: String!
-  """When the store began to offer it, which can be years after its release."""
-  addedAt: Date
   """Null where the store tells no price."""
   price: Price
   rating: Rating
   systems: [System!]!
   version: String
-  updatedAt: Date
   files: [GameFile!]!
   webPlayer: WebPlayer
   """Starts the game, or first installs it, where the store leaves that to its own program."""

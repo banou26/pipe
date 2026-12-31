@@ -52,7 +52,6 @@ test('a product tells everything about a game', async () => {
     ],
     listing: {
       url: 'https://www.gog.com/en/game/stardew_valley',
-      addedAt: '2016-02-26',
       price: { amount: 1480, fullAmount: 1480, currency: 'JPY' },
       rating: { score: 96, count: 4266 },
       version,
@@ -82,7 +81,7 @@ test('a product is asked for at four addresses at once, in English and for the c
 })
 
 test.for([
-  [['shown', 'description'], ['files', 'files'], ['addedAt', 'description', 'rating', 'releaseDate', 'title', 'url']],
+  [['shown', 'description'], ['files', 'files'], ['description', 'rating', 'releaseDate', 'title', 'url']],
   [['files', 'files'], ['shown', 'description'], ['files', 'rating', 'title', 'url', 'version']],
 ] as const)('a page that hears first of %j and then of %j fills in', async ([first, second, known]) => {
   const parts = ['shown', 'files', 'price', 'rating'] as const
@@ -97,7 +96,7 @@ test.for([
     while (!row.includes(name))
     return row.filter(name => all.includes(name))
   }
-  const all = ['addedAt', 'description', 'files', 'price', 'rating', 'releaseDate', 'title', 'url', 'version']
+  const all = ['description', 'files', 'price', 'rating', 'releaseDate', 'title', 'url', 'version']
   // As long as nobody knows its title it is no row.
   held.rating.resolve(answers.rating)
   expect(await hear(first)).toEqual(known)
@@ -116,7 +115,7 @@ test('what is answered while a page still looks at a row is not lost', async () 
 
 test.for([
   ['shown', [
-    'addedAt', 'covers', 'description', 'developers', 'genres', 'kind', 'languages', 'publishers',
+    'covers', 'description', 'developers', 'genres', 'kind', 'languages', 'publishers',
     'releaseDate', 'requirements', 'screenshots', 'stage', 'systems', 'tags', 'videos',
   ]],
   ['files', ['files', 'version']],
@@ -185,7 +184,7 @@ test('a pack on sale costs what it costs now, and its store page tells until whe
   const page = 'www.gog.com/en/game/the_witcher_3_wild_hunt_game_of_the_year_edition'
   const offer = '<script type="application/ld+json">{"offers":[{"@type":"Offer","price":"19.99","priceValidUntil":"2027-01-03"}]}</script>'
   const row = await lastRow(PACK, answers, { [page]: offer })
-  expect([row.kind, row.releaseDate, row.listing!.addedAt]).toEqual(['PACK', '2016-08-30', '2016-08-29'])
+  expect([row.kind, row.releaseDate]).toEqual(['PACK', '2016-08-30'])
   expect(row.listing!.price).toEqual({ amount: 19.99, fullAmount: 49.99, currency: 'USD', saleEnds: '2027-01-03' })
   expect(row.listing!.rating).toEqual({ score: 95, count: 3 })
   expect(row.listing!.version).toBeUndefined()

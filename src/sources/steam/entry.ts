@@ -24,7 +24,6 @@ type Release = {
   /** Of a game to come the last day of the month, quarter or year it is told for. */
   steam_release_date?: number
   original_release_date?: number
-  original_steam_release_date?: number
   is_coming_soon?: boolean
   is_early_access?: boolean
   coming_soon_display?: string
@@ -77,11 +76,6 @@ const releaseOf = ({ steam_release_date: here, original_release_date: first, is_
   // January 1 stands for a year of which no more is known: 13 of 132 games from before 2005 have it.
   if (first) return dayOf(first).replace('-01-01', '')
   return here ? dayOf(here) : null
-}
-
-const addedOf = ({ steam_release_date: here, original_steam_release_date: first, is_coming_soon }: Release) => {
-  const day = first || here
-  return day && !is_coming_soon ? dayOf(day) : null
 }
 
 /** The only names in which Steam writes `&amp;` for a sign. A few games have the same one twice. */
@@ -151,7 +145,6 @@ export const rowOf = (item: Item, { currency, tagNames }: Tables = {}): GameRow 
     listing: {
       ...entry.listing,
       ...fieldsOf({
-        addedAt: () => addedOf(release),
         price: () => priceOf(item, currency),
         rating: () => {
           const { percent_positive: score, review_count: count } = reviews.summary_filtered

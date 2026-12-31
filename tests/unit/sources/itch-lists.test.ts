@@ -67,7 +67,7 @@ test('an entry of a shelf gives all that it tells, and not the day it was put th
     covers: [picture('aW1nLzIxNjQxODI1LnBuZw==/315x250%23c/LC5bpl.png')],
     systems: ['WINDOWS', 'MACOS', 'LINUX', 'ANDROID', 'WEB'],
     genres: ['Visual Novel'],
-    listing: { url: 'https://garula.itch.io/the-freak-circus', addedAt: '2025-06-10', price: FREE },
+    listing: { url: 'https://garula.itch.io/the-freak-circus', price: FREE },
   })
   checked(games)
 })

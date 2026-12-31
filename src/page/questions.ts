@@ -5,7 +5,7 @@ import { gql } from '../generated/index.ts'
 export const CARD = gql(`fragment Card on Game {
   uri title kind stage developers releaseDate systems isOwned isFollowed isHidden
   covers { url width height preview }
-  listings { uri origin isOwned price { amount fullAmount currency isOpen saleEnds } webPlayer { url } }
+  listings { uri origin isOwned price { amount fullAmount currency saleEnds } webPlayer { url } }
 }`)
 
 export const PLACES = gql(`query Places { origins { id name url isStore } genres { id name } }`)
@@ -30,11 +30,11 @@ export const GAME = gql(`subscription Game($uri: String!) {
       requirements { system minimum recommended }
       links { name url }
       listings {
-        url title addedAt version updatedAt systems
+        url title version systems
         rating { score count }
         webPlayer { url width height }
         launcher
-        files { uri name kind systems language version size updatedAt isFree parts { id size } }
+        files { uri name kind systems language version size isFree parts { id size } }
       }
     }
   }

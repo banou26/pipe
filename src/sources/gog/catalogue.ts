@@ -19,7 +19,6 @@ type Product = {
   productType: string
   productState: string
   releaseDate: string | null
-  storeReleaseDate: string | null
   coverVertical: string
   coverHorizontal: string
   screenshots: string[]
@@ -69,7 +68,6 @@ const rowOf = (product: Product): GameRow => ({
   listing: {
     url: storeUrl(product.slug),
     ...fieldsOf({
-      addedAt: () => dayOf(product.storeReleaseDate),
       price: () => priceIn(product),
       rating: () => ratingOf(product.reviewsRating * 2, product.reviewsCount),
     }),

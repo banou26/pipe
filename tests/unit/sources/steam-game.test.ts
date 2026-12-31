@@ -92,8 +92,6 @@ test('a game comes at once, and once more with its price and the names of its ta
     ],
     listing: {
       url: 'https://store.steampowered.com/app/413150',
-      addedAt: '2016-02-26',
-      updatedAt: '2024-12-22',
       price: { amount: 888, fullAmount: 1480, currency: 'JPY', saleEnds: '2027-01-04' },
       rating: { score: 98, count: 915170 },
       launcher: 'steam://run/413150',
@@ -156,7 +154,7 @@ test('whatever one field of a page turns into, the rest of the game stays', asyn
     supported_languages: ['languages'],
     full_description_bbcode: ['description'],
     links: ['links'],
-    extra_details: ['requirements', 'links', 'updatedAt'],
+    extra_details: ['requirements', 'links'],
   }
   const lastTaken = async (answer: object) => taken(steam, (await askGame({ [ITEMS]: answer }).rows()).slice(-1)).rows[0]!
   const whole = await lastTaken(saved('game'))
@@ -328,11 +326,10 @@ test('a film without a larger picture has its small one', async () => {
   expect(videos!.map(({ thumbnail }) => thumbnail)).toEqual(Array(2).fill(`${PICTURES}/256815967/movie.184x123.jpg?t=1754692862`))
 })
 
-test('a game without pictures, films, languages and needs has none, and no day of a change', async () => {
+test('a game without pictures, films, languages and needs has none', async () => {
   const parts = ['screenshots', 'trailers', 'supported_languages', 'links', 'full_description_bbcode']
   const row = await changed({ ...Object.fromEntries(parts.map(part => [part, undefined])), extra_details: {} })
   expect([row.description, row.screenshots, row.videos, row.languages, row.requirements, row.links]).toEqual([[], [], [], [], [], []])
-  expect(row.listing!.updatedAt).toBeUndefined()
 })
 
 test('Steam is a store, and asked for its own numbers alone', () => {

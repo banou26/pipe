@@ -29,7 +29,6 @@ type Description = {
       title: string
       isInstallable: boolean
       globalReleaseDate?: string
-      gogReleaseDate?: string
       _links: { image?: { href: string } }
     }
     developers: { name: string }[]
@@ -108,7 +107,6 @@ const rowOf = (id: string, { shown, files, price, rating, saleEnds }: Known): Ga
       price: price && { ...price, saleEnds },
       rating,
       ...fieldsOf({
-        addedAt: () => dayOf(shown?._embedded.product.gogReleaseDate),
         version: () => all()?.[0]?.version,
         files: all,
       }),

@@ -89,7 +89,7 @@ test('a game costs something, nothing, what the buyer names, or for now less or 
   ])).toStrictEqual([
     { amount: 19.99, fullAmount: 19.99, currency: 'USD' },
     { amount: 0, fullAmount: 0, currency: 'USD' },
-    { amount: 0, fullAmount: 0, currency: 'USD', isOpen: true },
+    { amount: 0, fullAmount: 0, currency: 'USD' },
     { amount: 2.99, fullAmount: 3.99, currency: 'USD', saleEnds },
     { amount: 0, fullAmount: 1, currency: 'USD', saleEnds },
     { amount: 2.99, fullAmount: 3.99, currency: 'CAD', saleEnds },
@@ -118,26 +118,19 @@ test('a game under way is early, and one that was given up has no stage', async 
   ])).toEqual(['EARLY', 'EARLY', 'RELEASED', undefined])
 })
 
-test('only the row for it tells a release, beside the days the page was made and last updated', async () => {
-  expect(await table(({ releaseDate, listing }) => [releaseDate, listing!.addedAt, listing!.updatedAt], [
-    ['pilot-error'], ['pilot-error', html => html.replace('Release date', 'Another')], ['fear-assessment'], ['our-life'], ['funkin'],
-  ])).toEqual([
-    ['2026-12-12', '2026-12-11', '2026-12-31'],
-    [undefined, '2026-12-11', '2026-12-31'],
-    ['2023-06-15', undefined, '2026-12-27'],
-    // From its files, whose dates funkin does not tell.
-    [undefined, undefined, '2023-06-23'],
-    [undefined, undefined, undefined],
-  ])
+test('only the row for it tells a release', async () => {
+  expect(await table(({ releaseDate }) => releaseDate, [
+    ['pilot-error'], ['pilot-error', html => html.replace('Release date', 'Another')], ['fear-assessment'],
+  ])).toEqual(['2026-12-12', undefined, '2023-06-15'])
 })
 
 test('the version is that of the newest build, and never that of a demo', async () => {
   const newMac: Change = html =>
     html.replace(/(Our Life \(Mac\)<[\s\S]*?Version )1\.7\.1([\s\S]*?title=")23 June 2023/, '$11.8$224 June 2023')
-  expect(await table(({ listing }) => [listing!.version, listing!.updatedAt], [
+  expect(await table(({ listing }) => listing!.version, [
     ['our-life'], ['our-life', newMac], ['celeste', html => html.replace('Version 1.4.0.0', '')],
     ['rings-of-saturn'], ['rings-of-saturn', html => html.replace('Version 1.93.1', '')],
-  ])).toEqual([['1.7.1', '2023-06-23'], ['1.8', '2023-06-24'], ['1.4.0.0', undefined], ['1.93.1', undefined], [undefined, undefined]])
+  ])).toEqual(['1.7.1', '1.8', '1.4.0.0', '1.93.1', undefined])
 })
 
 test('every author is a developer, under the name that people know', async () => {

@@ -38,7 +38,7 @@ const rowOf = (item: Element): GameRow[] => {
     covers: cover ? [coverOf(cover)] : undefined,
     systems: [...brackets.flatMap(name => SYSTEMS[name] ?? []), ...one('html', item) ? ['WEB' as const] : []],
     genres: genre ? [genre] : undefined,
-    listing: { url, addedAt: dayOf(text('pubDate')), price },
+    listing: { url, price },
   }]
 }
 

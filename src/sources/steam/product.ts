@@ -6,7 +6,7 @@ import type { Item } from './entry.ts'
 import { fieldsOf } from '../fields.ts'
 import { tidy } from '../html.ts'
 import { askItems, askTables, CARD } from './ask.ts'
-import { dayOf, pictureUrl, rowOf, shown } from './entry.ts'
+import { pictureUrl, rowOf, shown } from './entry.ts'
 import { blocksOf, linesOf } from './text.ts'
 import { HIDDEN, languageOf, linkName, systemOf } from './words.ts'
 
@@ -48,7 +48,6 @@ type Page = Item & {
   extra_details: {
     links_and_info?: { website?: string }
     system_requirements?: { platforms?: Platform[] }
-    public_branch_time_updated?: number
   }
 }
 
@@ -131,10 +130,6 @@ const pageRow = (item: Page, tables?: Tables): GameRow => {
         ...links.map(({ link_type, url }) => ({ name: linkName(link_type), url })),
       ].flatMap(({ name, url }) => name && url ? [{ name, url }] : []),
     }),
-    listing: {
-      ...row.listing!,
-      ...fieldsOf({ updatedAt: () => extra_details.public_branch_time_updated ? dayOf(extra_details.public_branch_time_updated) : undefined }),
-    },
   }
 }
 
