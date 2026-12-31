@@ -74,7 +74,7 @@ export const createQuestions = ({ store, sources, contextOf }: {
     return { game: found, sources: sourcesOf(fanout.states) }
   })
 
-  /** What each store has last in each list. Whoever comes back to it, or goes a page on, finds that at once. */
+  /** What each store has last in each list, in the order they first came. Whoever comes back, or goes a page on, finds that at once. */
   const given = new Map<string, { uris: string[], hasMore: boolean }>()
 
   /**
@@ -83,25 +83,36 @@ export const createQuestions = ({ store, sources, contextOf }: {
    */
   const fill = (fanout: Fanout, stores: readonly Source[], lists: readonly GamePageQuestion[], { name, size }: { name: string, size: number }) => {
     const key = (source: Source, list: GamePageQuestion) => `${source.origin.id} ${name} ${JSON.stringify(list)}`
-    const keys = stores.flatMap(source => lists.map(list => key(source, list)))
+    const keys = new Set(stores.flatMap(source => lists.map(list => key(source, list))))
+    const stateOf = (source: Source, list: GamePageQuestion) => fanout.states.get(key(source, list))!
     const place = async (source: Source, list: GamePageQuestion, above: Promise<unknown>, left: AbortSignal) => {
       const { games, hasMore } = await source.gamePage!(list, contextOf(source, left)) ?? { games: [], hasMore: false }
       await above.catch(() => {})
       store.put(source, games)
-      given.delete(key(source, list))
-      const there = new Set(keys.flatMap(key => given.get(key)?.uris ?? []).map(uri => store.game(uri)?.uri))
-      given.set(key(source, list), { uris: games.map(({ uri }) => uri).filter(uri => !there.has(store.game(uri)?.uri)).slice(0, size), hasMore })
+      // A page that adds nothing leaves the end of the list in sight, which would ask for the next one by itself.
+      given.set(key(source, list), { uris: games.map(({ uri }) => uri), hasMore: hasMore && games.length > 0 })
     }
     for (const source of stores) {
       let above: Promise<unknown> = Promise.resolve()
       for (const list of lists) void fanout.ask(key(source, list), left => (above = place(source, list, above, left)))
     }
     return {
-      stateOf: (source: Source, list: GamePageQuestion) => fanout.states.get(key(source, list))!,
+      stateOf,
       hasMore: (source: Source, list: GamePageQuestion | undefined) => list && given.get(key(source, list))?.hasMore,
-      /** What stands in a list, undefined at the places of a store that `isAwaited`. */
-      places: (list: GamePageQuestion, isAwaited: (source: Source) => boolean) =>
-        interleave(stores.map(source => given.get(key(source, list))?.uris ?? Array<undefined>(isAwaited(source) ? size : 0).fill(undefined))),
+      /** What stands in each list, undefined at the places of a store that is still out and `isExpected` to have some. */
+      places: (isExpected: (source: Source, index: number) => boolean = () => true) => {
+        // Found out at each look, since a store may drop a game that another one still has.
+        const there = new Set<string | undefined>()
+        const standing = new Map<string, string[]>()
+        for (const [key, { uris }] of given) {
+          if (!keys.has(key)) continue
+          const own = uris.filter(uri => !there.has(store.game(uri)?.uri)).slice(0, size)
+          for (const uri of own) there.add(store.game(uri)?.uri)
+          standing.set(key, own)
+        }
+        return lists.map((list, index) => interleave(stores.map(source =>
+          standing.get(key(source, list)) ?? Array<undefined>(stateOf(source, list).state === 'pending' && isExpected(source, index) ? size : 0).fill(undefined))))
+      },
     }
   }
 
@@ -113,9 +124,9 @@ export const createQuestions = ({ store, sources, contextOf }: {
     const stores = sources.filter(({ gamePage }) => gamePage)
     const lists = inputs.map(input => ({ ...input, page: 1 }))
     const { stateOf, places } = fill(fanout, stores, lists, { name: 'shelf', size: SHELF_SIZE })
-    return () => lists.map(list => ({
-      games: gamesAt(places(list, source => stateOf(source, list).state === 'pending')),
-      sources: sourcesOf(stores.map(source => [source.origin.id, stateOf(source, list)] as const)),
+    return () => places().map((uris, index) => ({
+      games: gamesAt(uris),
+      sources: sourcesOf(stores.map(source => [source.origin.id, stateOf(source, lists[index]!)] as const)),
     }))
   })
 
@@ -129,17 +140,15 @@ export const createQuestions = ({ store, sources, contextOf }: {
     const searchKey = JSON.stringify([search, origins])
     const before = searches.get(searchKey)
     if (before && before.at < Date.now() - PLACES_MS) searches.delete(searchKey)
-    const { stateOf, hasMore, places } = fill(fanout, stores, lists, { name: `page ${JSON.stringify(origins)}`, size: PAGE_SIZE })
+    const { hasMore, places } = fill(fanout, stores, lists, { name: `page ${JSON.stringify(origins)}`, size: PAGE_SIZE })
 
     return () => {
       // The closest title comes first, so a search shows nothing before that is known.
       if (search && !isReady()) return undefined
       const distance = (uri: string | undefined) => closeness(store.game(uri ?? '')?.title ?? '', search ?? '')
-      const found = lists.flatMap((list, index) => {
-        // Nobody knows how many games a search will find.
-        const uris = places(list, source => !search && stateOf(source, list).state === 'pending' && hasMore(source, lists[index - 1]) !== false)
-        return search ? uris.sort((one, other) => distance(one) - distance(other)) : uris
-      })
+      // Nobody knows how many games a search will find.
+      const found = places((source, index) => !search && hasMore(source, lists[index - 1]) !== false)
+        .flatMap(uris => search ? uris.sort((one, other) => distance(one) - distance(other)) : uris)
       // What a search has shown keeps its place, and what comes late goes behind it.
       const shown = search ? [...new Set([...searches.get(searchKey)?.uris ?? [], ...found])] : found
       if (search) searches.set(searchKey, { at: Date.now(), uris: shown })

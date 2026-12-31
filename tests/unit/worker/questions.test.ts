@@ -152,6 +152,26 @@ test('a game that a second store brings too stays where it stands, and stands th
   for (const titles of alone) expect(['_', 'Shared']).toContain(titles[0])
 })
 
+test('a game that one store drops stays in the list, where another one still has it', async () => {
+  const [gog, steam] = [shop('gog', [['Shared', 'One']]), shop('steam', [['Uno', 'Shared']], 50)]
+  const { questions, abort } = setup([gog, steam])
+  const visit = async () => (await within(400, questions.gamePage({}, abort.signal))).map(titles)
+  expect((await visit()).at(-1)).toEqual(['Shared', 'Uno', 'One'])
+  gog.gamePage = shop('gog', [['One']], 100).gamePage!
+  const again = await visit()
+  for (const titles of again) expect(titles).toContain('Shared')
+  expect(again.at(-1)).toEqual(['One', 'Uno', 'Shared'])
+})
+
+test('a game that goes from the second page of a store to the first one stays in the list', async () => {
+  const gog = shop('gog', [['One', 'Two'], ['Three', 'Four']])
+  const { questions, abort } = setup([gog])
+  const visit = async () => titles((await within(400, questions.gamePage({ pages: 2 }, abort.signal))).at(-1)!)
+  expect(await visit()).toEqual(['One', 'Two', 'Three', 'Four'])
+  gog.gamePage = shop('gog', [['Three', 'One'], ['Two', 'Four']]).gamePage!
+  expect(await visit()).toEqual(['Three', 'One', 'Two', 'Four'])
+})
+
 test('a list keeps the places of a store that is still out, so that nothing moves when it answers', async () => {
   const { questions, abort } = setup([shop('gog', [['One', 'Two']]), shop('itch', [['Uno', 'Dos']], 5_000)])
   const given = await within(200, questions.gamePage({}, abort.signal))
@@ -230,6 +250,12 @@ test('a further page is added at the end, and there is more while one store has 
   expect(titles(first)).toEqual(['One', 'Uno', 'Dos'])
   expect(titles(second)).toEqual(['One', 'Uno', 'Dos', 'Two'])
   expect([first.hasMore, second.hasMore, third.hasMore]).toEqual([true, true, false])
+})
+
+test('a store that has no game for a page is at its end, whatever it says', async () => {
+  const { questions, abort } = setup([shop('gog', [['One'], [], ['Three']])])
+  const more = async (pages: number) => (await within(200, questions.gamePage({ pages }, abort.signal))).at(-1)!.hasMore
+  expect([await more(1), await more(2)]).toEqual([true, false])
 })
 
 test('a further page takes nothing away that is shown, and keeps places for the stores that have one', async () => {
