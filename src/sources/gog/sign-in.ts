@@ -7,21 +7,25 @@ import { askJson } from './ask.ts'
 
 const LOGIN = 'https://login.gog.com'
 const ASKED_EVERY = 2_000
+/** After three minutes GOG has forgotten a sign-in. */
+const KEPT_FOR = 180_000
 
 /** FKN's relay gives one answer to all who ask the same, and with it one person's sign-in to another. So no two requests are the same. */
-const ask = <Answer>(path: string, context: SourceContext, method = 'GET') =>
-  askJson<Answer>(`${LOGIN}/login_process/${path}?_=${crypto.randomUUID()}`, { ...context, fetch: address => context.fetch(address, { method, cache: 'no-store' }) }, 404)
+const ask = async <Answer>(path: string, context: SourceContext, method = 'GET') =>
+  (await askJson<Answer>(`${LOGIN}/login_process/${path}?_=${crypto.randomUUID()}`, { ...context, fetch: address => context.fetch(address, { method, cache: 'no-store' }) }))!
 
 export async function* signInWith(provider: string, context: SourceContext): AsyncGenerator<SignInProcess> {
-  const { process_id: id, process_init_url: url } = (await ask<{ process_id: string, process_init_url: string }>(provider.toLowerCase(), context, 'POST'))!
+  const { process_id: id, process_init_url: url } = await ask<{ process_id: string, process_init_url: string }>(provider.toLowerCase(), context, 'POST')
   const { protocol, hostname } = new URL(url)
   if (protocol !== 'https:' || !hostname.endsWith('.gog.com')) throw Error(`GOG wants to sign in at ${hostname}`)
   yield { url }
-  for (;;) {
+  for (const until = Date.now() + KEPT_FOR; Date.now() < until;) {
     await new Promise(resolve => { setTimeout(resolve, ASKED_EVERY) })
-    const answer = await ask<{ status: string, login_token?: string }>(id, context)
-    // GOG forgets a sign-in after three minutes.
-    if (!answer) return yield {}
-    if (answer.status === 'finished' && answer.login_token) return yield { url, endUrl: `${LOGIN}/on_login_success_external?login_token=${encodeURIComponent(answer.login_token)}` }
+    // One answer that does not come says nothing of the person, and is asked for again.
+    const token = await ask<{ login_token?: string }>(id, context).then(answer => answer.login_token, (error: Error) => {
+      if (error.name === 'AbortError') throw error
+    })
+    if (token) return yield { url, endUrl: `${LOGIN}/on_login_success_external?login_token=${encodeURIComponent(token)}` }
   }
+  yield {}
 }

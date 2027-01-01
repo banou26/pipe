@@ -15,6 +15,11 @@ const INIT = /^https:\/\/external-accounts\.gog\.com\/login\/providers\/google\/
 /** What there is to press, beside the button that closes the dialog. */
 const choices = (page: Page) => page.getByRole('dialog').locator('button:not([aria-label]), a')
 const owned = (page: Page) => page.locator('main').getByRole('link')
+/** Three minutes pass for the worker, which asks GOG. */
+const wait3Minutes = (page: Page) => Promise.all(page.workers().map(worker => worker.evaluate(() => {
+  const now = Date.now.bind(Date)
+  Date.now = () => now() + 181_000
+})))
 
 const begin = async (page: Page, context: BrowserContext) => {
   const { state } = await openFkn(context)
@@ -37,6 +42,7 @@ test('an account of another site leads into GOG by a tab of its own, and takes o
   expect(context.pages()).toHaveLength(2)
 
   Object.assign(state.processes[0]!, { token: 'a&b', hasAccount: true })
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for GOG')
   await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/], { timeout: 12_000 })
   await expect(dialog).toHaveCount(0)
   expect(state.cards).toEqual([{ isWindow: false, hosts: ['www.gog.com'] }])
@@ -100,10 +106,9 @@ test('somebody whose other account GOG does not know is led to where GOG links i
   await choices(page).getByText('Steam').click()
   await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
   Object.assign(state.processes[0]!, { token: 'nobody' })
-  await expect(dialog).toHaveCount(0)
-  await expect(connect).toBeDisabled()
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for GOG')
   const unknown = page.getByRole('dialog', { name: 'No GOG account with Steam' })
-  await expect(unknown).toBeVisible({ timeout: 10_000 })
+  await expect(unknown).toBeVisible({ timeout: 15_000 })
   await expect(choices(page)).toHaveText(['Connect Steam at GOG', ...WAYS, 'Email and password'])
   await expect(unknown.getByRole('link')).toHaveAttribute('href', 'https://www.gog.com/account/settings/security')
   expect(state).toMatchObject({ cards: [], kept: [], asked: [] })
@@ -114,6 +119,22 @@ test('somebody whose other account GOG does not know is led to where GOG links i
   Object.assign(state.processes[1]!, { token: 'ana', hasAccount: true })
   await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/], { timeout: 12_000 })
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('somebody whom GOG has signed out since is told of an account that it does not know, too', async ({ page, context }) => {
+  const { state, connect } = await begin(page, context)
+  await connect.click()
+  await choices(page).getByText('Google').click()
+  await expect.poll(() => state.processes).toHaveLength(1)
+  Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
+  await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/], { timeout: 12_000 })
+  state.isSignedIn = false
+  await page.reload()
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await choices(page).getByText('Steam').click()
+  await expect.poll(() => state.processes).toHaveLength(2)
+  Object.assign(state.processes[1]!, { token: 'nobody' })
+  await expect(page.getByRole('dialog', { name: 'No GOG account with Steam' })).toBeVisible({ timeout: 15_000 })
 })
 
 test('a sign-in that GOG does not begin, or waits for no longer, is told where it can begin anew', async ({ page, context }) => {
@@ -129,12 +150,52 @@ test('a sign-in that GOG does not begin, or waits for no longer, is told where i
   await choices(page).getByText('Xbox').click()
   await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
   await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
-  state.processes[0]!.isForgotten = true
+  await wait3Minutes(page)
   await expect(page.getByRole('dialog', { name: 'GOG stopped waiting' })).toBeVisible()
   await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
   await choices(page).getByText('Xbox').click()
   await expect.poll(() => state.processAsks.at(-1)).toBe('GET /login_process/2')
   await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+})
+
+test('only its own buttons and Escape end the waiting, and one leads back', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const { state, connect, dialog } = await begin(page, context)
+  // The second press falls on whatever came up there.
+  await connect.dblclick()
+  await choices(page).getByText('Xbox').dblclick()
+  await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
+  await page.mouse.click(5, 790)
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+  expect(state.processes).toHaveLength(1)
+
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+  await page.waitForTimeout(300)
+  const asked = state.processAsks.length
+  await page.waitForTimeout(2_500)
+  expect(state.processAsks).toHaveLength(asked)
+})
+
+test('a window that is left behind takes nothing from whoever came in another way', async ({ page, context }) => {
+  await lookFaster(page)
+  const { state } = await begin(page, context)
+  state.captcha = 'asks'
+  const window = context.waitForEvent('page')
+  await connectGog(page)
+  await expect.poll(async () => (await window).frames().some(frame => frame.url().startsWith('https://auth.gog.com/'))).toBe(true)
+  await page.waitForTimeout(1_500)
+  state.captcha = undefined
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Connect' }).click()
+  await choices(page).getByText('Google').click()
+  await expect.poll(() => state.processes).toHaveLength(1)
+  Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
+  await expect(page.getByRole('button', { name: 'Disconnect' })).toBeVisible({ timeout: 12_000 })
+  await (await window).close()
+  await page.waitForTimeout(1_000)
+  expect(state.isSignedIn).toBe(true)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test("when GOG's captcha fails its window closes, and the ways around it stand in Pipe", async ({ page, context }) => {
@@ -170,6 +231,37 @@ test('a store with no other way in offers what works there when its captcha fail
   await expect(page.getByRole('dialog', { name: "itch.io's captcha failed" })).toBeVisible()
   await expect(choices(page)).toHaveText(['Get the extension', 'Get FKN Desktop'])
   await expect(page.getByText('Sign in with')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Connect itch.io' })).toBeFocused()
+})
+
+test('a captcha that fails while somebody is elsewhere in Pipe is told there', async ({ page, context }) => {
+  const { state } = await begin(page, context)
+  state.captcha = 'asks'
+  await lookFaster(page)
+  await page.reload()
+  await page.getByRole('button', { name: 'Connect itch.io' }).click()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Connect itch.io' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: "itch.io's captcha failed" })).toBeVisible()
+})
+
+test('a captcha that passed stands in nobody\'s way', async ({ page, context }) => {
+  await lookFaster(page)
+  const { state } = await begin(page, context)
+  state.captcha = 'passed'
+  const gog = context.waitForEvent('page')
+  await connectGog(page)
+  await expect.poll(async () => (await gog).frames().some(frame => frame.url().startsWith('https://auth.gog.com/'))).toBe(true)
+  await page.waitForTimeout(2_000)
+  await (await gog).close()
+  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const itch = context.waitForEvent('page')
+  await page.getByRole('button', { name: 'Connect itch.io' }).click()
+  await page.waitForTimeout(3_500)
+  expect((await itch).isClosed()).toBe(false)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test.describe('with the extension to come', () => {
@@ -186,6 +278,46 @@ test.describe('with the extension to come', () => {
     await page.evaluate(() => localStorage.removeItem('fake.captcha'))
     await page.getByRole('button', { name: 'Connect GOG' }).click()
     await expect(owned(page)).toHaveText([/Moon Garden/])
+  })
+})
+
+test.describe('with two tabs of Pipe', () => {
+  test.use({ baseURL: FAKE })
+
+  test('the dialog waits on while the library behind it loads anew', async ({ page, context }) => {
+    await openStores(page, { library: [1, 100], steam: [9001] })
+    let answer: object = { status: 'in_progress' }
+    await page.route(({ pathname, search }) => pathname === '/relay' && decodeURIComponent(search).startsWith('?https://login.gog.com/login_process/'), route =>
+      route.fulfill({ json: route.request().method() === 'POST' ? { process_id: '1', process_init_url: 'https://external-accounts.gog.com/login/providers/google/init' } : answer }))
+    await context.route('https://external-accounts.gog.com/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Google</title>' }))
+    await page.goto('/library')
+    const connect = page.getByRole('button', { name: 'Connect GOG' })
+    await connect.evaluate(button => { button.id = 'pressed' })
+    await connect.click()
+    await choices(page).getByText('Google').click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Open Google' })).toBeVisible()
+    const other = await context.newPage()
+    await openStores(other, { library: [1, 100], steam: [9001] })
+    await other.goto('/settings')
+    await other.getByRole('listitem').filter({ hasText: 'Steam' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(other.getByRole('button', { name: 'Disconnect' })).toBeVisible()
+    await expect(page.locator('#pressed')).toHaveCount(0)
+    await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Waiting for Google')
+    answer = { status: 'finished', login_token: 'ana' }
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(other.getByRole('button', { name: 'Disconnect' })).toHaveCount(2)
+  })
+})
+
+test.describe('on a Mac', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' })
+
+  test('FKN Desktop is not offered, since there is none', async ({ page, context }) => {
+    const { state } = await begin(page, context)
+    state.captcha = 'failed'
+    await connectGog(page)
+    await expect(page.getByRole('dialog', { name: "GOG's captcha failed" })).toBeVisible()
+    await expect(choices(page)).toHaveText(['Get the extension', ...WAYS])
   })
 })
 

@@ -11,6 +11,7 @@ import { Privacy } from './pages/privacy.tsx'
 import { Settings } from './pages/settings.tsx'
 import { Icon } from './parts/icon.tsx'
 import { SearchField } from './parts/search-field.tsx'
+import { SignIns } from './parts/sign-in-dialog.tsx'
 import { Toasts } from './parts/toast.tsx'
 import { placesOf, PlacesContext } from './places.ts'
 import { useScrollMemory } from './scroll.ts'
@@ -49,6 +50,7 @@ export const App = ({ known }: { known: PlacesQuery }) => {
         <Route path="/game/:uri">{({ uri }) => <Game key={uri} uri={uri} />}</Route>
         <Route><main><p class="none">Nothing here</p></main></Route>
       </Switch>
+      <SignIns />
       <Toasts />
     </PlacesContext.Provider>
   )

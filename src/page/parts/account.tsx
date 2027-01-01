@@ -4,13 +4,13 @@ import type { Problem, SigningIn } from './sign-in-dialog.tsx'
 import { useState } from 'preact/hooks'
 
 import { signIn, signOut } from '../../worker.ts'
-import { canAddExtension } from '../extension.ts'
+import { canAddExtension, canGetDesktop } from '../extension.ts'
 import { addExtension, isExtensionHere } from '../fkn.ts'
 import { ask, askAgain, useLive } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { ACCOUNTS, CONNECT, DISCONNECT } from '../questions.ts'
 import { Outward } from './outward.tsx'
-import { SignInDialog } from './sign-in-dialog.tsx'
+import { openSignIn } from './sign-in-dialog.tsx'
 import { StoreMark } from './store-mark.tsx'
 import { say } from './toast.tsx'
 
@@ -25,16 +25,22 @@ export const getExtension = async () => {
   return isAdded
 }
 
+/** The newest sign-in of each store. Whoever left a window open and came in another way is not signed out by closing it. */
+const newest = new Map<string, object>()
+
 /**
  * Links the account of whoever is signed in there, once `signingIn` is over where that is still to come. Somebody who closed
  * its window at the form is asked nothing more.
  */
 const enter = async ({ origin, isLinked }: Account, signingIn?: SigningIn) => {
+  const turn = {}
+  newest.set(origin, turn)
   const status = signingIn ? await signingIn : 'authed'
   const found = status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
+  const isNewest = newest.get(origin) === turn
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
-  if (!isLinked && !found?.isLinked && !isExtensionHere()) await signOut(origin).catch(() => {})
-  return { status, found }
+  if (isNewest && !isLinked && !found?.isLinked && !isExtensionHere()) await signOut(origin).catch(() => {})
+  return { status, found, isNewest }
 }
 
 export const ConnectButton = ({ account, isBig = false }: { account: Account, isBig?: boolean }) => {
@@ -42,7 +48,6 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
   const { nameOf, providersOf } = usePlaces()
   const name = nameOf(origin)
   const [isBusy, setBusy] = useState(false)
-  const [dialog, setDialog] = useState<{ problem?: Problem }>()
   const hasOtherWays = providersOf(origin).length > 0
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
   /** Somebody is signed in there, so asking again takes no window. */
@@ -51,37 +56,34 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
     setBusy(true)
     const at = Date.now()
     try {
-      const { status, found } = await enter(account, signingIn)
-      const problem: Problem | undefined = status === 'stopped' ? { title: `${name}'s captcha failed`, isCaptcha: true }
+      const { status, found, isNewest } = await enter(account, signingIn)
+      const problem: Problem | undefined = !isNewest ? undefined : status === 'stopped' ? { title: `${name}'s captcha failed`, isCaptcha: true }
         : status === 'failed' || status === 'unsupported' ? { title: `No answer from ${name}` }
           : provider && (status === 'unknown' || found?.state === 'SIGNED_OUT') ? { title: `No ${name} account with ${provider}`, provider }
             : undefined
       if (status === 'blocked') say('Your browser blocked the window')
       // Whoever goes by a tab of their own may still be there, where they would miss a line that is soon gone.
-      if (problem && (provider || (problem.isCaptcha && (hasOtherWays || canAddExtension())))) setDialog({ problem })
+      if (problem && (provider || (problem.isCaptcha && (hasOtherWays || canAddExtension() || canGetDesktop())))) offer(problem)
       else if (problem) say(problem.title)
       // For ten seconds after a no FKN gives it again by itself, faster than anybody reads the question.
       if (state === 'NOT_ALLOWED' && found?.state === state && Date.now() - at < 1_000) say('Try again in a few seconds')
     } finally { setBusy(false) }
   }
+  const offer = (problem?: Problem) => openSignIn({ origin, problem, onSignIn: connect, onExtension: getExtension })
   const press = () => {
+    if (isBusy) return
     if (needsExtension) void getExtension()
     else if (isIn) void connect()
-    else if (hasOtherWays && !isExtensionHere()) setDialog({})
+    else if (hasOtherWays && !isExtensionHere()) offer()
     // Nothing is awaited before the window, which a browser opens for a press alone.
     else void connect(signIn(origin))
   }
   const does = needsExtension ? 'Get the extension' : state === 'NOT_ALLOWED' ? 'Allow' : isIn ? 'Retry' : isLinked ? 'Sign in' : 'Connect'
   return (
-    <>
-      <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={press}>
-        {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
-      </button>
-      {dialog && (
-        <SignInDialog origin={origin} problem={dialog.problem} onClose={() => setDialog(undefined)} onExtension={() => void getExtension()}
-          onSignIn={(signingIn, provider) => void connect(signingIn, provider)} />
-      )}
-    </>
+    // Not `disabled`, which would take the keyboard away from it, and then nothing could give it back.
+    <button class={isBig ? 'connect' : undefined} aria-disabled={isBusy} onClick={press}>
+      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
+    </button>
   )
 }
 

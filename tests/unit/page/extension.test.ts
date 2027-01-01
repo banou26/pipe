@@ -1,10 +1,21 @@
 import { expect, test } from 'vite-plus/test'
 
-import { canAddExtension, letIn } from '../../../src/page/extension.ts'
+import { canAddExtension, canGetDesktop, letIn } from '../../../src/page/extension.ts'
+
+const [windows, mac, android] = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (Linux; Android 10; K)']
+const [chrome, safari] = ['AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0', 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1']
+
+test('FKN Desktop is there for Windows and Linux alone', () => {
+  const browsers: [userAgent: string, can: boolean][] = [
+    [`${windows} ${chrome} Safari/537.36`, true],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0', true],
+    [`${mac} ${chrome} Safari/537.36`, false],
+    [`${android} ${chrome} Mobile Safari/537.36`, false],
+  ]
+  expect(browsers.map(([userAgent]) => [userAgent, canGetDesktop({ userAgent })])).toEqual(browsers)
+})
 
 test('Chromium and Firefox on a computer can add the extension, and no phone, tablet or Safari', () => {
-  const [windows, mac, android] = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (Linux; Android 10; K)']
-  const [chrome, safari] = ['AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0', 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1']
   const browsers: [userAgent: string, maxTouchPoints: number, can: boolean][] = [
     [`${windows} ${chrome} Safari/537.36`, 0, true],
     // A laptop can have a touch screen.

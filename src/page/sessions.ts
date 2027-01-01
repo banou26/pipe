@@ -23,7 +23,7 @@ const STOPPED_AFTER = 10
 const GIVEN_UP_AFTER = 20
 
 /** How long a sign-in may take to come back to the store by scripts of its pages. */
-const HOMECOMING = 5_000
+const HOMECOMING = 10_000
 
 /** Without an end to the wait, a store whose hidden page never comes would be looked at for ever. */
 const tooLate = () => new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('FKN did not answer')), 30_000) })
@@ -134,9 +134,9 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
         isSignedIn: async (frame, page) => {
           const has = (selector: string) => frame.locator(selector).exists()
           if (captcha && !isNative) {
-            // One that failed can load its page anew, so only the form says that it is over.
+            // One that failed can load its page anew, so where the store does not tell of that only the form says that it is over.
             if (await has(captcha)) atCaptcha++
-            else if (await has(FORM)) atCaptcha = 0
+            else if (captchaFailed || await has(FORM)) atCaptcha = 0
             if (captchaFailed ? await has(captchaFailed) : atCaptcha === GIVEN_UP_AFTER) givingUp.abort()
           }
           if (!isNative && page.origin !== home) return false

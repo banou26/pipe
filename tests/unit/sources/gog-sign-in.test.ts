@@ -76,13 +76,45 @@ test.each([
   await expect(steps.next()).rejects.toThrow()
 })
 
-test('a sign-in that GOG has forgotten is over', async () => {
-  const { context, asked } = openRelay()
-  const steps = gog.signInWith!('Google', { ...context, fetch: (input, init) => context.fetch(init?.method === 'POST' ? input : (input as string).replace('/1?', '/9?'), init) })[Symbol.asyncIterator]()
+test('an answer that does not come is asked for again, since the person may be through by then', async () => {
+  const { context, end } = openRelay()
+  let isDown = true
+  const fetch: SourceContext['fetch'] = async (input, init) => isDown && init?.method === 'GET' ? new Response('', { status: 500 }) : context.fetch(input, init)
+  const steps = gog.signInWith!('Google', { ...context, fetch })[Symbol.asyncIterator]()
   await next(steps)
-  // Nobody can go through it any more, which is no failure of GOG.
-  expect(await next(steps, 2_000)).toEqual({ done: false, value: {} })
+  const last = steps.next()
+  await vi.advanceTimersByTimeAsync(4_000)
+  isDown = false
+  end(1, 'ana')
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(await last).toMatchObject({ value: { endUrl: expect.stringContaining('=ana') } })
+})
+
+test('GOG forgets a sign-in after three minutes, and then it is over without a failure', async () => {
+  const { context, asked } = openRelay()
+  const steps = gog.signInWith!('Google', context)[Symbol.asyncIterator]()
+  await next(steps)
+  let end: unknown
+  void steps.next().then(step => { end = step })
+  await vi.advanceTimersByTimeAsync(179_000)
+  expect(end).toBeUndefined()
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(end).toEqual({ done: false, value: {} })
   expect(await next(steps)).toEqual({ done: true, value: undefined })
+  const count = asked.length
   await vi.advanceTimersByTimeAsync(10_000)
-  expect(asked).toHaveLength(2)
+  expect(asked).toHaveLength(count)
+})
+
+test('the asking ends with the person who leaves', async () => {
+  const { context } = openRelay()
+  const leaving = new AbortController()
+  const fetch: SourceContext['fetch'] = async (input, init) => { leaving.signal.throwIfAborted(); return context.fetch(input, init) }
+  const steps = gog.signInWith!('Google', { ...context, fetch })[Symbol.asyncIterator]()
+  await next(steps)
+  const last = steps.next()
+  void last.catch(() => {})
+  leaving.abort()
+  await vi.advanceTimersByTimeAsync(2_000)
+  await expect(last).rejects.toThrow()
 })

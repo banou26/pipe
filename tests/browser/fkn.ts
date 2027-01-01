@@ -21,15 +21,16 @@ const HEADS: Record<string, (isSignedIn: boolean) => string> = { 'itch.io': itch
 
 const TOKEN = '<input type="hidden" name="cf-turnstile-response">'
 /** What stands before a sign-in, as on January 1, 2027. GOG has the captcha in its form, and itch.io on a page of its own. */
-const CAPTCHAS: Record<string, (isFailed: boolean) => string> = {
-  'auth.gog.com': isFailed => `<form name="login"><input type="password" name="login[password]"><div id="turnstile_captcha_login" class="cf-turnstile form__turnstile">${TOKEN}</div>
-    <span id="error_turnstile_captcha_login" class="js-error-msg field__msg${isFailed ? '' : ' is-hidden'}" role="alert">Invalid captcha</span>
-    <button type="submit" id="login_login" class="btn btn--main disabled" disabled>Log in</button></form>`,
-  'itch.io': () => `<h1>itch.io</h1><div>${TOKEN}</div>`,
+type Captcha = 'asks' | 'failed' | 'passed'
+const CAPTCHAS: Record<string, (captcha: Captcha) => string> = {
+  'auth.gog.com': captcha => `<form name="login"><input type="password" name="login[password]"><div id="turnstile_captcha_login" class="cf-turnstile form__turnstile">${TOKEN}</div>
+    <span id="error_turnstile_captcha_login" class="js-error-msg field__msg${captcha === 'failed' ? '' : ' is-hidden'}" role="alert">Invalid captcha</span>
+    <button type="submit" id="login_login" class="btn btn--main"${captcha === 'passed' ? '' : ' disabled'}>Log in</button></form>`,
+  'itch.io': captcha => `<h1>itch.io</h1><div>${TOKEN}</div>${captcha === 'passed' ? '<form><input type="password" name="password"></form>' : ''}`,
 }
 
-/** GOG's sign-in with an account of another site. It is over once it has a token, which leads home for whoever has an account. GOG forgets it after three minutes. */
-type Process = { provider: string, token?: string, hasAccount?: boolean, isForgotten?: boolean }
+/** GOG's sign-in with an account of another site. It is over once it has a token, which leads home for whoever has an account. */
+type Process = { provider: string, token?: string, hasAccount?: boolean }
 
 export type Card = { isWindow: boolean, hosts: string[] }
 type Answer = Parameters<Route['fulfill']>[0]
@@ -48,8 +49,8 @@ export const openFkn = async (context: BrowserContext) => {
     isResting: false,
     /** Whether a store answers with the page on which Cloudflare looks at its visitor. */
     isChecked: false,
-    /** Whether a sign-in stands at a captcha, or the store has given up on it. */
-    captcha: undefined as 'asks' | 'failed' | undefined,
+    /** Where a sign-in stands that has a captcha before it. */
+    captcha: undefined as Captcha | undefined,
     isSignedIn: false,
     cards: [] as Card[],
     /** The sites whose sign-in FKN was told to keep. */
@@ -95,7 +96,7 @@ export const openFkn = async (context: BrowserContext) => {
     const last = path.split('/').at(-1)!
     if (method === 'GET') {
       const process = state.processes[Number(last) - 1]
-      return process && !process.isForgotten ? { json: process.token ? { status: 'finished', login_token: process.token } : { status: 'in_progress' } } : { status: 404, json: {} }
+      return process ? { json: process.token ? { status: 'finished', login_token: process.token } : { status: 'in_progress' } } : { status: 404, json: {} }
     }
     const id = state.processes.push({ provider: last })
     return { json: { process_id: String(id), process_init_url: `https://external-accounts.gog.com/login/providers/${last}/init?redirect_uri=https://login.gog.com/login_process/${id}/back` } }
@@ -130,7 +131,7 @@ export const openFkn = async (context: BrowserContext) => {
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')
     }
-    const head = state.captcha ? CAPTCHAS[url.hostname]?.(state.captcha === 'failed') : HEADS[url.hostname]?.(state.isSignedIn)
+    const head = state.captcha ? CAPTCHAS[url.hostname]?.(state.captcha) : HEADS[url.hostname]?.(state.isSignedIn)
     if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${head ?? ''}${url.hostname.endsWith('gog.com') ? gogScript(url) : ''}${RUNNER}`)
     // What the browser asks itself: pictures, and what itch.io lets every site read.
     if (request.frame().parentFrame()?.url().startsWith('https://fkn.app/') !== true) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })

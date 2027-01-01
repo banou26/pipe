@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks'
 
 import { signIn, signInAt } from '../../worker.ts'
-import { canAddExtension } from '../extension.ts'
+import { canAddExtension, canGetDesktop } from '../extension.ts'
 import { listen } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { SIGN_IN } from '../questions.ts'
 import { Dialog } from './dialog.tsx'
 import { follow, Outward } from './outward.tsx'
+import { say } from './toast.tsx'
 
 export type SigningIn = ReturnType<typeof signIn | typeof signInAt>
 
@@ -19,65 +20,82 @@ export type Problem = {
   provider?: string
 }
 
-/** The ways into a store for somebody without FKN's extension. Each closes this dialog first, since a card of FKN stands under it. */
-export const SignInDialog = ({ origin, problem: before, onSignIn, onExtension, onClose }: {
+type Opening = {
   origin: string
   problem?: Problem | undefined
   onSignIn: (signingIn: SigningIn, provider?: string) => void
   onExtension: () => void
-  onClose: () => void
-}) => {
+}
+
+/** The ways into a store for somebody without FKN's extension. Each closes this dialog first, since a card of FKN stands under it. */
+const SignInDialog = ({ origin, problem: before, onSignIn, onExtension, onClose }: Opening & { onClose: () => void }) => {
   const { nameOf, providersOf, providersUrlOf } = usePlaces()
   const name = nameOf(origin)
   const [problem, setProblem] = useState(before)
-  const [provider, setProvider] = useState<string>()
-  const [url, setUrl] = useState<string>()
+  const [way, setWay] = useState<{ provider: string, url?: string, isThrough?: true }>()
+  const provider = way?.provider
   useEffect(() => {
     if (!provider) return
     const leave = listen(SIGN_IN, { origin, provider }, ({ data, error }) => {
       const { url, endUrl } = data?.signIn ?? {}
       if (endUrl) {
         leave()
-        onClose()
-        onSignIn(signInAt(origin, endUrl), provider)
+        setWay({ provider, isThrough: true })
+        const signingIn = signInAt(origin, endUrl)
+        void signingIn.then(() => { onClose(); onSignIn(signingIn, provider) })
       } else if (url) {
-        setUrl(url)
+        setWay({ provider, url })
         // A browser opens a tab only for some seconds after a press.
         if (navigator.userActivation.isActive) follow(url, true)
       } else {
         leave()
-        setProblem({ title: error ? `No answer from ${name}` : `${name} stopped waiting` })
-        setProvider(undefined)
-        setUrl(undefined)
+        setWay(undefined)
+        setProblem(problem => ({ ...problem, title: error ? `No answer from ${name}` : `${name} stopped waiting` }))
       }
     })
     return leave
   }, [provider])
 
-  if (provider) {
+  if (way) {
     return (
-      <Dialog title={`Connect ${name}`} look="dialog-sign-in" onClose={onClose}>
-        <p role="status">Waiting for {provider}</p>
-        {url ? <Outward class="button" href={url}>Open {provider}</Outward> : <button disabled>Open {provider}</button>}
+      <Dialog title={`Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+        <p role="status">Waiting for {way.isThrough ? name : provider}</p>
+        {way.url ? <Outward class="button" href={way.url}>Open {provider}</Outward> : <button disabled>Open {provider}</button>}
+        {/* The second press of a double click on one of the ways can fall here. */}
+        <button disabled={way.isThrough} onClick={({ detail }) => { if (detail < 2) setWay(undefined) }}>Back</button>
       </Dialog>
     )
   }
   return (
-    <Dialog title={problem?.title ?? `Connect ${name}`} look="dialog-sign-in" onClose={onClose}>
-      {problem?.isCaptcha && canAddExtension() && (
+    <Dialog title={problem?.title ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+      {problem?.isCaptcha && (canAddExtension() || canGetDesktop()) && (
         <div class="ways">
-          <button onClick={() => { onClose(); onExtension() }}>Get the extension</button>
-          <Outward class="button" href="https://www.fkn.app/desktop/">Get FKN Desktop</Outward>
+          {canAddExtension() && <button onClick={() => { onClose(); onExtension() }}>Get the extension</button>}
+          {canGetDesktop() && <Outward class="button" href="https://www.fkn.app/desktop/">Get FKN Desktop</Outward>}
         </div>
       )}
       {problem?.provider && <Outward class="button" href={providersUrlOf(origin)}>Connect {problem.provider} at {name}</Outward>}
       {providersOf(origin).length > 0 && (
         <div class="ways">
           <h3>Sign in with</h3>
-          {providersOf(origin).map(provider => <button key={provider} onClick={() => setProvider(provider)}>{provider}</button>)}
+          {providersOf(origin).map(provider => <button key={provider} onClick={() => setWay({ provider })}>{provider}</button>)}
           {!problem?.isCaptcha && <button class="wide" onClick={() => { onClose(); onSignIn(signIn(origin)) }}>Email and password</button>}
         </div>
       )}
     </Dialog>
   )
+}
+
+let show = (_opening: Opening) => {}
+/** It stands in the app, since the button that was pressed can be gone before somebody is in. */
+export const openSignIn = (opening: Opening) => show(opening)
+
+export const SignIns = () => {
+  const [opening, setOpening] = useState<Opening>()
+  show = next => setOpening(now => {
+    // The one that stands may be waiting for somebody.
+    if (now && next.problem) say(next.problem.title)
+    return now ?? next
+  })
+  return opening ? <SignInDialog {...opening} onClose={() => setOpening(now => now === opening ? undefined : now)} /> : null
 }

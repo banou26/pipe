@@ -164,10 +164,17 @@ test.each<[string, string, [number, ...string[]][]]>([
   ['stopped', 'after ten seconds at the captcha', [[10, FORM, '#held']]],
   ['closed', 'before', [[9, FORM, '#held']]],
   ['closed', 'after the captcha passed', [[30, FORM, '#held'], [1, FORM]]],
+  ['closed', 'at a second question behind the form', [[30, FORM, '#held'], [1]]],
 ])('whoever closes the window is %s %s', async (value, _when, shown) => {
   const window = await standingAt(false, { captcha: '#held', captchaFailed: '#sorry' }, ...shown)
   await window.leave()
   expect(window.signing).toEqual({ value })
+})
+
+test('whoever is in right after a while at the captcha is in', async () => {
+  const window = await standingAt(false, { captcha: '#check', marker: '.who' }, [12, '#check'])
+  await window.show(['.who'])
+  expect(window.signing).toEqual({ value: 'authed' })
 })
 
 test('a no to the sheet of the extension is told as one', async () => {
@@ -284,7 +291,7 @@ test('an address that the store made signs in without a window, on the cookies o
   expect(did).toEqual(gone)
   // The store goes on by a script, and what it gives there has to reach the jar before the page goes.
   at('https://login.test')
-  await vi.advanceTimersByTimeAsync(4_900)
+  await vi.advanceTimersByTimeAsync(5_000)
   expect([did, signing]).toEqual([gone, {}])
   at(STORE)
   await vi.advanceTimersByTimeAsync(0)
@@ -295,7 +302,7 @@ test('an address that the store made signs in without a window, on the cookies o
 test('a store that leads nobody home knows no account for them, and one that does not come has failed', async () => {
   const nobody = signingInAt()
   nobody.at('https://login.test')
-  await vi.advanceTimersByTimeAsync(4_900)
+  await vi.advanceTimersByTimeAsync(9_900)
   expect(nobody.signing).toEqual({})
   await vi.advanceTimersByTimeAsync(100)
   expect(nobody.signing).toEqual({ value: 'unknown' })
