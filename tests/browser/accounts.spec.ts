@@ -50,7 +50,8 @@ test('of two windows of one store the second can close, and whoever came in by t
   await page.getByRole('link', { name: 'Settings' }).click()
   const second = context.waitForEvent('page')
   await page.getByRole('listitem').filter({ hasText: 'Steam' }).getByRole('button', { name: 'Connect' }).click()
-  await (await second).waitForLoadState()
+  // Its form too has to be there first, or the second window would be signed in as well.
+  await expect.poll(async () => (await second).frames().some(frame => frame.url().startsWith('https://store.steampowered.com/login/'))).toBe(true)
   await fillIn(await first, 'https://store.steampowered.com/login/', 'https://store.steampowered.com/')
   await expect(disconnect(page)).toBeVisible({ timeout: 12_000 })
   await (await second).close()
