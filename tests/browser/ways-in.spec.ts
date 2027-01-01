@@ -181,8 +181,8 @@ test('a sign-in that GOG does not begin, or waits for no longer, is told where i
   await wait3Minutes(page)
   const over = page.getByRole('dialog', { name: 'GOG stopped waiting' })
   await expect(over).toBeVisible()
-  // A screen reader tells of it, as of every dialog that opens and takes the keyboard.
-  await expect(over.getByRole('button', { name: 'Close' })).toBeFocused()
+  // A screen reader tells of what changes there.
+  await expect(over.getByRole('heading', { level: 2 })).toHaveAttribute('aria-live', 'polite')
   expect(await gapsIn(page)).toBe(0)
   await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
   await choices(page).getByText('Xbox').click()
@@ -215,18 +215,22 @@ for (const [width, height] of [[1280, 720], [390, 800], [360, 740]] as const) {
   test(`the second press of a double click does nothing at what came up under it, ${width} wide`, async ({ page, context }) => {
     await page.setViewportSize({ width, height })
     const { state, dialog } = await begin(page, context)
+    const back = dialog.getByRole('button', { name: 'Back' })
     await page.goto('/settings')
     await page.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Connect' }).dblclick()
     await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
-    await choices(page).getByText('Xbox').dblclick()
+    // Under the lower part of this one comes the link to open it again, and under the last one Back.
+    await choices(page).getByText('Steam').dblclick({ position: { x: 20, y: 38 } })
     await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
-    await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
-    await dialog.getByRole('button', { name: 'Back' }).dblclick()
+    await back.dblclick()
     await page.waitForTimeout(500)
     await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
-    expect(state.processes).toHaveLength(1)
-    // Xbox came up once.
-    expect(context.pages()).toHaveLength(2)
+    await choices(page).getByText('Xbox').dblclick()
+    await expect.poll(() => state.processAsks).toContain('GET /login_process/2')
+    await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+    // Each of the two came up once, and nothing else did.
+    expect(state.processes).toMatchObject([{ provider: 'steam' }, { provider: 'xbox' }])
+    expect(context.pages()).toHaveLength(3)
   })
 }
 
@@ -239,10 +243,11 @@ test('whoever closes the dialog while GOG lets them in gets in, and no second on
   Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
   await expect(dialog.getByRole('status')).toHaveText('Waiting for GOG')
   await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  // Out of the document too, which comes a moment after it is closed.
+  await expect(page.locator('dialog')).toHaveCount(0)
   await connect.click({ force: true })
   await page.waitForTimeout(300)
-  await expect(dialog).toHaveCount(0)
+  expect(await page.locator('dialog').count()).toBe(0)
   letGo()
   await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/], { timeout: 12_000 })
 })

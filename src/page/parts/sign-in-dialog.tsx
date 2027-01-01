@@ -28,10 +28,7 @@ type Opening = {
   onExtension: () => void
 }
 
-/**
- * The ways into a store for somebody without FKN's extension. It is closed before a card of FKN comes, which would stand under it.
- * Its two views are dialogs of their own, since a screen reader tells of one only when it opens.
- */
+/** The ways into a store for somebody without FKN's extension. It is closed before a card of FKN comes, which would stand under it. */
 const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Opening & { onClose: () => void }) => {
   const { nameOf, providersOf, providersUrlOf } = usePlaces()
   const name = nameOf(origin)
@@ -39,6 +36,8 @@ const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Openi
   /** How the way before ended, where it led nowhere. */
   const [end, setEnd] = useState<string>()
   const provider = way?.provider
+  // The way is over when what went wrong at the store comes back here.
+  useEffect(() => { setWay(undefined) }, [problem])
   useEffect(() => {
     if (!provider) return
     setEnd(undefined)
@@ -63,7 +62,7 @@ const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Openi
 
   if (way) {
     return (
-      <Dialog key="waiting" title={`Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+      <Dialog title={`Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
         <p role="status">Waiting for {way.isThrough ? name : provider}</p>
         {way.url ? <Outward class="button" href={way.url}>Open {provider}</Outward> : <button disabled>Open {provider}</button>}
         <button disabled={way.isThrough} onClick={() => setWay(undefined)}>Back</button>
@@ -71,7 +70,7 @@ const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Openi
     )
   }
   return (
-    <Dialog key="ways" title={end ?? problem?.title ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+    <Dialog title={end ?? problem?.title ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
       {problem?.isCaptcha && (canAddExtension() || canGetDesktop()) && (
         <div class="ways">
           {canAddExtension() && <button onClick={onExtension}>Get the extension</button>}
@@ -104,7 +103,7 @@ export const SignIns = () => {
   return opening ? (
     // The second press of a double click falls on whatever came up under it.
     <div onClickCapture={event => { if (event.detail > 1) { event.preventDefault(); event.stopPropagation() } }}>
-      <SignInDialog key={opening} {...opening} onClose={() => setOpening(now => now === opening ? undefined : now)} />
+      <SignInDialog {...opening} onClose={() => setOpening(now => now === opening ? undefined : now)} />
     </div>
   ) : null
 }

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 
-import { useLayoutEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 
 import { Icon } from './icon.tsx'
 
@@ -16,8 +16,7 @@ export const Dialog = ({ title, look = '', extra, closedby = 'any', onClose, chi
   children: ComponentChildren
 }) => {
   const dialog = useRef<HTMLDialogElement>(null)
-  // Before the browser draws, so that one dialog takes the place of another without a gap.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     dialog.current!.showModal()
     return () => before?.focus()
@@ -25,7 +24,8 @@ export const Dialog = ({ title, look = '', extra, closedby = 'any', onClose, chi
   return (
     <dialog ref={dialog} class={`dialog ${look}`} aria-label={title} onClose={onClose} closedby={closedby}>
       <div class="dialog-inside">
-        <header><h2>{title}</h2>{extra}<button class="square plain" aria-label="Close" onClick={() => dialog.current!.close()}><Icon name="close" /></button></header>
+        {/* A screen reader tells of a dialog only when it opens, and this one can come to say something else. */}
+        <header><h2 aria-live="polite">{title}</h2>{extra}<button class="square plain" aria-label="Close" onClick={() => dialog.current!.close()}><Icon name="close" /></button></header>
         {children}
       </div>
     </dialog>
