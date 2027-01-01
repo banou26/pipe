@@ -304,7 +304,7 @@ test('every language that GOG has on a product has its tag, once for text and vo
 })
 
 test('GOG is a store, asked for its own numbers among the ids of a game', () => {
-  expect(gog.origin).toEqual({ id: 'gog', name: 'GOG', url: 'https://www.gog.com', isStore: true })
+  expect(gog.origin).toEqual({ id: 'gog', name: 'GOG', url: 'https://www.gog.com', isStore: true, providers: ['Google', 'Steam', 'Discord', 'Xbox'] })
   const ids = ['itch:a.b', 'gog-slug:stardew_valley', 'gog:1453375253', 'gog:1453375253/en1', 'gog:', 'steam:413150', 'xgog:1', 'gog:2']
   expect(gog.asksFor!(ids)).toEqual(['gog:1453375253', 'gog:2'])
 })

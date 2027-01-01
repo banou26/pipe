@@ -75,14 +75,15 @@ const whole = async (answer: Response) => answer.body ? new Response(await answe
 
 /**
  * Keeps what a GET answered for `keepMs`, and gives those who ask for the same address at once the same request. An asker
- * who leaves does not stop it for the others. A failure is not kept, and a request that hangs no longer than an ask may.
+ * who leaves does not stop it for the others. A failure is not kept, nor is what was asked with `no-store`, and a request that
+ * hangs no longer than an ask may.
  */
 export const withMemory = (fetch: Fetch, { keepMs = 10 * 60_000, most = 300 } = {}): Fetch => {
   const kept = new Map<string, { until: number, response: Promise<Response> }>()
   return async (input, init) => {
     const { signal, ...asked } = init ?? {}
     signal?.throwIfAborted()
-    if (input instanceof Request || (asked.method ?? 'GET') !== 'GET') return fetch(input, init)
+    if (input instanceof Request || (asked.method ?? 'GET') !== 'GET' || asked.cache === 'no-store') return fetch(input, init)
 
     const key = JSON.stringify([String(input), [...new Headers(asked.headers)]])
     let entry = kept.get(key)

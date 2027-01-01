@@ -99,6 +99,10 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
       shelves: live(({ inputs }: { inputs: Parameters<typeof questions.shelves>[0] }, signal) => questions.shelves(inputs, signal)),
       library: live((_args, signal) => library(signal)),
       accounts: live((_args, signal) => liveAnswers(wake => ({ read: accounts.all, close: accounts.onChange(wake) }), { signal })),
+      signIn: live(({ origin, provider }: { origin: string, provider: string }, signal) => {
+        const source = sources.find(source => source.origin.id === origin)!
+        return source.signInWith!(provider, contextOf(source, signal))
+      }),
     },
     Mutation: {
       follow: (_parent, { uri, on }) => choose(mark(kept, 'follow', store.entries(uri), on)),

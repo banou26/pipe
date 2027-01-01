@@ -42,6 +42,8 @@ type Origin {
   url: Url!
   """Sells or gives games, so a game can have a listing here. A place that only knows games has none."""
   isStore: Boolean!
+  """The sites whose account signs somebody in here in any window of their browser, `Google`. Null where none does."""
+  providers: [String!]
 }
 
 type Image {
@@ -311,6 +313,14 @@ type Account {
   isLinked: Boolean!
 }
 
+"""A sign-in at a store with an account of another site."""
+type SignInProcess {
+  """Where the person goes through it, in any window of their browser."""
+  url: Url!
+  """Signs in whoever opens it. Null until the person is through."""
+  endUrl: Url
+}
+
 type Download {
   """Where the browser gets the file, good for a minute at least."""
   url: Url!
@@ -336,6 +346,8 @@ type Subscription {
   shelves(inputs: [GamePageInput!]!): [Shelf!]!
   library: Library!
   accounts: [Account!]!
+  """Signs in at a store with an account of one of its `providers`. It fails when the store does, or when the person takes too long."""
+  signIn(origin: String!, provider: String!): SignInProcess!
 }
 
 type Mutation {

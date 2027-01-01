@@ -1,5 +1,5 @@
 import type { Fetch } from '../../fanout/index.ts'
-import type { Download, Game, GamePageInput, Listing, Origin } from '../generated/schema/types.generated.ts'
+import type { Download, Game, GamePageInput, Listing, Origin, SignInProcess } from '../generated/schema/types.generated.ts'
 
 type Unknown<Type> = { [Field in keyof Type]?: Type[Field] | undefined }
 
@@ -68,6 +68,8 @@ export type Source = {
     /** Who is signed in, or null for nobody. */
     check: (context: SourceContext) => Promise<{ name?: string | undefined } | null>
   }
+  /** Signs in with one of `origin.providers`. Its last address counts for whoever was at the `signInUrl` of the account before. */
+  signInWith?: (provider: string, context: SourceContext) => AsyncIterable<SignInProcess>
   /**
    * Every game the person owns, page after page, with `listing.isOwned`. A product of theirs that the store does not name has
    * an empty title, and is asked for with `unnamed`.

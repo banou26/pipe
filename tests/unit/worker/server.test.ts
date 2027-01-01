@@ -1,4 +1,4 @@
-import type { Account, Download, GameAnswer, GamePage, Library } from '../../../src/generated/schema/types.generated.ts'
+import type { Account, Download, GameAnswer, GamePage, Library, SignInProcess } from '../../../src/generated/schema/types.generated.ts'
 import type { GameRow, Source, SourceContext } from '../../../src/sources/types.ts'
 
 import { expect, test, vi } from 'vite-plus/test'
@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vite-plus/test'
 import { createLiveClient } from '../../../fanout/page.ts'
 import { createServer } from '../../../src/worker/server.ts'
 
-type Answers = { game: GameAnswer, gamePage: GamePage, library: Library, accounts: Account[], download: Download | null, connect: Account | null }
+type Answers = { game: GameAnswer, gamePage: GamePage, library: Library, accounts: Account[], signIn: SignInProcess, download: Download | null, connect: Account | null }
 
 const GAME = 'uri title isFollowed isHidden isOwned listings { uri }'
 const ANSWER = `{ game { ${GAME} } sources { origin state } }`
@@ -250,6 +250,48 @@ test('whoever signs in sees what they own, and nothing of it stays when they lea
   await once(() => expect(library.answers.at(-1)?.library).toEqual({ games: [], sources: [] }))
   await once(() => expect(accounts.answers.at(-1)?.accounts).toMatchObject([{ origin: 'gog', state: 'SIGNED_OUT', isLinked: false }]))
   expect((await change('connect(origin: "nowhere") { state }')).data!.connect).toBeNull()
+})
+
+const SIGN_IN = 'subscription { signIn(origin: "gog", provider: "Google") { url endUrl } }'
+/** Asks for an address to go to until there is one. */
+const signInWith: Source['signInWith'] = async function* (provider, { fetch }) {
+  const url = `https://gog.test/${provider}`
+  yield { url }
+  for (;;) {
+    const answer = await fetch('https://gog.test/asked', { cache: 'no-store' })
+    if (!answer.ok) throw Error(`answered ${answer.status}`)
+    const endUrl = await answer.text()
+    if (endUrl) return yield { url, endUrl }
+    await new Promise(resolve => { setTimeout(resolve, 5) })
+  }
+}
+
+test('a sign-in with an account of another site is told step by step by the store it is for', async () => {
+  const { page, watch, client } = setup(shop('itch'), shop('gog', { signInWith, origin: { id: 'gog', name: 'GOG', url: 'https://gog.test', isStore: true, providers: ['Google'] } }))
+  expect((await client.query('{ origins { providers } }', {}).toPromise()).data).toEqual({ origins: [{ providers: null }, { providers: ['Google'] }] })
+  page.relayFetch.mockImplementation(async () => new Response(''))
+  const { answers } = watch(SIGN_IN)
+  await once(() => expect(page.relayFetch.mock.calls.length).toBeGreaterThan(3))
+  expect(answers).toEqual([{ signIn: { url: 'https://gog.test/Google', endUrl: null } }])
+  page.relayFetch.mockImplementation(async () => new Response('https://gog.test/in'))
+  await once(() => expect(answers.at(-1)).toEqual({ signIn: { url: 'https://gog.test/Google', endUrl: 'https://gog.test/in' } }))
+})
+
+test('nothing asks on for a sign-in once its asker has left, and one that fails is told', async () => {
+  const { page, watch, client } = setup(shop('gog', { signInWith }))
+  page.relayFetch.mockImplementation(async () => new Response(''))
+  const { leave } = watch(SIGN_IN)
+  await once(() => expect(page.relayFetch.mock.calls.length).toBeGreaterThan(3))
+  leave()
+  await new Promise(resolve => { setTimeout(resolve, 50) })
+  const asked = page.relayFetch.mock.calls.length
+  await new Promise(resolve => { setTimeout(resolve, 100) })
+  expect(page.relayFetch.mock.calls.length).toBe(asked)
+
+  page.relayFetch.mockImplementation(async () => new Response('', { status: 404 }))
+  const told = new Set<string | undefined>()
+  client.subscription(SIGN_IN, {}).subscribe(({ error }) => told.add(error?.graphQLErrors[0]?.message))
+  await once(() => expect([...told]).toEqual([undefined, 'answered 404']))
 })
 
 test('whoever is signed in has the store connected, also where its answer is kept back', async () => {

@@ -121,6 +121,12 @@ test('a POST, a refusal and a failure are asked anew', async () => {
   expect(await (await fetch('https://a.test')).text()).toBe('here')
 })
 
+test('what is asked with `no-store` is asked each time, and stands for nobody else', async () => {
+  const fetch = withMemory(answers(new Response('a'), new Response('b'), new Response('c')))
+  const read = async (init?: RequestInit) => (await fetch('https://a.test', init)).text()
+  expect([await read({ cache: 'no-store' }), await read({ cache: 'no-store' }), await read(), await read()]).toEqual(['a', 'b', 'c', 'c'])
+})
+
 test('an asker who leaves stops waiting, and the others still get the answer', async () => {
   let answer = (_response: Response) => {}
   const asked = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(resolve => { answer = resolve }))

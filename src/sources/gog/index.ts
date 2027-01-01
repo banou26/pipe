@@ -4,14 +4,16 @@ import { cards, gamePage } from './catalogue.ts'
 import { account, download, library } from './library.ts'
 import { gameIds } from './packs.ts'
 import { game } from './product.ts'
+import { signInWith } from './sign-in.ts'
 
 export const gog: Source = {
-  origin: { id: 'gog', name: 'GOG', url: 'https://www.gog.com', isStore: true },
+  origin: { id: 'gog', name: 'GOG', url: 'https://www.gog.com', isStore: true, providers: ['Google', 'Steam', 'Discord', 'Xbox'] },
   asksFor: gameIds,
   game,
   gamePage,
   cards,
   account,
+  signInWith,
   library,
   download,
 }
