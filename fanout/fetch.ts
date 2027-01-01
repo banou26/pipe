@@ -22,11 +22,14 @@ const urlOf = (input: RequestInfo | URL) => {
   }
 }
 
-/** The same question with a parameter of its own, since FKN's relay repeats an error for a minute. */
+/**
+ * The same question with a parameter of its own, since FKN's relay repeats an error for a minute. As text, because a URL does
+ * not get from a worker to its page.
+ */
 const anew = (input: RequestInfo | URL): RequestInfo | URL => {
   const url = urlOf(input)
   url?.searchParams.set('_', crypto.randomUUID())
-  return url ? input instanceof Request ? new Request(url, input) : url : input
+  return url ? input instanceof Request ? new Request(url, input) : url.href : input
 }
 
 /** Asks again, up to three times, after a dropped connection or an answer that only means "not now". */
