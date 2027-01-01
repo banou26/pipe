@@ -9,7 +9,7 @@ import { failureOf } from './accounts.ts'
 /** How long news waits for more while a library is read. Each time costs the page the more, the more games there are. */
 const batchMs = (games: number) => 200 + games / 3
 
-/** The last library of each store on this device. */
+/** The last library of each store on this device, with the products that nobody could name, so that each is asked for once. */
 export type LibraryCopies = {
   read: (origin: string) => Promise<GameRow[]>
   write: (origin: string, rows: readonly GameRow[]) => Promise<void>
@@ -29,6 +29,11 @@ export const deviceCopies: LibraryCopies = {
   },
 }
 
+const isNamed = ({ title }: GameRow) => title !== ''
+
+/** How many products without a name are asked for at once. */
+const AT_ONCE = 3
+
 /**
  * What the person owns at the stores they linked, follows or has hidden. A store is read once for each sign-in, however many
  * pages look, and until it answers its last library stands in, also when its session has ended.
@@ -44,6 +49,29 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
   const readings = new Map<Source, { abort: AbortController, state: AnswerState }>()
   const libraries = sources.filter(source => source.library)
 
+  /** Puts a library on the device, and then asks for what its store does not name, which nobody waits for. */
+  const keep = async (source: Source, owned: readonly GameRow[], signal: AbortSignal) => {
+    const { id } = source.origin
+    const last = new Map((await copies.read(id)).map(row => [row.uri, row]))
+    if (signal.aborted) return
+    const copy = owned.flatMap(row => isNamed(row) ? row : last.get(row.uri) ?? [])
+    void copies.write(id, copy)
+
+    const unasked = owned.filter(row => !isNamed(row) && !last.has(row.uri))
+    // Three rounds without any answer, and that place is down. The next start asks for the others.
+    for (let start = 0, silent = 0; start < unasked.length && silent < 3; start += AT_ONCE) {
+      const asks = unasked.slice(start, start + AT_ONCE).map(({ uri }) => source.unnamed!(uri, contextOf(source, signal)).catch(() => []))
+      const rows = (await Promise.all(asks)).flat()
+      if (signal.aborted) return
+      silent = rows.length ? 0 : silent + 1
+      store.put(source, rows.filter(isNamed))
+      copy.push(...rows)
+      // Not each time, since a large library is megabytes.
+      if (start % (20 * AT_ONCE) === 0) void copies.write(id, copy)
+    }
+    if (unasked.length) void copies.write(id, copy)
+  }
+
   const read = async (source: Source) => {
     const reading = { abort: new AbortController(), state: 'PENDING' as AnswerState }
     readings.set(source, reading)
@@ -52,13 +80,13 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
     try {
       for await (const rows of source.library!(contextOf(source, signal))) {
         if (signal.aborted) return
-        store.put(source, rows)
+        store.put(source, rows.filter(isNamed))
         owned.push(...rows)
       }
       if (signal.aborted) return
       store.disown(source.origin.id, new Set(owned.map(({ uri }) => uri)))
       reading.state = 'ANSWERED'
-      void copies.write(source.origin.id, owned)
+      void keep(source, owned, signal)
     } catch (error) {
       reading.state = failureOf(error)
     }
@@ -72,7 +100,7 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
       const [was, reading] = [before, readings.get(source)]
       before = account
       if (account.isLinked && !was?.isLinked) {
-        void copies.read(source.origin.id).then(rows => { if (accounts.of(source.origin.id)!.isLinked) store.recall(source, rows) })
+        void copies.read(source.origin.id).then(rows => { if (accounts.of(source.origin.id)!.isLinked) store.recall(source, rows.filter(isNamed)) })
       }
       if (account.state === 'SIGNED_IN') {
         if (was?.state !== 'SIGNED_IN') void read(source)

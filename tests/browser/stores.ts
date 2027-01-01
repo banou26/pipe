@@ -102,7 +102,8 @@ const steamAnswer = (pathname: string, question: { ids?: { appid: number }[], se
     && (!ids || ids.some(({ appid }) => appid === 9000 + id))
     && (!words || title.toLowerCase().includes(words.toLowerCase()))
     && (!query?.filters.price_filters || steam[1]))
-  if (ids) return { store_items: found.map(steamItem) }
+  // It has an entry for every number, without a name for one that is not in the store.
+  if (ids) return { store_items: ids.map(({ appid }) => found.map(steamItem).find(item => item.appid === appid) ?? { id: appid, appid: 0, success: 15, name: '' }) }
   const metadata = { total_matching_records: found.length, start: query?.start ?? 0, count: found.length }
   return query?.start || !found.length ? { metadata } : { metadata, store_items: found.map(steamItem) }
 }
@@ -124,17 +125,20 @@ const owned = (ids: readonly number[], games: Game[]) => ({
   products: games.filter(({ id }) => ids.includes(id)).map(game => ({ id: game.id, slug: slugOf(game), title: game.title, image: '', worksOn: { Windows: true, Mac: false, Linux: true } })),
 })
 
-/** `library` is what the person owns at GOG, `more` are games of this test alone, at the end of every list. */
-type Stock = { library?: readonly number[] | undefined, more?: readonly Game[] | undefined }
+/** `library` is what the person owns at GOG, `steam` at Steam by its own numbers, `more` are games of this test alone, at the end of every list. */
+type Stock = { library?: readonly number[] | undefined, steam?: readonly number[], more?: readonly Game[] | undefined }
 
 /** What the stores answer an address, undefined for one they do not know. */
-export const answerOf = (address: string, { library = [], more = [] }: Stock = {}): object | string | undefined => {
+export const answerOf = (address: string, { library = [], steam = [], more = [] }: Stock = {}): object | string | undefined => {
   const games = [...GAMES, ...more]
   const url = new URL(address)
   const { hostname, pathname, searchParams } = url
   const place = hostname + pathname
   if (place === 'catalog.gog.com/v1/catalog') return catalogue(url, games)
   if (hostname === 'api.steampowered.com') return { response: steamAnswer(pathname, JSON.parse(searchParams.get('input_json')!), games) }
+  if (place === 'store.steampowered.com/api/appuserdetails/') return { 440: { success: true } }
+  if (place === 'store.steampowered.com/dynamicstore/userdata/') return { rgOwnedApps: steam, rgOwnedPackages: [1] }
+  if (place === 'gamesdb.gog.com/platforms/steam/external_releases/224060') return saved('gamesdb-deadpool-from-steam')
   if (place === 'www.gog.com/userData.json') return { isLoggedIn: true, username: 'ana' }
   if (place === 'www.gog.com/account/getFilteredProducts') return owned(library, games)
   if (/^itch\.io\/games.*\.xml$/.test(place)) return feed(Number(searchParams.get('page')), /on-sale/.test(place) ? games.filter(({ itch }) => itch?.[1]) : games)

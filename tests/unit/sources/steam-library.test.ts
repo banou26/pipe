@@ -1,11 +1,14 @@
-import type { Answers } from './context.ts'
+import type { Answer, Answers } from './context.ts'
 
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vite-plus/test'
 
+import { gog } from '../../../src/sources/gog/index.ts'
 import { all, parseHtml } from '../../../src/sources/html.ts'
 import { steam } from '../../../src/sources/steam/index.ts'
+import { createStore } from '../../../src/worker/store.ts'
 import { checked, taken } from './context.ts'
+import { saved as savedAtGog } from './gog-context.ts'
 import { CARD, entry, ITEMS, JAPAN, questionOf, REFUSED, setup, STOPS, TAGS } from './steam-context.ts'
 
 // The answers to somebody signed in are written by hand. Real libraries were read with this code on January 1, 2027.
@@ -48,16 +51,18 @@ test('an account that Steam gives no answer about is no sign of nobody', async (
 test('a library has the games a person owns, and nothing else of theirs', async () => {
   const items = [1599600, 378648, 440820, 3841850, 1201280, 1289670, 266410, 601360, 1293830, 999999999].map(entry)
   const { pages, asked, questionsAt } = libraryOf(items.map(({ id }) => id), { [ITEMS]: games(...items) })
-  const [rows, ...more] = await Array.fromAsync(pages())
+  const [given, ...more] = await Array.fromAsync(pages())
   expect(more).toEqual([])
-  expect(checked(steam, rows!).map(({ title, listing }) => [title, listing!.isOwned, listing!.launcher])).toEqual([
+  const rows = given!.filter(({ title }) => title)
+  expect(given!.slice(rows.length)).toEqual([{ uri: 'steam:999999999', title: '' }])
+  expect(checked(steam, rows).map(({ title, listing }) => [title, listing!.isOwned, listing!.launcher])).toEqual([
     ['PlateUp!', true, 'steam://run/1599600'],
     ['iRacing', true, 'steam://run/266410'],
     ['Portal: Revolution', true, 'steam://run/601360'],
     // Taken out of the store.
     ['Forza Horizon 4', true, 'steam://run/1293830'],
   ])
-  expect(rows![0]).toMatchObject({ developers: ["It's happening"], covers: [{ width: 600 }, { width: 1232 }], listing: { price: { amount: 575 } } })
+  expect(rows[0]).toMatchObject({ developers: ["It's happening"], covers: [{ width: 600 }, { width: 1232 }], listing: { price: { amount: 575 } } })
   expect(questionsAt(ITEMS)).toEqual([{ ids: items.map(({ id }) => ({ appid: id })), context: JAPAN, data_request: CARD }])
   // What a person owns is asked for as them, and all else without them.
   expect(asked.map(({ host }) => host)).toEqual(Array(3).fill('api.steampowered.com'))
@@ -106,6 +111,58 @@ test('a game that is offered nowhere is owned all the same, with no more than it
   // Nor does it cost the library anything when the question for elsewhere fails.
   const failing = (url: URL) => questionOf(url).context.country_code === 'US' ? 500 : games(entry(288570))(url)
   expect((await Array.fromAsync(libraryOf([288570, 1], { [ITEMS]: failing }).pages()))[0]).toMatchObject([{ title: 'Counter-Strike 2' }, nameAlone])
+})
+
+/** What Pipe makes of a number without a name at Steam, by the answer of GOG's games database. */
+const unnamed = (number: number, answer: Answer) =>
+  steam.unnamed!(`steam:${number}`, setup({ [`gamesdb.gog.com/platforms/steam/external_releases/${number}`]: answer }).context)
+const deadpool = (change: object = {}) => ({ ...savedAtGog('gamesdb-deadpool-from-steam'), ...change })
+
+test('a game that left the store has its name and picture from GOG, and is owned and started like any other', async () => {
+  const cover = 'https://images.gog-statics.com/33b52d351988b616cf598ab45560843da7fcefdffb1fe0a2d169fbd931d04b83'
+  expect(checked(steam, [await unnamed(224060, deadpool())])).toEqual([{
+    uri: 'steam:224060',
+    ids: ['steam:224060'],
+    title: 'Deadpool',
+    summary: 'A hero who talks too much. He talks to you as well.',
+    releaseDate: '2013-06-25',
+    genres: ['Adventure', 'Shooter', "Hack and slash/Beat 'em up"],
+    developers: ['High Moon Studios'],
+    publishers: ['Activision'],
+    covers: [{ url: `${cover}_product_tile_180x240_2x.webp`, width: 360, height: 480, preview: `${cover}_product_tile_117h_2x.webp` }],
+    listing: { url: 'https://store.steampowered.com/app/224060', launcher: 'steam://run/224060', isOwned: true },
+  }])
+})
+
+test('its day is that of its release at Steam, or else of the game', async () => {
+  const dayOf = async (first_release_date: string | null) => (await unnamed(224060, deadpool({ first_release_date }))).releaseDate
+  expect(await dayOf('2008-05-30T00:00:00+0000')).toBe('2008-05-30')
+  expect(await dayOf(null)).toBe('2013-06-25')
+})
+
+test('it is one game with the same one at GOG', async () => {
+  const store = createStore([gog, steam], () => ({ joined: [], apart: [], follows: new Set(), hides: new Set() }))
+  const price = { amount: 20, fullAmount: 20, currency: 'USD' }
+  store.put(gog, [{ uri: 'gog:1', title: 'Deadpool™', publishers: ['Activision'], releaseDate: '2015-11-18', listing: { url: 'https://www.gog.com/en/game/deadpool', price } }])
+  store.put(steam, [await unnamed(224060, deadpool())])
+  expect(store.games()).toMatchObject([{ title: 'Deadpool', isOwned: true, listings: [{ origin: 'steam', isOwned: true }, { origin: 'gog', isOwned: false }] }])
+})
+
+test.for<[string, number, Answer]>([
+  ['the test branch of a game', 700580, savedAtGog('gamesdb-rust-staging-from-steam')],
+  ['a test server with an entry of its own', 224060, deadpool({ title: { '*': 'Just Survive Test Server' } })],
+  ['a beta with an entry of its own', 224060, deadpool({ title: { '*': 'Deadpool (Beta)' } })],
+  ['an add-on', 224060, deadpool({ type: 'dlc' })],
+  ['a tool', 224060, deadpool({ type: 'spam' })],
+  ['a game without a name', 224060, deadpool({ title: { '*': ' ' } })],
+  ['what the database does not know', 224060, 404],
+])('%s is no game', async ([, number, answer]) => {
+  expect(await unnamed(number, answer)).toEqual({ uri: `steam:${number}`, title: '' })
+})
+
+test('a game can have such a word in its name, and a question that fails says nothing of it', async () => {
+  expect(await unnamed(224060, deadpool({ title: { '*': 'Test Drive Unlimited 2' } }))).toMatchObject({ title: 'Test Drive Unlimited 2' })
+  await expect(unnamed(224060, 500)).rejects.toThrow(/^gamesdb\.gog\.com answered 500$/)
 })
 
 test('a game to come can be owned, but not started', async () => {

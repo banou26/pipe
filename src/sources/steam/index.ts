@@ -2,7 +2,7 @@ import type { Source } from '../types.ts'
 
 import { isBusy } from './ask.ts'
 import { cards, gamePage } from './catalogue.ts'
-import { account, library } from './library.ts'
+import { account, library, unnamed } from './library.ts'
 import { game } from './product.ts'
 
 export const steam: Source = {
@@ -14,4 +14,5 @@ export const steam: Source = {
   cards,
   account,
   library,
+  unnamed,
 }

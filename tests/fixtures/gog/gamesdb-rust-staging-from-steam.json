@@ -1,0 +1,87 @@
+{
+ "platform_id": "steam",
+ "external_id": "700580",
+ "first_release_date": null,
+ "title": {
+  "*": "Rust - Staging Branch",
+  "en-US": "Rust"
+ },
+ "type": "game",
+ "summary": {
+  "*": "One wakes up on a beach with a rock.",
+  "en-US": "One wakes up on a beach with a rock."
+ },
+ "game": {
+  "first_release_date": "2018-02-08T00:00:00+0000",
+  "title": {
+   "*": "Rust",
+   "en-US": "Rust"
+  },
+  "type": "game",
+  "summary": {
+   "*": "One wakes up on a beach with a rock.",
+   "en-US": "One wakes up on a beach with a rock."
+  },
+  "developers": [
+   {
+    "id": "51141485952631071",
+    "name": "Facepunch Studios",
+    "slug": "facepunch-studios"
+   }
+  ],
+  "publishers": [
+   {
+    "id": "51141485952631071",
+    "name": "Facepunch Studios",
+    "slug": "facepunch-studios"
+   }
+  ],
+  "genres": [
+   {
+    "id": "51071842242881003",
+    "name": {
+     "*": "Role-playing (RPG)",
+     "en-US": "Role-playing (RPG)"
+    },
+    "slug": "role-playing-rpg"
+   },
+   {
+    "id": "51071842251704278",
+    "name": {
+     "*": "Adventure",
+     "en-US": "Adventure"
+    },
+    "slug": "adventure"
+   },
+   {
+    "id": "51121492616405278",
+    "name": {
+     "*": "Indie",
+     "en-US": "Indie"
+    },
+    "slug": "indie"
+   },
+   {
+    "id": "51141224821260861",
+    "name": {
+     "*": "Shooter",
+     "en-US": "Shooter"
+    },
+    "slug": "shooter"
+   }
+  ],
+  "vertical_cover": {
+   "url_format": "https://images.gog.com/c161eb93b15f4b422b3495c1eaa7587147fb8d7c1bd280b39473531808ca342a{formatter}.{ext}?namespace=gamesdb"
+  },
+  "releases": [
+   {
+    "platform_id": "steam",
+    "external_id": "252490"
+   },
+   {
+    "platform_id": "steam",
+    "external_id": "700580"
+   }
+  ]
+ }
+}

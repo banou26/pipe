@@ -12,15 +12,16 @@ import { createStore } from '../../../src/worker/store.ts'
 
 const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
 const owned = (uri: string, title = uri): GameRow => ({ uri, title, listing: { url: `https://store.test/${uri}`, isOwned: true } })
+const unnamed = (uri: string): GameRow => ({ uri, title: '' })
 
-const setup = (libraries: Record<string, NonNullable<Source['library']>>, kept: Record<string, GameRow[]> = {}, cards?: Source['cards']) => {
+const setup = (libraries: Record<string, NonNullable<Source['library']>>, kept: Record<string, GameRow[]> = {}, more: Pick<Source, 'cards' | 'unnamed'> = {}) => {
   let isSignedIn = true
   let refused: Error | undefined
   const sources = Object.entries(libraries).map(([id, library]): Source => ({
     origin: { id, name: id, url: `https://${id}.test`, isStore: true },
     account: { signInUrl: '', domains: [], check: async () => { await wait(10); if (refused) throw refused; return isSignedIn ? {} : null } },
     library,
-    ...cards && { cards },
+    ...more,
   }))
   const signals: AbortSignal[] = []
   const contextOf = (_source: Source, signal: AbortSignal) => { signals.push(signal); return {} as never }
@@ -147,7 +148,7 @@ test('the stores of followed games are asked once what they say now, and again w
     if (isDown) throw Error('down')
     yield asked.map(uri => ({ uri, title: 'Now', listing: { url: 'https://store.test', price: { amount: 5, fullAmount: 5, currency: 'USD' } } }))
   })
-  const { store, sources, choices, watch } = setup({ gog: async function* () {}, itch: async function* () {} }, {}, cards)
+  const { store, sources, choices, watch } = setup({ gog: async function* () {}, itch: async function* () {} }, {}, { cards })
   const kept = (uri: string, title: string) => ({ uri, title, listing: { url: 'https://store.test' } })
   store.put(sources[0]!, [kept('gog:1', 'Then'), kept('gog:2', 'Seen'), kept('gog:3', 'Hidden')])
   store.put(sources[1]!, [kept('itch:a.b', 'Then too')])
@@ -215,4 +216,114 @@ test('an account taken out right away, or as its reading ends, leaves nothing ei
   await vi.advanceTimersByTimeAsync(500)
   expect(uris(given.at(-1))).toEqual([])
   expect(kept).toEqual({ gog: [] })
+})
+
+/** A library of one game and `count` products without a name. What `answer` says of one comes a second after the question. */
+const withUnnamed = (count: number, kept: Record<string, GameRow[]>, answer: (uri: string) => GameRow) => {
+  const numbers = Array.from({ length: count }, (_, index) => `steam:${index + 1}`)
+  const ask = vi.fn(async (uri: string) => { await wait(1_000); return answer(uri) })
+  const all = setup({ steam: async function* () { await wait(500); yield [owned('steam:0'), ...numbers.map(unnamed)] } }, kept, { unnamed: ask })
+  const given = all.watch()
+  all.accounts.link('steam', true)
+  return { ...all, given, asked: () => ask.mock.calls.map(([uri]) => uri) }
+}
+const down = (): never => { throw Error('down') }
+
+test('what a store does not name is asked for after its games, three at a time, and nobody waits for it', async () => {
+  const { given, asked } = withUnnamed(7, {}, uri => uri === 'steam:5' ? owned(uri, 'Found') : unnamed(uri))
+  await vi.advanceTimersByTimeAsync(400)
+  expect(asked()).toEqual([])
+  await vi.advanceTimersByTimeAsync(400)
+  expect([uris(given.at(-1)), states(given.at(-1))]).toEqual([['steam:0'], ['steam ANSWERED']])
+  expect(asked()).toEqual(['steam:1', 'steam:2', 'steam:3'])
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(asked()).toHaveLength(6)
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(asked()).toHaveLength(7)
+  expect(given.at(-1)!.games).toMatchObject([{ uri: 'steam:0' }, { uri: 'steam:5', title: 'Found', isOwned: true }])
+})
+
+test('each is asked for once, and what was found stays when the place that knew it is down', async () => {
+  const kept = {}
+  const fault = vi.spyOn(console, 'warn')
+  withUnnamed(4, kept, uri => uri === 'steam:2' ? owned(uri, 'Found') : unnamed(uri))
+  await vi.advanceTimersByTimeAsync(5_000)
+  for (let start = 0; start < 2; start++) {
+    const { given, asked } = withUnnamed(4, kept, down)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(uris(given.at(-1))).toEqual(['steam:0', 'steam:2'])
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect([uris(given.at(-1)), states(given.at(-1))]).toEqual([['steam:0', 'steam:2'], ['steam ANSWERED']])
+    expect(asked()).toEqual([])
+  }
+  // That something has no name is no fault of its store.
+  expect(fault).not.toHaveBeenCalled()
+})
+
+test('one without an answer costs no other, and is asked for again at the next start', async () => {
+  const kept = {}
+  const answer = (uri: string) => uri === 'steam:2' || uri === 'steam:7' ? down() : owned(uri)
+  const first = withUnnamed(7, kept, answer)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect([uris(first.given.at(-1)), states(first.given.at(-1))]).toEqual([[0, 1, 3, 4, 5, 6].map(number => `steam:${number}`), ['steam ANSWERED']])
+  const next = withUnnamed(7, kept, owned)
+  // No game is new, so only the end of the reading tells the page that the store has answered.
+  await vi.advanceTimersByTimeAsync(800)
+  expect(states(next.given.at(-1))).toEqual(['steam ANSWERED'])
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(next.asked()).toEqual(['steam:2', 'steam:7'])
+  expect(uris(next.given.at(-1))).toHaveLength(8)
+})
+
+test('a place that is down is left alone after three times in a row, and the games of the store stand', async () => {
+  const { given, asked, kept } = withUnnamed(100, {}, down)
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(asked()).toHaveLength(9)
+  expect([uris(given.at(-1)), states(given.at(-1))]).toEqual([['steam:0'], ['steam ANSWERED']])
+  expect(kept.steam).toEqual([owned('steam:0')])
+  const now = Date.now()
+  const shaky = withUnnamed(18, {}, uri => Math.floor((Date.now() - now) / 1_000) % 3 ? down() : unnamed(uri))
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(shaky.asked()).toHaveLength(18)
+})
+
+test('whoever leaves before the last answer finds most of them at the next start', async () => {
+  const { copies, kept } = withUnnamed(300, {}, unnamed)
+  // The library itself does not wait for the first one.
+  await vi.advanceTimersByTimeAsync(600)
+  expect(kept.steam).toEqual([owned('steam:0')])
+  await vi.advanceTimersByTimeAsync(50_000)
+  expect(kept.steam!.length).toBeGreaterThan(100)
+  await vi.advanceTimersByTimeAsync(100_000)
+  expect(kept.steam).toHaveLength(301)
+  expect(copies.write.mock.calls.length).toBeLessThan(10)
+})
+
+test('a game that its store names no more keeps what was last known of it', async () => {
+  const { given, asked } = withUnnamed(1, { steam: [owned('steam:0'), owned('steam:1', 'Last name')] }, down)
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(given.at(-1)!.games).toMatchObject([{ uri: 'steam:0' }, { title: 'Last name', isOwned: true }])
+  expect(asked()).toEqual([])
+})
+
+test('an account taken out while its products are asked for leaves nothing, and no more are', async () => {
+  const { accounts, given, asked, kept } = withUnnamed(30, {}, owned)
+  await vi.advanceTimersByTimeAsync(2_000)
+  const before = asked().length
+  expect(uris(given.at(-1))!.length).toBeGreaterThan(1)
+  accounts.link('steam', false)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(asked()).toHaveLength(before)
+  expect(uris(given.at(-1))).toEqual([])
+  expect(kept).toEqual({ steam: [] })
+})
+
+test('an account taken out while its last library is looked up leaves nothing on the device', async () => {
+  const { accounts, asked, copies, kept } = withUnnamed(3, {}, owned)
+  copies.read.mockImplementation(async () => { await wait(1_000); return [] })
+  await vi.advanceTimersByTimeAsync(1_000)
+  accounts.link('steam', false)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(asked()).toEqual([])
+  expect(kept).toEqual({ steam: [] })
 })

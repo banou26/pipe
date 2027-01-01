@@ -28,8 +28,12 @@ type Release = {
   is_early_access?: boolean
   coming_soon_display?: string
 }
-/** Where `success` is not 1, Steam hides the product or does not offer it in this country, and tells its name at most. */
+/**
+ * Where `success` is not 1, Steam hides the product or does not offer it in this country, and tells its name at most. Without
+ * a name `appid` is 0 too, and only `id` is the number that was asked for.
+ */
 export type Item = {
+  id: number
   appid: number
   success: number
   name: string
@@ -115,10 +119,10 @@ const priceOf = ({ is_free, release, best_purchase_option: best, purchase_option
 }
 
 /** Also installs the game. */
-export const launcherOf = ({ appid }: Item) => `steam://run/${appid}`
+export const launcherOf = ({ appid }: Pick<Item, 'appid'>) => `steam://run/${appid}`
 
 /** What is told of every entry with a name. */
-export const entryOf = ({ appid, name }: Item) => ({
+export const entryOf = ({ appid, name }: Pick<Item, 'appid' | 'name'>) => ({
   uri: `steam:${appid}`,
   ids: [`steam:${appid}`],
   ...fieldsOf({ title: () => tidy(name)! }),

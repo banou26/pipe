@@ -157,6 +157,32 @@ test('an account brings its games, which can be filed, followed and hidden, and 
   await expect(games).toHaveText([/Harbor/])
 })
 
+test('a game that left Steam stands in the library as GOG knows it, and no product is asked for twice', async ({ page }) => {
+  const { asked } = await openStores(page, { steam: [90, 91, 9003, 224060] })
+  const numbers = () => asked.flatMap(address => /gamesdb.*\/steam\/external_releases\/(\d+)/.exec(address)?.[1] ?? [])
+  let failed = 0
+  await page.route(/external_releases%2F91$/, route => { failed++; return route.fulfill({ status: 500, body: '' }) })
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Connect Steam' }).click()
+  const games = page.locator('main').getByRole('link')
+  await expect(games).toHaveText([/Deadpool/, /Lanterns/])
+  await expect(games.first().locator('img')).toHaveAttribute('src', /^https:\/\/images\.gog-statics\.com\//)
+  await games.first().click()
+  await expect(page.locator('.cost')).toHaveText('Owned')
+  await expect(page.locator('.acts').getByRole('link', { name: 'Play' })).toHaveAttribute('href', 'steam://run/224060')
+  expect([numbers(), failed]).toEqual([['90', '224060'], 1])
+
+  // Only the one without an answer is asked for again.
+  await page.goto('/library')
+  await expect.poll(() => failed).toBe(2)
+  await expect(games).toHaveText([/Deadpool/, /Lanterns/])
+  expect(numbers()).toEqual(['90', '224060'])
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Disconnect' }).click()
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('pipe')).match('/library/steam.json'))!.json())).toEqual([])
+})
+
 test('a library without a game has nothing to choose among, and offers the stores that are not connected', async ({ page }) => {
   await openStores(page, { library: [] })
   await page.goto('/library')

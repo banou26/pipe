@@ -66,8 +66,13 @@ export type Source = {
     /** Who is signed in, or null for nobody. */
     check: (context: SourceContext) => Promise<{ name?: string | undefined } | null>
   }
-  /** Every game the person owns, page after page, with `listing.isOwned`. */
+  /**
+   * Every game the person owns, page after page, with `listing.isOwned`. A product of theirs that the store does not name has
+   * an empty title, and is asked for with `unnamed`.
+   */
   library?: (context: SourceContext) => AsyncIterable<GameRow[]>
+  /** What another place knows of such a product. One that is no game keeps the empty title. */
+  unnamed?: (uri: string, context: SourceContext) => Promise<GameRow>
   /** A fresh address for one part of a file, null when the store gives this person none. */
   download?: (file: string, part: string, context: SourceContext) => Promise<Download | null>
 }

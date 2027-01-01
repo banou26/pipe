@@ -1,0 +1,83 @@
+{
+ "platform_id": "steam",
+ "external_id": "224060",
+ "first_release_date": "2013-06-25T00:00:00+0000",
+ "title": {
+  "*": "Deadpool",
+  "en-US": "Deadpool"
+ },
+ "type": "game",
+ "summary": {
+  "*": "A hero who talks too much. He talks to you as well. This goes on.",
+  "en-US": "A hero who talks too much. He talks to you as well. This goes on."
+ },
+ "game": {
+  "first_release_date": "2013-06-25T00:00:00+0000",
+  "title": {
+   "*": "Deadpool",
+   "en-US": "Deadpool"
+  },
+  "type": "game",
+  "summary": {
+   "*": "A hero who talks too much. He talks to you as well. This goes on.",
+   "en-US": "A hero who talks too much. He talks to you as well. This goes on."
+  },
+  "developers": [
+   {
+    "id": "51142009072483562",
+    "name": "High Moon Studios",
+    "slug": "high-moon-studios"
+   }
+  ],
+  "publishers": [
+   {
+    "id": "51141225805908519",
+    "name": "Activision",
+    "slug": "activision"
+   }
+  ],
+  "genres": [
+   {
+    "id": "51071842251704278",
+    "name": {
+     "*": "Adventure",
+     "en-US": "Adventure"
+    },
+    "slug": "adventure"
+   },
+   {
+    "id": "51141224821260861",
+    "name": {
+     "*": "Shooter",
+     "en-US": "Shooter"
+    },
+    "slug": "shooter"
+   },
+   {
+    "id": "51141225346251857",
+    "name": {
+     "*": "Hack and slash/Beat 'em up",
+     "en-US": "Hack and slash/Beat 'em up"
+    },
+    "slug": "hack-and-slash-beat-em-up"
+   }
+  ],
+  "vertical_cover": {
+   "url_format": "https://images.gog.com/33b52d351988b616cf598ab45560843da7fcefdffb1fe0a2d169fbd931d04b83{formatter}.{ext}?namespace=gamesdb"
+  },
+  "releases": [
+   {
+    "platform_id": "steam",
+    "external_id": "224060"
+   },
+   {
+    "platform_id": "xboxone",
+    "external_id": "629798227"
+   },
+   {
+    "platform_id": "humble",
+    "external_id": "deadpool_steam"
+   }
+  ]
+ }
+}

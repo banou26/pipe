@@ -2,6 +2,7 @@ import type { GameRow, Source, SourceContext } from '../types.ts'
 import type { Tables } from './ask.ts'
 import type { Item } from './entry.ts'
 
+import { askSteamGame } from '../gamesdb.ts'
 import { refusal } from '../types.ts'
 import { askItems, askTables, CARD, MOST_ITEMS } from './ask.ts'
 import { entryOf, launcherOf, rowOf, shown } from './entry.ts'
@@ -32,12 +33,14 @@ export const account: Source['account'] = {
   check: async context => await isSignedIn(context) || await askOwned(context) ? {} : null,
 }
 
-const nameRow = (item: Item): GameRow => {
+const nameRow = (item: Pick<Item, 'appid' | 'name'>): GameRow => {
   const { listing, ...entry } = entryOf(item)
   return { ...entry, listing: { ...listing, launcher: launcherOf(item) } }
 }
 
-/** The games among some products of a person, which are add-ons, tools and soundtracks too. */
+const asOwned = (row: GameRow): GameRow => ({ ...row, listing: { ...row.listing!, isOwned: true } })
+
+/** The games among some products of a person, which are add-ons, tools and soundtracks too, and whatever has no name. */
 const askGames = async (numbers: readonly number[], { country, ...tables }: Tables & { country: string }, context: SourceContext) => {
   const items = await askItems(numbers, CARD, country, context)
   // Steam tells only the name of a game that it does not sell in this country. Its entry for another one most often has the rest.
@@ -51,7 +54,17 @@ const askGames = async (numbers: readonly number[], { country, ...tables }: Tabl
     ...elsewhere.map(item => rowOf(item, { tagNames: tables.tagNames })),
     ...hidden.filter(({ appid }) => !elsewhere.some(item => item.appid === appid)).map(nameRow),
   ]
-  return rows.filter(({ kind }) => !kind || kind === 'GAME').map(row => ({ ...row, listing: { ...row.listing!, isOwned: true } }))
+  return [
+    ...rows.filter(({ kind }) => !kind || kind === 'GAME').map(asOwned),
+    ...items.filter(item => item?.name === '').map(({ id }) => ({ uri: `steam:${id}`, title: '' })),
+  ]
+}
+
+/** By GOG's games database. Most of what Steam does not name is a server or a tool, and some of it a game that left the store. */
+export const unnamed = async (uri: string, context: SourceContext): Promise<GameRow> => {
+  const number = uri.slice('steam:'.length)
+  const game = await askSteamGame(number, context)
+  return game?.title ? asOwned({ ...nameRow({ appid: Number(number), name: game.title }), ...game }) : { uri, title: '' }
 }
 
 const AT_ONCE = 3
