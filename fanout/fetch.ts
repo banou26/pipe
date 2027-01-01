@@ -5,12 +5,13 @@ export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Re
 /** The answers that mean "ask again". Not 500, which is as often the same refusal each time. */
 const RETRYABLE: ReadonlySet<number> = new Set([408, 429, 502, 503, 504, 522, 524])
 const MAX_RETRIES = 3
+/** A site that asks for a longer wait is not asked again here. */
 const MAX_DELAY_MS = 15_000
 
 const retryDelay = (attempt: number, retryAfter: string | null = null, now = Date.now()) => {
   const seconds = Number(retryAfter)
   const asked = !retryAfter ? NaN : Number.isFinite(seconds) ? seconds * 1_000 : new Date(retryAfter).getTime() - now
-  return Math.min(asked > 0 ? asked : 1_000 * 2 ** attempt, MAX_DELAY_MS)
+  return asked > 0 ? asked : 1_000 * 2 ** attempt
 }
 
 const urlOf = (input: RequestInfo | URL) => {
@@ -39,9 +40,10 @@ export const withBackoff = (
       const last = attempt >= MAX_RETRIES
       try {
         const response = await fetch(attempt ? anew(input) : input, init)
-        if (last || !RETRYABLE.has(response.status)) return response
+        const delay = retryDelay(attempt, response.headers.get('retry-after'))
+        if (last || delay > MAX_DELAY_MS || !RETRYABLE.has(response.status)) return response
         void response.body?.cancel().catch(() => {})
-        await wait(retryDelay(attempt, response.headers.get('retry-after')))
+        await wait(delay)
       } catch (error) {
         if (last || init?.signal?.aborted) throw error
         await wait(retryDelay(attempt))

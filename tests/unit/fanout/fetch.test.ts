@@ -44,14 +44,22 @@ test('each further try has an address of its own, and nothing else changes', asy
   expect([oneAgain!.method, oneAgain!.headers.get('accept'), new URL(oneAgain!.url).pathname]).toEqual(['POST', 'text/plain', '/one'])
 })
 
-test('the wait a store asks for is kept, within reason', async () => {
+const limited = (after: string) => new Response('', { status: 429, headers: { 'retry-after': after } })
+
+test('the wait a store asks for is kept', async () => {
   const { waited, wait } = waits()
-  const limited = (after: string) => new Response('', { status: 429, headers: { 'retry-after': after } })
-  await withBackoff(answers(limited('4'), limited('600'), limited(new Date(Date.now() + 9_500).toUTCString()), new Response('')), wait)('https://a.test')
+  await withBackoff(answers(limited('4'), limited(new Date(Date.now() + 9_500).toUTCString()), new Response('')), wait)('https://a.test')
   expect(waited[0]).toBe(4_000)
-  expect(waited[1]).toBe(15_000)
-  expect(waited[2]).toBeGreaterThan(7_000)
-  expect(waited[2]).toBeLessThan(10_000)
+  expect(waited[1]).toBeGreaterThan(7_000)
+  expect(waited[1]).toBeLessThan(10_000)
+})
+
+test('a store that asks for a long wait is not asked again', async () => {
+  const { waited, wait } = waits()
+  const fetch = answers(limited('600'), new Response(''))
+  expect((await withBackoff(fetch, wait)('https://a.test')).status).toBe(429)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(waited).toEqual([])
 })
 
 test('a refusal is an answer, and the fourth failure is the last', async () => {
