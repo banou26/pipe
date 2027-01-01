@@ -88,10 +88,24 @@ test('a new search starts at its first result, and says when it found nothing', 
   await expect(page.getByRole('status').filter({ hasText: 'No games' })).toBeVisible()
 })
 
+test('a text shows the pictures of its store, and none from a site that the privacy page does not name', async ({ page }) => {
+  await openStores(page)
+  const asked: string[] = []
+  page.on('request', request => asked.push(new URL(request.url()).hostname))
+  await page.goto('/game/gog:2')
+  await page.getByRole('button', { name: 'Show more' }).click()
+  const about = page.locator('.prose')
+  await expect(about.getByRole('paragraph').last()).toHaveText('It grows.')
+  await expect(about.locator('img')).toHaveCount(1)
+  await about.locator('img').scrollIntoViewIfNeeded()
+  await expect.poll(() => asked).toContain('items.gog.com')
+  expect(asked).not.toContain('elsewhere.test')
+})
+
 test('a store that does not answer is named, and nothing is called empty or unknown for it', async ({ page }) => {
   await openStores(page)
   await noAnswer(page, /gog\.com/)
-  await page.goto('/game/itch:ana-reis.moon-garden')
+  await page.goto('/game/itch:hollow-kettle.moon-garden')
   await expect(rowsOf(page)).toHaveText([/itch\.io/, /Steam/])
   await expect(page.locator('main > .notes')).toHaveText(/^GOGNo answerRetry$/)
   await page.goto('/game/gog:2')
@@ -205,7 +219,7 @@ test('a hidden game is none of "Your games"', async ({ page }) => {
 
 test('Separate takes away the store it stands at, also the one the address names, and Undo brings it back', async ({ page }) => {
   await openStores(page)
-  await page.goto('/game/itch:ana-reis.moon-garden')
+  await page.goto('/game/itch:hollow-kettle.moon-garden')
   await expect(rowsOf(page)).toHaveCount(3)
   await page.getByRole('button', { name: 'More at itch.io' }).click()
   await page.getByRole('button', { name: 'Separate' }).click()

@@ -7,6 +7,7 @@ import { useLocation } from 'wouter-preact'
 
 import { dayText, languageText, moneyText, saleText, sizeText, soonText, SYSTEM_NAMES, systemsText } from '../formats.ts'
 import { beginning, fileFor, ownSystem, pathOf, whenOf, wideCover } from '../games.ts'
+import { isNamed } from '../hosts.ts'
 import { ask, useLive } from '../live.ts'
 import { Remedy, StoreNotes } from '../parts/account.tsx'
 import { Act, actionHere, Downloads } from '../parts/act.tsx'
@@ -132,8 +133,9 @@ const Store = ({ game, listing, state = 'ANSWERED', isOpen, setOpen, showFile }:
   )
 }
 
-const Description = ({ blocks }: { blocks: FullGame['description'] }) => {
+const Description = ({ description }: Pick<FullGame, 'description'>) => {
   const [isWhole, setWhole] = useState(false)
+  const blocks = description.filter(({ image }) => !image || isNamed(image))
   if (!blocks.length) return null
   const shown = isWhole ? blocks : beginning(blocks)
   return (
@@ -231,7 +233,7 @@ export const Game = ({ uri }: { uri: string }) => {
       )}
       <StoreNotes sources={stores.filter(({ origin, state }) => ['FAILED', 'NEEDS_VISIT'].includes(state) && !game.listings.some(listing => listing.origin === origin))} />
       <Pictures {...game} />
-      <Description blocks={game.description} />
+      <Description description={game.description} />
       <Requirements requirements={game.requirements} />
       <Details game={game} />
       {isPending && <div class="busy" />}

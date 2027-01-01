@@ -25,7 +25,7 @@ test('the page of a game compares its stores, opens its files, and lets one of t
   await expect(page).toHaveTitle('Moon Garden - Pipe')
   const rows = page.locator('.store-rows > li')
   await expect(rows).toHaveText([/itch\.io/, /GOG.*90%/, /Steam.*93%/])
-  await expect(page.locator('.acts').getByRole('link', { name: 'Buy' })).toHaveAttribute('href', 'https://ana-reis.itch.io/moon-garden')
+  await expect(page.locator('.acts').getByRole('link', { name: 'Buy' })).toHaveAttribute('href', 'https://hollow-kettle.itch.io/moon-garden')
 
   await rows.nth(1).getByRole('button', { name: 'Files' }).click()
   await expect(rows.nth(1).locator('.file').filter({ hasText: 'Linux' })).toContainText('471 MB')
@@ -210,7 +210,7 @@ test('the words over a list change what it shows, and the address says so', asyn
 for (const isLeft of [true, false]) {
   test(`${isLeft ? 'a page that was left asks no more' : 'a page that stays asks on'}`, async ({ page }) => {
     const { asked, release } = await openStores(page, { hold: /moon-garden\/data\.json/ })
-    await page.goto('/game/itch:ana-reis.moon-garden')
+    await page.goto('/game/itch:hollow-kettle.moon-garden')
     await expect.poll(() => asked.some(address => address.includes('moon-garden/data.json'))).toBe(true)
     if (isLeft) await page.getByRole('link', { name: 'Settings' }).click()
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible({ visible: isLeft })

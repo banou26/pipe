@@ -15,7 +15,7 @@ export const many = (name: string, first: number, count: number, more: (index: n
 
 /** One game that all stores have, one that two have, one with a film, then enough of two stores for a second page. */
 export const GAMES: Game[] = [
-  { id: 1, title: 'Moon Garden', maker: 'Ana Reis', gog: [9.99], itch: [4.99, 14.99], steam: [12.99] },
+  { id: 1, title: 'Moon Garden', maker: 'Hollow Kettle', gog: [9.99], itch: [4.99, 14.99], steam: [12.99] },
   { id: 2, title: 'Harbor', maker: 'Low Tide', gog: [20] },
   { id: 3, title: 'Lanterns', maker: 'Low Tide', steam: [7.5, 15] },
   ...many('Knight', 100, 60, index => ({ gog: [index % 5 ? 19.99 : 0] })),
@@ -55,6 +55,7 @@ const description = (game: Game) => {
   const { _links, _embedded, ...rest } = saved('v2-stardew-valley')
   return {
     ...rest,
+    description: '<p>A garden at night.</p><img src="https://items.gog.com/garden.png"><img src="https://elsewhere.test/garden.png"><p>It grows.</p>',
     _links: { ..._links, store: { href: `https://www.gog.com/en/game/${slugOf(game)}` } },
     _embedded: { ..._embedded, product: { ..._embedded.product, id: game.id, title: game.title }, developers: [{ name: game.maker }], publishers: [{ name: game.maker }] },
   }
