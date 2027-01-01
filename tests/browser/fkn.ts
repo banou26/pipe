@@ -19,6 +19,15 @@ const itchHead = (isSignedIn: boolean) => `<div class="user_panel_widget base_wi
 const steamHead = (isSignedIn: boolean) => `<div id="global_actions">${isSignedIn ? '<button id="account_pulldown">ana</button>' : '<a class="global_action_link" href="https://store.steampowered.com/login/">login</a>'}</div>`
 const HEADS: Record<string, (isSignedIn: boolean) => string> = { 'itch.io': itchHead, 'store.steampowered.com': steamHead }
 
+const TOKEN = '<input type="hidden" name="cf-turnstile-response">'
+/** What stands before a sign-in, as on January 1, 2027. GOG has the captcha in its form, and itch.io on a page of its own. */
+const CAPTCHAS: Record<string, (isFailed: boolean) => string> = {
+  'auth.gog.com': isFailed => `<form name="login"><input type="password" name="login[password]"><div id="turnstile_captcha_login" class="cf-turnstile form__turnstile">${TOKEN}</div>
+    <span id="error_turnstile_captcha_login" class="js-error-msg field__msg${isFailed ? '' : ' is-hidden'}" role="alert">Invalid captcha</span>
+    <button type="submit" id="login_login" class="btn btn--main disabled" disabled>Log in</button></form>`,
+  'itch.io': () => `<h1>itch.io</h1><div>${TOKEN}</div>`,
+}
+
 export type Card = { isWindow: boolean, hosts: string[] }
 
 export const openFkn = async (context: BrowserContext) => {
@@ -29,6 +38,8 @@ export const openFkn = async (context: BrowserContext) => {
     isResting: false,
     /** Whether a store answers with the page on which Cloudflare looks at its visitor. */
     isChecked: false,
+    /** Whether a sign-in stands at a captcha, or the store has given up on it. */
+    captcha: undefined as 'asks' | 'failed' | undefined,
     isSignedIn: false,
     cards: [] as Card[],
     /** The sites whose sign-in FKN was told to keep. */
@@ -72,7 +83,8 @@ export const openFkn = async (context: BrowserContext) => {
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')
     }
-    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${HEADS[url.hostname]?.(state.isSignedIn) ?? ''}${RUNNER}`)
+    const head = state.captcha ? CAPTCHAS[url.hostname]?.(state.captcha === 'failed') : HEADS[url.hostname]?.(state.isSignedIn)
+    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${head ?? ''}${RUNNER}`)
     // What the browser asks itself: pictures, and what itch.io lets every site read.
     if (request.frame().parentFrame()?.url().startsWith('https://fkn.app/') !== true) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })
 

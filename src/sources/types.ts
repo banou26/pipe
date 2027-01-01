@@ -45,8 +45,10 @@ export type GamePageQuestion = Omit<GamePageInput, 'pages' | 'origins'> & { page
  * Where a person signs in at a store. Their session is that of the site at its `origin.url`. `domains` are all hosts a
  * sign-in passes. `marker` finds, as CSS, what only somebody signed in sees there, for a store whose form stands at the same
  * site as its session. `deadEnds` finds what opens a window of its own, which leads nowhere without FKN's extension.
+ * `captcha` finds one that has not let the person through yet, and `captchaFailed` what the store shows once it gave up on
+ * it. FKN refuses to look for what a field holds, so none of them may name its `value`.
  */
-export type SignIn = { signInUrl: string, domains: string[], marker?: string, deadEnds?: string }
+export type SignIn = { signInUrl: string, domains: string[], marker?: string, deadEnds?: string, captcha?: string, captchaFailed?: string }
 
 export type Source = {
   origin: Origin

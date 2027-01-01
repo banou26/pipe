@@ -18,6 +18,8 @@ export const account: Source['account'] = {
   // The sign-in page has checks of Cloudflare and Google, and a way in with GitHub.
   domains: ['itch.io', 'challenges.cloudflare.com', 'www.google.com', 'www.gstatic.com', 'github.com'],
   marker: '.user_panel_widget:not(:has([data-label="log_in"]))',
+  // On a page of its own before the form.
+  captcha: 'html:not(:has([type=password])) [name="cf-turnstile-response"]',
   check: async context => await purchases(1, context) ? {} : null,
 }
 

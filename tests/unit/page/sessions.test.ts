@@ -1,3 +1,5 @@
+import type { SignIn } from '../../../src/sources/types.ts'
+
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { createSessions } from '../../../src/page/sessions.ts'
@@ -30,7 +32,7 @@ afterEach(() => {
 })
 
 const STORE = 'https://store.test'
-const open = (more: { marker?: string, deadEnds?: string } = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } })
+const open = (more: Partial<SignIn> = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } })
 /** What a promise came to, undefined while it is out. */
 const watch = <Value>(promise: Promise<Value>) => {
   const seen: { value?: Value, error?: unknown } = {}
@@ -56,7 +58,7 @@ test('with the extension the store opens in a window of the browser, and is done
 })
 
 /** A sign-in in a window that shows what `page` says, looked at once a second. `closed` is the person closing it. */
-const signingIn = (isNative: boolean, more: { marker?: string, deadEnds?: string } = {}) => {
+const signingIn = (isNative: boolean, more: Partial<SignIn> = {}) => {
   const closed = Promise.withResolvers<void>()
   const page = { origin: STORE, shows: [] as string[] }
   const styles: string[] = []
@@ -75,7 +77,7 @@ const signingIn = (isNative: boolean, more: { marker?: string, deadEnds?: string
     show: async (shows: string[], origin = STORE) => {
       Object.assign(page, { origin, shows })
       for (const listener of listeners) listener({ origin })
-      await vi.advanceTimersByTimeAsync(1_100)
+      await vi.advanceTimersByTimeAsync(1_000)
     },
     leave: async () => { closed.resolve(); await vi.advanceTimersByTimeAsync(0) },
   }
@@ -127,6 +129,45 @@ test('ways in that lead nowhere without the extension are hidden on each page of
   await vi.advanceTimersByTimeAsync(0)
   await plain.show([FORM], 'https://login.test')
   expect(plain.styles).toEqual([])
+})
+
+/** Opens that window, and shows each of these for a number of looks. */
+const standingAt = async (isNative: boolean, more: Partial<SignIn>, ...shown: [looks: number, ...shows: string[]][]) => {
+  const window = signingIn(isNative, more)
+  await vi.advanceTimersByTimeAsync(0)
+  for (const [looks, ...shows] of shown) for (let look = 0; look < looks; look++) await window.show(shows, 'https://login.test')
+  return window
+}
+
+test('a window that stays at a captcha is closed after twenty seconds, also when that loads its page anew', async () => {
+  const store = { captcha: '#check' }
+  const window = await standingAt(false, store, [10, '#check'], [2], [9, '#check'])
+  expect(window.signing).toEqual({})
+  await window.show(['#check'], 'https://login.test')
+  expect(window.signing).toEqual({ value: 'stopped' })
+  // It passed, and the store has a further one.
+  expect((await standingAt(false, store, [19, '#check'], [1, FORM], [19, '#check'])).signing).toEqual({})
+  expect((await standingAt(true, store, [40, '#check'])).signing).toEqual({})
+})
+
+test('a window in which somebody may be writing stays open until the store says that its captcha failed', async () => {
+  const store = { captcha: '#held', captchaFailed: '#sorry' }
+  const window = await standingAt(false, store, [60, FORM, '#held'])
+  expect(window.signing).toEqual({})
+  await window.show([FORM, '#held', '#sorry'], 'https://login.test')
+  expect(window.signing).toEqual({ value: 'stopped' })
+  expect((await standingAt(false, store, [1, FORM, '#held', '#sorry'])).signing).toEqual({ value: 'stopped' })
+  expect((await standingAt(true, store, [1, FORM, '#held', '#sorry'])).signing).toEqual({})
+})
+
+test.each<[string, string, [number, ...string[]][]]>([
+  ['stopped', 'after ten seconds at the captcha', [[10, FORM, '#held']]],
+  ['closed', 'before', [[9, FORM, '#held']]],
+  ['closed', 'after the captcha passed', [[30, FORM, '#held'], [1, FORM]]],
+])('whoever closes the window is %s %s', async (value, _when, shown) => {
+  const window = await standingAt(false, { captcha: '#held', captchaFailed: '#sorry' }, ...shown)
+  await window.leave()
+  expect(window.signing).toEqual({ value })
 })
 
 test('a no to the sheet of the extension is told as one', async () => {

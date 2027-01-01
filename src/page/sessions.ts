@@ -17,6 +17,11 @@ import { hasExtension } from './fkn.ts'
 /** On FKN's card, which takes at most 100 letters. */
 const REASON = 'Show the games you own'
 
+const FORM = 'input[type=password]'
+/** Seconds at a captcha after which somebody who closes the window was stopped by it, and after which Pipe closes it. */
+const STOPPED_AFTER = 10
+const GIVEN_UP_AFTER = 20
+
 /** Without an end to the wait, a store whose hidden page never comes would be looked at for ever. */
 const tooLate = () => new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('FKN did not answer')), 30_000) })
 
@@ -95,15 +100,17 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
   return {
     accountFetch,
     /**
-     * Shows the store's own sign-in in a window, until it is done or closed. Call it first thing in a click: a window opens
-     * only then. FKN would draw a card into it for all but a look whether something is there, so the store is asked
-     * afterwards, with the one card on Pipe's own page.
+     * Shows the store's own sign-in in a window, until it is done or closed, or `stopped` by a captcha that does not pass.
+     * Call it first thing in a click: a window opens only then. FKN would draw a card into it for all but a look whether
+     * something is there, so the store is asked afterwards, with the one card on Pipe's own page.
      */
     signIn: async (origin: string) => {
-      const { signInUrl, domains, marker = 'html', deadEnds } = places[origin]!
+      const { signInUrl, domains, marker = 'html', deadEnds, captcha, captchaFailed } = places[origin]!
       const home = homeOf(origin)
       // The extension never says where its window is, but it reads there only at a site that is named. So the store's own is the only one.
       const isNative = isExtensionExposed()
+      const givingUp = new AbortController()
+      let atCaptcha = 0
       let hadForm = false
       let isPastForm = false
       const { status } = await openAuthWindow({
@@ -112,16 +119,25 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
         domains: isNative ? [new URL(home).hostname] : domains,
         cookies: isNative ? 'native' : 'synced',
         onDocument: async ({ frame }) => { if (deadEnds && !isNative) await frame.addStyleTag({ content: `${deadEnds} { display: none !important }` }) },
+        // Once a second.
         isSignedIn: async (frame, page) => {
+          const has = (selector: string) => frame.locator(selector).exists()
+          if (captcha && !isNative) {
+            // One that failed can load its page anew, so only the form says that it is over.
+            if (await has(captcha)) atCaptcha++
+            else if (await has(FORM)) atCaptcha = 0
+            if (captchaFailed ? await has(captchaFailed) : atCaptcha === GIVEN_UP_AFTER) givingUp.abort()
+          }
           if (!isNative && page.origin !== home) return false
-          if (await frame.locator(marker).exists()) return true
-          const hasForm = await frame.locator('input[type=password]').exists()
+          if (await has(marker)) return true
+          const hasForm = await has(FORM)
           isPastForm = hadForm && !hasForm
           hadForm ||= hasForm
           return false
         },
-      }, { client })
+      }, { client, signal: givingUp.signal })
       for (const page of pages.get(origin)!.values()) page.close() // New ones start with the cookies of the window.
+      if (status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER)) return 'stopped'
       // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
       return status === 'closed' && isPastForm ? 'authed' : status
     },

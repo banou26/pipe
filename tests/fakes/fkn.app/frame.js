@@ -24,6 +24,9 @@ const inside = (source, arg) => new Promise((resolve, reject) => {
   site.contentWindow.postMessage({ source, arg }, '*', [port2])
 })
 
+/** What FKN looks for only with a card: what a field holds, where the pointer is, and a piece of an attribute. */
+const TELLS = /\/\*|\[\s*value\b|:(?:checked|indeterminate|[\w-]*valid|placeholder-shown|hover|active|focus|target)|[~|^$*]=/i
+
 expose({
   ready: async () => { if (query.get('blank')) await load(start) },
   blank: () => query.get('blank') ?? '',
@@ -33,7 +36,9 @@ expose({
   goto: load,
   executeLocator: (parts, operation, args) => {
     if (operation === 'evaluate') return inside(args[0], args[1])
-    if (operation === 'exists') return inside('selector => Boolean(document.querySelector(selector))', parts.at(-1).args[0])
+    const [selector] = parts.at(-1).args
+    if (operation === 'exists' && TELLS.test(selector)) throw Object.assign(Error(`exists: ${selector} needs a consent-gated operation`), { name: 'LocatorDeniedError' })
+    if (operation === 'exists') return inside('selector => Boolean(document.querySelector(selector))', selector)
     throw Error(`This stand-in has no ${operation}`)
   },
   flushCookies: options => tell('flush', { site: new URL(start).hostname, options }),

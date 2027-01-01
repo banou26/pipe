@@ -30,6 +30,7 @@ export const getExtension = async () => {
 const enter = async ({ origin, isLinked }: Account, name: string) => {
   const status = await signIn(origin)
   if (status === 'blocked') say('Your browser blocked the window')
+  if (status === 'stopped') say(`${name}'s captcha failed`)
   if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
   const found = status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.

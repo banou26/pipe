@@ -11,6 +11,9 @@ export const account: Source['account'] = {
   domains: ['gog.com', 'www.gog.com', 'auth.gog.com', 'login.gog.com'],
   // The ways in with Google, Steam, Discord and Xbox.
   deadEnds: '.external-login-methods, .form__separator',
+  // GOG holds the button of its form until the captcha passes, and shows its message after three that failed.
+  captcha: '#login_login:disabled',
+  captchaFailed: '#error_turnstile_captcha_login:not(.is-hidden)',
   check: async context => {
     const { isLoggedIn, username } = await askAccount<{ isLoggedIn: boolean, username?: string }>('/userData.json', context)
     return isLoggedIn ? { name: username } : null

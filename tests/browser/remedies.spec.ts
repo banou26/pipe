@@ -9,6 +9,11 @@ import { openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
+/** Pipe looks at the window of a sign-in once a second. */
+const lookFaster = (page: Page) => page.addInitScript(() => {
+  const later = setTimeout
+  Object.assign(window, { setTimeout: (run: () => void, ms?: number, ...args: unknown[]) => later(run, ms === 1_000 ? 50 : ms, ...args) })
+})
 const keep = (page: Page, name: string) => page.addInitScript(name => localStorage.setItem(name, 'yes'), name)
 const itemOf = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
 const remedy = (page: Page) => page.locator('.store-rows .remedy')
@@ -242,6 +247,18 @@ test.describe('on an iPhone, which can add no extension', () => {
       await expect(page.locator('main > .notes')).toHaveText('itch.ioNo accessOpen itch.io')
       await page.getByRole('link', { name: 'Settings' }).click()
       await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNo accessRetryDisconnect')
+    })
+
+    test('a captcha that does not pass is told', async ({ page, context }) => {
+      const { state } = await openFkn(context)
+      state.captcha = 'asks'
+      await lookFaster(page)
+      await page.goto('/library')
+      const window = context.waitForEvent('page')
+      await page.getByRole('button', { name: 'Connect itch.io' }).click()
+      await expect(page.getByRole('status')).toHaveText("itch.io's captcha failed")
+      expect((await window).isClosed()).toBe(true)
+      await expect(page.getByRole('button', { name: 'Connect itch.io' })).toBeEnabled()
     })
   })
 })
