@@ -73,7 +73,7 @@ test('a no to the card ends it, and one can try again', async ({ page, context }
   state.allows = false
   const window = await press('Connect GOG')
   await fillIn(window, ...GOG)
-  await expect(page.getByRole('button', { name: 'Sign in to GOG' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   expect(window.isClosed()).toBe(true)
   expect(state.asked).toEqual([])
 })

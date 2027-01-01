@@ -28,7 +28,6 @@ export const createAccounts = (
     bus.emit('changed', account)
     return account
   }
-  /** Who is signed in now, asked without a word to anyone. */
   const look = (origin: string, signal: AbortSignal): Promise<Pick<Account, 'state' | 'name'>> => {
     const source = sources.find(source => source.origin.id === origin)!
     return source.account!.check(contextOf(source, signal)).then(
@@ -51,7 +50,6 @@ export const createAccounts = (
     all: () => [...accounts.values()],
     of: (origin: string) => accounts.get(origin),
     check,
-    look,
     /** Whether the person wants this account in Pipe, as they chose here, in another tab or on another device. */
     link: (origin: string, isLinked: boolean) => {
       const account = accounts.get(origin)

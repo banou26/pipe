@@ -41,12 +41,9 @@ const client = { attachFrame, isLocatorInvalid, isLocatorUnsupported, isPermissi
 
 type Page = { frame: Promise<Frame>, close: () => void }
 
-/** `isSignedIn` asks the store through `accountFetch`. */
-export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>, isSignedIn: (origin: string) => Promise<boolean>) => {
+export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>) => {
   /** The hidden pages of each store, by the site they stand at. */
   const pages = new Map<string, Map<string, Page>>(Object.keys(places).map(origin => [origin, new Map()]))
-  /** The error behind a no to FKN's extension, for each store since the last sign-in there began. */
-  const refusals = new Map<string, unknown>()
 
   const openPage = (origin: string, site: string) => {
     const iframe = document.createElement('iframe')
@@ -87,9 +84,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       return new Response(text, { status, headers: { 'content-type': type } })
     } catch (error) {
       page?.close() // The next try gets a new one.
-      if (!isLocatorDenied(error) && !isPermissionDenied(error)) throw error
-      refusals.set(origin, error)
-      throw refusal('SignedOut')
+      throw isLocatorDenied(error) || isPermissionDenied(error) ? refusal('SignedOut') : error
     }
   }
 
@@ -97,27 +92,23 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
     accountFetch,
     /**
      * Shows the store's own sign-in in a window, until it is done or closed. Call it first thing in a click: a window opens
-     * only then. FKN's cloud would draw a card into a window for all but a look whether something is there, so the store is
-     * asked afterwards, from the hidden page, with the one card on Pipe's own page. A no to the extension ends it as `refused`.
+     * only then. FKN would draw a card into it for all but a look whether something is there, so the store is asked
+     * afterwards, with the one card on Pipe's own page.
      */
     signIn: async (origin: string) => {
-      const { signInUrl, domains, marker } = places[origin]!
+      const { signInUrl, domains, marker = 'html' } = places[origin]!
+      const home = homeOf(origin)
+      // The extension never says where its window is, but it reads there only at a site that is named. So the store's own is the only one.
       const isNative = isExtensionExposed()
-      refusals.delete(origin)
-      const outcome = await openAuthWindow({
+      const { status } = await openAuthWindow({
         id: origin,
         entryUrl: signInUrl,
-        domains,
+        domains: isNative ? [new URL(home).hostname] : domains,
         cookies: isNative ? 'native' : 'synced',
-        isSignedIn: async (frame, page) => {
-          if (!isNative) return page.origin === homeOf(origin) && (!marker || frame.locator(marker).exists())
-          const isIn = !refusals.has(origin) && await isSignedIn(origin)
-          if (refusals.has(origin)) throw refusals.get(origin) // It ends the sign-in, and nobody is asked again.
-          return isIn
-        },
+        isSignedIn: async (frame, page) => (isNative || page.origin === home) && frame.locator(marker).exists(),
       }, { client })
       for (const page of pages.get(origin)!.values()) page.close() // New ones start with the cookies of the window.
-      return outcome.status === 'failed' && isPermissionDenied(outcome.error) ? 'refused' : outcome.status
+      return status
     },
     /** Tells FKN that somebody is signed in, which asks them once whether their account may keep that for their other devices. */
     keepSession: async (origin: string) => { if (!await hasExtension()) await (await pageOf(origin).frame).flushCookies({ signedIn: true }) },

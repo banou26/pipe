@@ -55,7 +55,7 @@ test('a no to the card of FKN is asked for once', async ({ page, context }) => {
   const window = context.waitForEvent('page')
   await page.getByRole('button', { name: 'Connect GOG' }).click()
   await fillIn(await window, 'https://auth.gog.com/', 'https://www.gog.com/on_login_success')
-  await expect(page.getByRole('button', { name: 'Sign in to GOG' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   expect(state.cards).toHaveLength(1)
 })
 

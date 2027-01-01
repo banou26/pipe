@@ -43,15 +43,6 @@ test('of two checks the later one counts, however late the first one answers', a
   expect(accounts.of('gog')).toMatchObject({ name: 'Second' })
 })
 
-test('a look says who is signed in, and nobody hears of it', async () => {
-  const accounts = setup(source('gog', async () => ({ name: 'Ada' })))
-  const heard = vi.fn()
-  accounts.onChange(heard)
-  expect(await accounts.look('gog', AbortSignal.timeout(1_000))).toEqual({ state: 'SIGNED_IN', name: 'Ada' })
-  expect(heard).not.toHaveBeenCalled()
-  expect(accounts.of('gog')!.state).toBe('SIGNED_OUT')
-})
-
 test('a linked account is looked at by itself, once, and one that is taken out is forgotten', async () => {
   const check = vi.fn(async () => ({ name: 'Ada' }))
   const accounts = setup(source('gog', check), source('gamesdb'))

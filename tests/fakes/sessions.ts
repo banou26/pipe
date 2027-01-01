@@ -16,9 +16,8 @@ export const createSessions: typeof real = () => ({
     return letIn(answer)
   },
   signIn: async origin => {
-    const outcome = localStorage.getItem('fake.outcome') as 'closed' | 'refused' | null
-    if (outcome !== 'refused') localStorage.setItem(session(origin), 'yes')
-    return outcome ?? 'authed'
+    localStorage.setItem(session(origin), 'yes')
+    return 'authed'
   },
   keepSession: async () => {},
   signOut: async origin => { localStorage.removeItem(session(origin)) },

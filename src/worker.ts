@@ -22,8 +22,8 @@ const functions: PageFunctions = {
 }
 
 const start = async () => {
-  const { handleRequest, learnChoices, places, isSignedIn } = await expose<WorkerFunctions>(functions, { transport: worker, key: 'pipe' })
-  sessions = createSessions(places, isSignedIn)
+  const { handleRequest, learnChoices, places } = await expose<WorkerFunctions>(functions, { transport: worker, key: 'pipe' })
+  sessions = createSessions(places)
   watchChoices(text => { void learnChoices(text) })
   await learnChoices(readChoices())
   return handleRequest

@@ -25,40 +25,31 @@ export const getExtension = async () => {
 
 /**
  * Opens the store's sign-in and links the account of whoever comes back signed in. Nothing is awaited before the window,
- * which a browser opens for a press alone. Somebody who closed it is asked nothing more: only with the extension Pipe sees
- * without a further question whether they were done.
+ * which a browser opens for a press alone. Somebody who closed it is asked nothing more.
  */
 const enter = async (origin: string, name: string) => {
   const status = await signIn(origin)
   if (status === 'blocked') say('Your browser blocked the window')
   if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
-  return status === 'authed' || (status === 'closed' && isExtensionHere()) ? (await ask(CONNECT, { origin })).connect : undefined
+  return status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
 }
 
-/**
- * Links a store's account. With FKN's extension the browser's own session is asked first, and only somebody who has none
- * there needs the store's sign-in.
- */
 export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = false }: { account: Account, isBig?: boolean }) => {
   const { nameOf, urlOf } = usePlaces()
   const name = nameOf(origin)
-  const [isNobody, setNobody] = useState(false)
   const [isBusy, setBusy] = useState(false)
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
-  const needsSignIn = isNobody || (isLinked && state === 'SIGNED_OUT')
   const connect = async () => {
     setBusy(true)
     try {
-      const found = needsSignIn || !isExtensionHere() ? await enter(origin, name) : (await ask(CONNECT, { origin })).connect
-      setNobody(found?.state === 'SIGNED_OUT')
+      const found = await enter(origin, name)
       if (found?.state === 'NEEDS_VISIT') say(`${name} needs a visit`, { label: 'Open', run: () => follow(urlOf(origin), true) })
       if (found?.state === 'FAILED' || (found?.state === 'NEEDS_EXTENSION' && !canAddExtension())) say(`No answer from ${name}`)
     } finally { setBusy(false) }
   }
-  const press = async () => { if (!needsExtension || await getExtension()) await connect() }
-  const [does, where] = needsExtension ? ['Get the extension', ` for ${name}`] : needsSignIn ? ['Sign in', ` to ${name}`] : ['Connect', ` ${name}`]
+  const [does, where] = needsExtension ? ['Get the extension', ` for ${name}`] : isLinked && state === 'SIGNED_OUT' ? ['Sign in', ` to ${name}`] : ['Connect', ` ${name}`]
   return (
-    <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={() => void press()}>
+    <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={() => void (needsExtension ? getExtension() : connect())}>
       {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && where}
     </button>
   )

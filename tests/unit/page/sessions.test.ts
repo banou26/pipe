@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { createSessions } from '../../../src/page/sessions.ts'
 
 const NO = Error('Not now')
+const LATER_NO = Error('The user did not grant this')
 const { extension, cloud } = vi.hoisted(() => ({
-  extension: { isExtensionExposed: vi.fn<() => boolean>(), fetch: vi.fn<() => Promise<Response>>(), attachFrame: vi.fn<() => Promise<object>>() },
+  extension: { isExtensionExposed: vi.fn<() => boolean>(), fetch: vi.fn<() => Promise<Response>>(), attachFrame: vi.fn<(options: object) => Promise<object>>() },
   cloud: { attachFrame: vi.fn<(options: { cookies: string, blank?: object }) => Promise<object>>() },
 }))
 vi.mock('@fkn/lib/cloud/frame', () => cloud)
@@ -12,7 +13,7 @@ vi.mock('@fkn/lib/cloud/fetch', () => ({ fetch: undefined }))
 vi.mock('@fkn/lib/extension', () => ({
   ...extension,
   isPermissionDenied: (error: unknown) => error === NO,
-  isLocatorDenied: () => false,
+  isLocatorDenied: (error: unknown) => error === LATER_NO,
   isLocatorInvalid: () => false,
   isLocatorUnsupported: () => false,
   setMissingExtensionHandler: () => {},
@@ -29,12 +30,7 @@ afterEach(() => {
 })
 
 const STORE = 'https://store.test'
-const open = () => {
-  const sessions = createSessions({ store: { url: STORE, signInUrl: `${STORE}/login`, domains: ['store.test'] } }, async origin => {
-    try { return (await sessions.accountFetch(origin, `${STORE}/me`)).ok } catch { return false }
-  })
-  return sessions
-}
+const open = (more: { marker?: string } = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } })
 /** What a promise came to, undefined while it is out. */
 const watch = <Value>(promise: Promise<Value>) => {
   const seen: { value?: Value, error?: unknown } = {}
@@ -42,33 +38,35 @@ const watch = <Value>(promise: Promise<Value>) => {
   return seen
 }
 
-/** The window of a sign-in with the extension. */
-const openWindow = () => {
+test('with the extension the store opens in a window of the browser, and is done when its own site shows somebody', async () => {
   const closed = Promise.withResolvers<void>()
+  // The form stands at another site, which the extension does not read, and then the store shows a page for nobody.
+  const exists = vi.fn<() => Promise<boolean>>().mockRejectedValueOnce(Error('this frame no longer holds the document')).mockResolvedValueOnce(false).mockResolvedValue(true)
+  const locator = vi.fn(() => ({ exists }))
   extension.isExtensionExposed.mockReturnValue(true)
-  extension.attachFrame.mockResolvedValue({ backend: () => 'extension', closed: closed.promise, on: () => {}, goto: async () => {}, close: async () => closed.resolve() })
-}
+  extension.fetch.mockReset()
+  extension.attachFrame.mockReset().mockResolvedValue({ backend: () => 'extension', closed: closed.promise, on: () => {}, goto: async () => {}, close: async () => closed.resolve(), locator })
+  const signing = watch(open({ marker: '#me' }).signIn('store'))
+  expect(extension.attachFrame.mock.calls).toMatchObject([[{ cookies: 'native', domains: ['store.test'] }]])
+  await vi.advanceTimersByTimeAsync(2_500)
+  expect(signing).toEqual({})
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(signing).toEqual({ value: 'authed' })
+  expect(locator.mock.calls).toEqual([['#me'], ['#me'], ['#me']])
+  expect(extension.fetch).not.toHaveBeenCalled()
+})
 
-// The window's keeper looks once a second whether somebody is there, and waits five seconds for each answer.
-for (const [when, wait] of [['at once', 0], ['between two looks', 5_500]] as const) {
-  test(`a no to the sheet of the extension, ${when}, ends a sign-in and asks nobody again until the next one`, async () => {
-    openWindow()
-    // Without an end it would go on asking, so that a third time finds somebody.
-    extension.fetch.mockReset().mockImplementationOnce(() => new Promise((_resolve, reject) => { setTimeout(() => reject(NO), wait) }))
-      .mockRejectedValueOnce(NO).mockResolvedValue(new Response())
-    const sessions = open()
-    const first = watch(sessions.signIn('store'))
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(first).toEqual({ value: 'refused' })
-    expect(extension.fetch).toHaveBeenCalledTimes(1)
+test('a no to the sheet of the extension is that of somebody signed out', async () => {
+  extension.isExtensionExposed.mockReturnValue(true)
+  extension.fetch.mockReset().mockRejectedValue(NO)
+  await expect(open().accountFetch('store', `${STORE}/me`)).rejects.toMatchObject({ name: 'SignedOut' })
+})
 
-    openWindow()
-    extension.fetch.mockReset().mockResolvedValue(new Response())
-    const second = watch(sessions.signIn('store'))
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(second).toEqual({ value: 'authed' })
-  })
-}
+test('a no to a card that comes again, after a yes for once, is that of somebody signed out', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  cloud.attachFrame.mockReset().mockResolvedValue({ requestPermissions: async () => [{ allow: true }], evaluate: async () => { throw LATER_NO } })
+  await expect(open().accountFetch('store', `${STORE}/me`)).rejects.toMatchObject({ name: 'SignedOut' })
+})
 
 test('with the extension a store that wants to look at somebody first is a refusal of its own', async () => {
   extension.isExtensionExposed.mockReturnValue(true)

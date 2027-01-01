@@ -135,6 +135,5 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
       const { check: _check, ...signIn } = account
       return [[origin.id, { ...signIn, url: origin.url }]]
     })),
-    isSignedIn: async (origin: string) => (await accounts.look(origin, AbortSignal.timeout(20_000))).state === 'SIGNED_IN',
   }
 }

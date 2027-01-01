@@ -240,9 +240,7 @@ test('whoever signs in sees what they own, and nothing of it stays when they lea
   expect(await connect()).toMatchObject({ state: 'SIGNED_OUT', isLinked: false })
   expect(page.keepChoices).not.toHaveBeenCalled()
   expect(page.keepSession).not.toHaveBeenCalled()
-  expect(await server.isSignedIn('gog')).toBe(false)
   person = { name: 'Ada' }
-  expect(await server.isSignedIn('gog')).toBe(true)
   expect(await connect()).toMatchObject({ state: 'SIGNED_IN', name: 'Ada', isLinked: true })
   expect(page.keepChoices.mock.calls.at(-1)![0]).toContain('"link gog":{"on":true')
   expect(page.keepSession.mock.calls).toEqual([['gog']])

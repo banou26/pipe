@@ -86,8 +86,6 @@ test('a library is not called empty while its store wants to look at somebody', 
   await keep(page, 'fake.extension')
   await page.goto('/library')
   await page.getByRole('button', { name: 'Connect GOG' }).click()
-  await expect(page.getByRole('button', { name: 'Sign in to GOG' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Sign in to GOG' }).click()
   await expect(page.getByRole('button', { name: 'GOG' })).toHaveCount(0)
   await expect(page.getByText('No games')).toBeVisible()
   await page.route(url => url.pathname === '/account', look)
@@ -165,20 +163,6 @@ for (const name of ['GOG', 'FKN']) {
     await itemOf(page, name).getByRole('button').click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(0)
     await expect(itemOf(page, 'FKN')).toHaveText('FKNInstalled')
-  })
-}
-
-for (const [outcome, what, does] of [['closed', 'whoever signs in and closes the window is connected', 'Disconnect'], ['refused', 'a no to its sheet is not asked for again', 'Connect']] as const) {
-  test(`with the extension ${what}`, async ({ page }) => {
-    await openStores(page)
-    await keep(page, 'fake.extension')
-    await page.addInitScript(outcome => localStorage.setItem('fake.outcome', outcome), outcome)
-    await page.goto('/settings')
-    const button = itemOf(page, 'GOG').getByRole('button')
-    await button.click()
-    await expect(button).toHaveText('Sign in')
-    await button.click()
-    await expect(button).toHaveText(does)
   })
 }
 
