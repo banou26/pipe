@@ -100,7 +100,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
      * afterwards, with the one card on Pipe's own page.
      */
     signIn: async (origin: string) => {
-      const { signInUrl, domains, marker = 'html' } = places[origin]!
+      const { signInUrl, domains, marker = 'html', deadEnds } = places[origin]!
       const home = homeOf(origin)
       // The extension never says where its window is, but it reads there only at a site that is named. So the store's own is the only one.
       const isNative = isExtensionExposed()
@@ -109,6 +109,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
         entryUrl: signInUrl,
         domains: isNative ? [new URL(home).hostname] : domains,
         cookies: isNative ? 'native' : 'synced',
+        onDocument: async ({ frame }) => { if (deadEnds && !isNative) await frame.addStyleTag({ content: `${deadEnds} { display: none !important }` }) },
         isSignedIn: async (frame, page) => (isNative || page.origin === home) && frame.locator(marker).exists(),
       }, { client })
       for (const page of pages.get(origin)!.values()) page.close() // New ones start with the cookies of the window.

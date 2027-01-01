@@ -8,10 +8,9 @@ import { coversOf, entryOf, rowsOf, storeUrl, systemsOf } from './words.ts'
 
 export const account: Source['account'] = {
   signInUrl: 'https://auth.gog.com/auth?client_id=46755278331571209&response_type=code&redirect_uri=https%3A%2F%2Fwww.gog.com%2Fon_login_success%3FreturnTo%3D%2Fen%2Fgames',
-  domains: [
-    'gog.com', 'www.gog.com', 'auth.gog.com', 'login.gog.com', 'external-accounts.gog.com',
-    'accounts.google.com', 'steamcommunity.com', 'discord.com', 'login.live.com',
-  ],
+  domains: ['gog.com', 'www.gog.com', 'auth.gog.com', 'login.gog.com'],
+  // The ways in with Google, Steam, Discord and Xbox.
+  deadEnds: '.external-login-methods, .form__separator',
   check: async context => {
     const { isLoggedIn, username } = await askAccount<{ isLoggedIn: boolean, username?: string }>('/userData.json', context)
     return isLoggedIn ? { name: username } : null

@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 const STORE = 'https://store.test'
-const open = (more: { marker?: string } = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } })
+const open = (more: { marker?: string, deadEnds?: string } = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } })
 /** What a promise came to, undefined while it is out. */
 const watch = <Value>(promise: Promise<Value>) => {
   const seen: { value?: Value, error?: unknown } = {}
@@ -42,7 +42,7 @@ test('with the extension the store opens in a window of the browser, and is done
   const closed = Promise.withResolvers<void>()
   // The form stands at another site, which the extension does not read, and then the store shows a page for nobody.
   const exists = vi.fn<() => Promise<boolean>>().mockRejectedValueOnce(Error('this frame no longer holds the document')).mockResolvedValueOnce(false).mockResolvedValue(true)
-  const locator = vi.fn(() => ({ exists }))
+  const locator = (selector: string) => ({ exists: selector === '#me' ? exists : async () => false })
   extension.isExtensionExposed.mockReturnValue(true)
   extension.fetch.mockReset()
   extension.attachFrame.mockReset().mockResolvedValue({ backend: () => 'extension', closed: closed.promise, on: () => {}, goto: async () => {}, close: async () => closed.resolve(), locator })
@@ -52,8 +52,51 @@ test('with the extension the store opens in a window of the browser, and is done
   expect(signing).toEqual({})
   await vi.advanceTimersByTimeAsync(1_000)
   expect(signing).toEqual({ value: 'authed' })
-  expect(locator.mock.calls).toEqual([['#me'], ['#me'], ['#me']])
   expect(extension.fetch).not.toHaveBeenCalled()
+})
+
+/** A sign-in in a window that shows what `page` says, looked at once a second. `closed` is the person closing it. */
+const signingIn = (isNative: boolean, more: { marker?: string, deadEnds?: string } = {}) => {
+  const closed = Promise.withResolvers<void>()
+  const page = { origin: STORE, shows: [] as string[] }
+  const styles: string[] = []
+  const listeners = new Set<(event: { origin: string }) => void>()
+  const frame = {
+    backend: () => isNative ? 'extension' : 'cloud', closed: closed.promise, close: async () => closed.resolve(), goto: async () => {},
+    on: (_name: string, listener: (event: { origin: string }) => void) => listeners.add(listener),
+    addStyleTag: async ({ content }: { content: string }) => { styles.push(content) },
+    locator: (selector: string) => ({ exists: async () => page.shows.includes(selector) }),
+  }
+  extension.isExtensionExposed.mockReturnValue(isNative)
+  for (const { attachFrame } of [extension, cloud]) attachFrame.mockReset().mockResolvedValue(frame)
+  const signing = watch(open({ marker: '#me', ...more }).signIn('store'))
+  return {
+    signing, closed, styles,
+    show: async (shows: string[], origin = STORE) => {
+      Object.assign(page, { origin, shows })
+      for (const listener of listeners) listener({ origin })
+      await vi.advanceTimersByTimeAsync(1_100)
+    },
+    leave: async () => { closed.resolve(); await vi.advanceTimersByTimeAsync(0) },
+  }
+}
+const FORM = 'input[type=password]'
+
+test('ways in that lead nowhere without the extension are hidden on each page of the window, and stay with it', async () => {
+  const cloudWindow = signingIn(false, { deadEnds: '.others, .or' })
+  await vi.advanceTimersByTimeAsync(0)
+  await cloudWindow.show([FORM], 'https://login.test')
+  expect(cloudWindow.styles).toEqual(['.others, .or { display: none !important }'])
+  await cloudWindow.show([FORM], 'https://login.test')
+  expect(cloudWindow.styles).toHaveLength(2)
+  const nativeWindow = signingIn(true, { deadEnds: '.others, .or' })
+  await vi.advanceTimersByTimeAsync(0)
+  await nativeWindow.show([FORM], 'https://login.test')
+  expect(nativeWindow.styles).toEqual([])
+  const plain = signingIn(false)
+  await vi.advanceTimersByTimeAsync(0)
+  await plain.show([FORM], 'https://login.test')
+  expect(plain.styles).toEqual([])
 })
 
 test('a no to the sheet of the extension is told as one', async () => {

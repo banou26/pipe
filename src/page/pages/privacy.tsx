@@ -23,9 +23,8 @@ export const Privacy = () => {
       </p>
       <p>
         Without the extension FKN keeps the cookies of your sign-in on this device. Disconnecting the store removes them, also those of a
-        site that you sign in through. A window that the store itself opens for that, such as Google's at GOG, keeps its own until you press
-        Reset site data in FKN's bar there. If you say yes to it, FKN also keeps the store's cookies encrypted in your FKN account. They stay
-        there after you disconnect, until you remove the sign-in on FKN's Account page under Website sign-ins.
+        site that you sign in through. If you say yes to it, FKN also keeps the store's cookies encrypted in your FKN account. They stay there
+        after you disconnect, until you remove the sign-in on FKN's Account page under Website sign-ins.
       </p>
 
       <h2>Who is asked</h2>
