@@ -39,7 +39,8 @@ export const openFkn = async (context: BrowserContext) => {
   const allowed = new Set<string>()
   const refused = new Set<string>()
   await context.addInitScript(() => { for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { Object.assign(window, { pressedAt: Date.now() }) }, true) })
-  const isPressed = () => context.pages().find(page => page.url().startsWith('http://localhost'))!.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000)
+  // A page on its way to another one has had no press.
+  const isPressed = () => context.pages().find(page => page.url().startsWith('http://localhost'))!.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000).catch(() => false)
   const answers: Record<string, (args: { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }) => unknown> = {
     // A yes counts for the host from then on, without a further card. So does a no, but for a question within a press.
     consent: async ({ isWindow = false, rows = [] }) => {
