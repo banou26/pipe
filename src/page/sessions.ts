@@ -104,16 +104,26 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       const home = homeOf(origin)
       // The extension never says where its window is, but it reads there only at a site that is named. So the store's own is the only one.
       const isNative = isExtensionExposed()
+      let hadForm = false
+      let isPastForm = false
       const { status } = await openAuthWindow({
         id: origin,
         entryUrl: signInUrl,
         domains: isNative ? [new URL(home).hostname] : domains,
         cookies: isNative ? 'native' : 'synced',
         onDocument: async ({ frame }) => { if (deadEnds && !isNative) await frame.addStyleTag({ content: `${deadEnds} { display: none !important }` }) },
-        isSignedIn: async (frame, page) => (isNative || page.origin === home) && frame.locator(marker).exists(),
+        isSignedIn: async (frame, page) => {
+          if (!isNative && page.origin !== home) return false
+          if (await frame.locator(marker).exists()) return true
+          const hasForm = await frame.locator('input[type=password]').exists()
+          isPastForm = hadForm && !hasForm
+          hadForm ||= hasForm
+          return false
+        },
       }, { client })
       for (const page of pages.get(origin)!.values()) page.close() // New ones start with the cookies of the window.
-      return status
+      // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
+      return status === 'closed' && isPastForm ? 'authed' : status
     },
     /** Tells FKN that somebody is signed in, which asks them once whether their account may keep that for their other devices. */
     keepSession: async (origin: string) => { if (!await hasExtension()) await (await pageOf(origin).frame).flushCookies({ signedIn: true }) },

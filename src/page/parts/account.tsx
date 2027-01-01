@@ -25,7 +25,7 @@ export const getExtension = async () => {
 
 /**
  * Opens the store's sign-in and links the account of whoever comes back signed in. Nothing is awaited before the window,
- * which a browser opens for a press alone. Somebody who closed it is asked nothing more.
+ * which a browser opens for a press alone. Somebody who closed it at the form is asked nothing more.
  */
 const enter = async ({ origin, isLinked }: Account, name: string) => {
   const status = await signIn(origin)

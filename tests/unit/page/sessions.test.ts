@@ -82,6 +82,36 @@ const signingIn = (isNative: boolean, more: { marker?: string, deadEnds?: string
 }
 const FORM = 'input[type=password]'
 
+test.each([[true], [false]])('whoever closes the window after the form is gone may be in, and at the form is not (extension: %s)', async isNative => {
+  const atForm = signingIn(isNative)
+  await vi.advanceTimersByTimeAsync(0)
+  await atForm.show([FORM])
+  await atForm.leave()
+  expect(atForm.signing).toEqual({ value: 'closed' })
+
+  // A page of the store that lacks the sign Pipe looks for.
+  const past = signingIn(isNative)
+  await vi.advanceTimersByTimeAsync(0)
+  await past.show([FORM])
+  await past.show([])
+  expect(past.signing).toEqual({})
+  await past.leave()
+  expect(past.signing).toEqual({ value: 'authed' })
+
+  // Such as the page on which Cloudflare looks at its visitor, before any form.
+  const before = signingIn(isNative)
+  await vi.advanceTimersByTimeAsync(0)
+  await before.show([])
+  await before.leave()
+  expect(before.signing).toEqual({ value: 'closed' })
+
+  const back = signingIn(isNative)
+  await vi.advanceTimersByTimeAsync(0)
+  for (const shows of [[FORM], [], [FORM]]) await back.show(shows)
+  await back.leave()
+  expect(back.signing).toEqual({ value: 'closed' })
+})
+
 test('ways in that lead nowhere without the extension are hidden on each page of the window, and stay with it', async () => {
   const cloudWindow = signingIn(false, { deadEnds: '.others, .or' })
   await vi.advanceTimersByTimeAsync(0)
