@@ -1,6 +1,6 @@
 # Pipe
 
-Your games from GOG, Steam and itch.io in one place, with one page per game. Pipe runs on the
+Your games from GOG, Steam and itch.io in one place, with one page per game: [pipe.fkn.app](https://pipe.fkn.app). Pipe runs on the
 [FKN platform](https://fkn.app), which carries its requests and keeps your sign-ins, so Pipe has no server of its own.
 
 - **One entry per game.** A game that several stores have is one page with one row for each store: price, version, size, rating and files.

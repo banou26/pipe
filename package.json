@@ -5,6 +5,11 @@
   "description": "Your games from Steam, GOG and itch.io in one place, one page per game.",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://pipe.fkn.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/banou26/pipe.git"
+  },
   "main": "build/package.js",
   "files": [
     "build",
@@ -18,6 +23,7 @@
     "pipe"
   ],
   "fkn": {
+    "url": "https://pipe.fkn.app/",
     "network": [
       "*.gog-statics.com",
       "*.itch.io",
