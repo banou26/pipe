@@ -281,6 +281,8 @@ dt { color: var(--text-2); }
   .needs { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   dl > div { grid-template-columns: 100px minmax(0, 1fr); }
   .notes li { min-height: 60px; }
+  /* So that the buttons stay where they are when a price gets longer. */
+  .cost { flex-basis: 100%; }
 }
 
 @media (max-width: 359px) { .store .buttons { grid-area: auto / 1 / auto / -1; margin-top: 8px; } }

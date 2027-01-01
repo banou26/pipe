@@ -604,6 +604,27 @@ test('where a maker asks for support the price leads to the page for it, and the
   }
 })
 
+test('on a phone the buttons keep their place when a price gets longer', async ({ page }) => {
+  await openStores(page, { more: [BOATS] })
+  await withExtension(page)
+  const held = Promise.withResolvers<void>()
+  await page.route(url => url.pathname === '/own' && decodeURIComponent(url.search).endsWith('/paper-boats'), async route => { await held.promise; return route.fallback() })
+  // Wide enough for "Free" beside the buttons.
+  await page.setViewportSize({ width: 430, height: 844 })
+  await page.goto('/game/itch:tin-kestrel.paper-boats')
+  const cost = page.locator('.cost')
+  /** In their row, which itself moves down when the words above it get longer. */
+  const places = () => page.locator('.acts').evaluate(row => [...row.querySelectorAll(':scope > :not(.cost)')].map(button => {
+    const { x, y, width } = button.getBoundingClientRect()
+    return [x, y - row.getBoundingClientRect().y, width]
+  }))
+  await expect(cost).toHaveText('Free')
+  const before = await places()
+  held.resolve()
+  await expect(cost).toHaveText('Name your price at itch.io')
+  expect(await places()).toEqual(before)
+})
+
 for (const width of [768, 1440]) {
   test(`at ${width} a line of prices ends before its buttons, and buttons keep their place without one`, async ({ page }) => {
     await openStores(page, { more: [DEAR] })
