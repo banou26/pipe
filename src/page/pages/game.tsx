@@ -26,13 +26,14 @@ import { useTitle } from '../title.ts'
 type Listing = FullGame['listings'][number]
 type ShowFile = Parameters<typeof Act>[0]['showFile']
 
-const Price = ({ listing: { price, isOwned } }: { listing: Pick<Listing, 'price' | 'isOwned'> }) => {
+const Price = ({ listing: { origin, price, isOwned } }: { listing: Pick<Listing, 'origin' | 'price' | 'isOwned'> }) => {
+  const { nameOf } = usePlaces()
   if (isOwned) return <span class="price">Owned</span>
   if (!price) return null
-  const { amount, fullAmount, currency, saleEnds } = price
+  const { amount, fullAmount, currency, saleEnds, payUrl } = price
   return (
     <span class="price">
-      <b>{moneyText(amount, currency)}</b>
+      <b>{payUrl ? <Outward href={payUrl}>Name your price<span class="unseen"> at {nameOf(origin)}</span></Outward> : moneyText(amount, currency)}</b>
       {amount < fullAmount && <> <s><span class="unseen">was </span>{moneyText(fullAmount, currency)}</s> <span class="dim">{saleText(price)}</span>{saleEnds && <> <span class="dim">until {soonText(saleEnds)}</span></>}</>}
     </span>
   )

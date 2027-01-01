@@ -20,7 +20,9 @@ const priceIn = (page: Document) => {
   if (offer) return priceOf(offer.price, textOf(one('.buy_row .original_price', page)), offer.priceCurrency, offer.priceValidUntil || undefined)
   // Without an offer a game is free, or the buyer names the price, or for now it is not to be had.
   const button = textOf(one('.buy_row', page))
-  return !button || button.includes('Name your own price') ? FREE : null
+  if (button && !button.includes('Name your own price')) return null
+  // A game without files asks under another button, which leads to `/donate`. There `/purchase` is a 404.
+  return { ...FREE, payUrl: attribute(one('.buy_btn, .donate_btn', page), 'href') }
 }
 
 /** Everything the page at `address` tells. Undefined for a page of another kind, as itch.io shows for a game it has taken down. */

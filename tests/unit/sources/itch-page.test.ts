@@ -81,15 +81,19 @@ test('the page of a game tells everything about it', async () => {
 test('a game costs something, nothing, what the buyer names, or for now less or nothing', async () => {
   const saleEnds = '2027-01-05'
   expect(await table(({ listing }) => listing!.price, [
-    ['celeste'], ['our-life'], ['funkin'], ['pilot-error'], ['fear-assessment'],
+    ['celeste'], ['our-life'], ['funkin'],
+    // As a game without files has it. Its maker chooses the last word on the button.
+    ['funkin', html => html.replace(/<div class="buy_row">.*/, '<div class="donate"><a href="https://ninja-muffin24.itch.io/funkin/donate" class="button donate_btn" data-donate="true">Support This Potato</a>')],
+    ['pilot-error'], ['fear-assessment'],
     // The Canadian dollar has the sign of the American one, and the page tells them apart.
     ['pilot-error', html => html.replace('"priceCurrency":"USD"', '"priceCurrency":"CAD"')],
     // "This game is currently unavailable"
     ['rail-route'],
   ])).toStrictEqual([
     { amount: 19.99, fullAmount: 19.99, currency: 'USD' },
-    { amount: 0, fullAmount: 0, currency: 'USD' },
-    { amount: 0, fullAmount: 0, currency: 'USD' },
+    { amount: 0, fullAmount: 0, currency: 'USD', payUrl: undefined },
+    { amount: 0, fullAmount: 0, currency: 'USD', payUrl: 'https://ninja-muffin24.itch.io/funkin/purchase' },
+    { amount: 0, fullAmount: 0, currency: 'USD', payUrl: 'https://ninja-muffin24.itch.io/funkin/donate' },
     { amount: 2.99, fullAmount: 3.99, currency: 'USD', saleEnds },
     { amount: 0, fullAmount: 1, currency: 'USD', saleEnds },
     { amount: 2.99, fullAmount: 3.99, currency: 'CAD', saleEnds },

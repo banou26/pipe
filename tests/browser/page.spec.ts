@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 import { FAKE } from './ports.ts'
-import { DEAR, many, openStores } from './stores.ts'
+import { BOATS, DEAR, many, openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
@@ -581,6 +581,26 @@ test('in rows the prices stand below each other, and whole', async ({ page }) =>
     await page.setViewportSize({ width, height: 800 })
     const [one, other] = await facts.evaluateAll(facts => facts.map(fact => fact.getBoundingClientRect().left))
     expect(one).toBe(other)
+  }
+})
+
+test('where a maker asks for support the price leads to the page for it, and the file still comes at one press', async ({ page, context }) => {
+  await openStores(page, { more: [BOATS] })
+  await withExtension(page)
+  await context.route('https://tin-kestrel.itch.io/**', route => route.fulfill({ body: 'The page to pay' }))
+  await page.goto('/game/itch:tin-kestrel.paper-boats')
+  const ways = page.locator('.cost, .store').getByRole('link', { name: 'Name your price at itch.io', exact: true })
+  await expect(ways).toHaveCount(2)
+  const beside = page.waitForEvent('popup')
+  await ways.first().click()
+  await expect(await beside).toHaveURL('https://tin-kestrel.itch.io/paper-boats/purchase')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.acts').getByRole('button', { name: 'Download' }).click()])
+  expect(download.url()).toBe('https://files.test/6.zip')
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    const [words, button] = await page.locator('.store').evaluate(store => ['.price a', '.buttons button'].map(query => store.querySelector(query)!.getBoundingClientRect().toJSON()))
+    expect(words.right <= button.left || words.bottom <= button.top, `clear of the button at ${width}`).toBe(true)
   }
 })
 

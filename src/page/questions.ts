@@ -31,6 +31,7 @@ export const GAME = gql(`subscription Game($uri: String!) {
       links { name url }
       listings {
         url title version systems
+        price { payUrl }
         rating { score count }
         webPlayer { url width height }
         launcher

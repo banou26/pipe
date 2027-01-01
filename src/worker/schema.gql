@@ -89,6 +89,8 @@ type Price {
   currency: String!
   """The last day of the sale that runs now."""
   saleEnds: Date
+  """Where the buyer may pay what they like for a game that costs nothing. Only where its maker asks for that."""
+  payUrl: Url
 }
 
 type Rating {

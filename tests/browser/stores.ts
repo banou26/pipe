@@ -8,7 +8,7 @@ const saved = (name: string) => JSON.parse(fixture(`gog/${name}.json`))
 
 /** What a store asks for a game, and what it asked before a sale. */
 type Offer = [now: number, full?: number]
-type Game = { id: number, title: string, maker: string, gog?: Offer, itch?: Offer, steam?: Offer }
+type Game = { id: number, title: string, maker: string, gog?: Offer, itch?: Offer, steam?: Offer, isAsking?: boolean }
 
 export const many = (name: string, first: number, count: number, more: (index: number) => Partial<Game>): Game[] =>
   Array.from({ length: count }, (_, index) => ({ id: first + index, title: `${name} ${index + 1}`, maker: `${name} Works`, ...more(index) }))
@@ -24,6 +24,9 @@ export const GAMES: Game[] = [
 
 /** A game with long prices, on sale at two stores. Popular lists have no room left for it. */
 export const DEAR: Game = { id: 5, title: 'Dear Game', maker: 'Tin Kestrel', gog: [20_069.99, 20_139.99], itch: [10_059.99, 10_119.99] }
+
+/** A game that costs nothing, and whose page at itch.io asks for support before it gives a file. */
+export const BOATS: Game = { id: 6, title: 'Paper Boats', maker: 'Tin Kestrel', itch: [0], isAsking: true }
 
 const slugOf = ({ title }: Game) => title.toLowerCase().replaceAll(' ', '_')
 const placeOf = ({ title, maker }: Game) => `https://${maker.toLowerCase().replaceAll(' ', '-')}.itch.io/${title.toLowerCase().replaceAll(' ', '-')}`
@@ -111,6 +114,9 @@ const cells = (words: string, games: Game[]) => games.filter(({ title, itch }) =
 /** The page of a free game at itch.io, whose file for a Mac is kept elsewhere. */
 const itchPage = (game: Game) => fixture('itch/page-our-life.html').replaceAll('https://gbpatch.itch.io/our-life', placeOf(game)).replace('games/434554', `games/${game.id}`)
   .replace(/(<h1[^>]*class="game_title"[^>]*>)[^<]*/, `$1${game.title}`)
+/** The page of one that asks for support. What names its files to itch.io stands behind the button alone. */
+const askingPage = (game: Game) => itchPage(game).replaceAll(/data-upload_id="\d+"/g, '')
+  .replace('<div class="uploads">', `<div class="buy_row"><a class="button buy_btn" href="${placeOf(game)}/purchase">Download Now</a> Name your own price</div>$&`)
 const itchFile = (game: Game, id: string) => id === '5829966' ? { url: `https://drive.test/${game.id}`, external: true } : { url: `https://files.test/${game.id}.zip`, external: false }
 
 const owned = (ids: readonly number[], games: Game[]) => ({
@@ -136,6 +142,8 @@ export const answerOf = (address: string, { library = [], more = [] }: Stock = {
   if (hostname.endsWith('.itch.io')) {
     const game = games.find(game => game.itch && `https://${place}/`.startsWith(`${placeOf(game)}/`))
     const [, file] = /\/file\/(\d+)$/.exec(pathname) ?? []
+    if (game?.isAsking && pathname.endsWith('/download_url')) return { url: `${placeOf(game)}/download/key` }
+    if (game?.isAsking && `https://${place}` === placeOf(game)) return askingPage(game)
     if (!game || !pathname.endsWith('/data.json')) return game && !game.itch![0] ? file ? itchFile(game, file) : itchPage(game) : undefined
     return { id: game.id, title: game.title, links: { self: placeOf(game) }, tags: [], authors: [{ name: game.maker, url: new URL(placeOf(game)).origin }], cover_image: `https://img.itch.zone/${game.id}/315x250/a.png`, price: game.itch![0] ? `$${game.itch![0]}` : undefined, ...game.itch![1] && { original_price: `$${game.itch![1]}`, sale: { end_date: '2027-01-05 18:00:00' } } }
   }
