@@ -40,7 +40,7 @@ export const JoinDialog = ({ game, onClose }: { game: Pick<Card, 'uri' | 'title'
       <form class="search" role="search" onSubmit={event => { event.preventDefault(); setSearch(text.trim()) }}>
         <label>
           <Icon name="search" size={18} />
-          {/* In a field of the type `search` Escape would empty it and leave the window open. Safari takes a selection back that is made at once. Chrome's `select` takes the keyboard too, from whatever has it a frame later. */}
+          {/* In a field of the type `search` Escape would empty it and leave the window open. Safari takes a selection back that is made at once, and `select` takes the keyboard, from whatever has it a frame later. */}
           <input role="searchbox" enterkeyhint="search" aria-label="Search" autofocus value={text} onFocus={({ currentTarget }) => requestAnimationFrame(() => { if (document.activeElement === currentTarget) currentTarget.select() })} onInput={({ currentTarget }) => setText(currentTarget.value)} />
         </label>
       </form>

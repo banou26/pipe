@@ -15,6 +15,8 @@ const INIT = /^https:\/\/external-accounts\.gog\.com\/login\/providers\/google\/
 /** What there is to press, beside the button that closes the dialog. */
 const choices = (page: Page) => page.getByRole('dialog').locator('button:not([aria-label]), a')
 const owned = (page: Page) => page.locator('main').getByRole('link')
+/** The words in the dialog that have no room. */
+const cutOff = (page: Page) => page.getByRole('dialog').locator('h2, h3, button, a').evaluateAll(parts => parts.filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth).map(({ textContent }) => textContent))
 /** Three minutes pass for the worker, which asks GOG. */
 const wait3Minutes = (page: Page) => Promise.all(page.workers().map(worker => worker.evaluate(() => {
   const now = Date.now.bind(Date)
@@ -111,6 +113,9 @@ test('somebody whose other account GOG does not know is led to where GOG links i
   await expect(unknown).toBeVisible({ timeout: 15_000 })
   await expect(choices(page)).toHaveText(['Connect Steam at GOG', ...WAYS, 'Email and password'])
   await expect(unknown.getByRole('link')).toHaveAttribute('href', 'https://www.gog.com/account/settings/security')
+  // The longest title, on the smallest phone.
+  await page.setViewportSize({ width: 320, height: 568 })
+  expect(await cutOff(page)).toEqual([])
   expect(state).toMatchObject({ cards: [], kept: [], asked: [] })
 
   // It waits for them as long as they are at GOG, and then the same way leads in.
@@ -246,6 +251,22 @@ test('a captcha that fails while somebody is elsewhere in Pipe is told there', a
   await expect(page.getByRole('dialog', { name: "itch.io's captcha failed" })).toBeVisible()
 })
 
+test('a captcha that fails at one store ends no waiting for another', async ({ page, context }) => {
+  await lookFaster(page)
+  const { state, connect, dialog } = await begin(page, context)
+  const window = context.waitForEvent('page')
+  await page.getByRole('button', { name: 'Connect itch.io' }).click()
+  const form = () => window.then(window => window.frames().find(frame => frame.url().startsWith('https://itch.io/login')))
+  await expect.poll(async () => Boolean(await form())).toBe(true)
+  await connect.click()
+  await choices(page).getByText('Google').click()
+  await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
+  state.captcha = 'asks'
+  await (await form())!.evaluate(() => location.reload())
+  await expect(page.getByText("itch.io's captcha failed")).toBeVisible()
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for Google')
+})
+
 test('a captcha that passed stands in nobody\'s way', async ({ page, context }) => {
   await lookFaster(page)
   const { state } = await begin(page, context)
@@ -327,16 +348,15 @@ test.describe('on a phone', () => {
 
   test('the ways around a captcha are those that need no extension, and the words of all have room', async ({ page, context }) => {
     const { state, connect, dialog } = await begin(page, context)
-    const cutOff = () => page.getByRole('dialog').locator('h2, h3, button, a').evaluateAll(parts => parts.filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth).map(({ textContent }) => textContent))
     await connect.click()
     await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
-    expect(await cutOff()).toEqual([])
+    expect(await cutOff(page)).toEqual([])
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     state.captcha = 'failed'
     await connectGog(page)
     await expect(page.getByRole('dialog', { name: "GOG's captcha failed" })).toBeVisible()
     await expect(choices(page)).toHaveText(WAYS)
-    expect(await cutOff()).toEqual([])
+    expect(await cutOff(page)).toEqual([])
   })
 })
