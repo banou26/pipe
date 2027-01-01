@@ -79,7 +79,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       const { url, method, headers, body } = new Request(input, init)
       page = pageOf(origin, new URL(url).origin)
       const { status, isCheck, type, text } = await (await page.frame).evaluate(inPage, { url, method, headers: [...headers], body: body ? await new Response(body).text() : undefined })
-      // The store lets nobody in from FKN's address before a look at them, and only a person's own connection is spared that.
+      // The store wants to look at its visitor on a page of its own. Pipe stops there, and with the extension the person goes on in their own browser.
       if (isCheck) throw refusal('NeedsExtension')
       return new Response(text, { status, headers: { 'content-type': type } })
     } catch (error) {
@@ -112,7 +112,10 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
     },
     /** Tells FKN that somebody is signed in, which asks them once whether their account may keep that for their other devices. */
     keepSession: async (origin: string) => { if (!await hasExtension()) await (await pageOf(origin).frame).flushCookies({ signedIn: true }) },
-    /** On this device, and never out of the browser's own session. Rejects when somebody is still signed in. */
-    signOut: (origin: string) => Promise.race([clearThirdPartyCookies({ client, domains: [new URL(homeOf(origin)).hostname], cookies: 'synced', throwOnError: true }), tooLate()]),
+    /**
+     * On this device, with the sites that one signs in through, and never out of the browser's own session. Rejects when
+     * somebody is still signed in.
+     */
+    signOut: (origin: string) => Promise.race([clearThirdPartyCookies({ client, domains: places[origin]!.domains, cookies: 'synced', throwOnError: true }), tooLate()]),
   }
 }

@@ -6,7 +6,7 @@ const NO = Error('Not now')
 const LATER_NO = Error('The user did not grant this')
 const { extension, cloud } = vi.hoisted(() => ({
   extension: { isExtensionExposed: vi.fn<() => boolean>(), fetch: vi.fn<() => Promise<Response>>(), attachFrame: vi.fn<(options: object) => Promise<object>>() },
-  cloud: { attachFrame: vi.fn<(options: { cookies: string, blank?: object }) => Promise<object>>() },
+  cloud: { attachFrame: vi.fn<(options: { cookies: string, domains: string[], blank?: object }) => Promise<object>>() },
 }))
 vi.mock('@fkn/lib/cloud/frame', () => cloud)
 vi.mock('@fkn/lib/cloud/fetch', () => ({ fetch: undefined }))
@@ -101,6 +101,15 @@ test('the window of a sign-in, the hidden page and a sign-out use the same cooki
     await vi.advanceTimersByTimeAsync(10_000)
     expect(cloud.attachFrame.mock.calls.map(([{ cookies }]) => cookies)).toEqual(['synced'])
   }
+})
+
+test('a sign-out clears every site that the window of the sign-in reaches, and not the store alone', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  const clearCookies = vi.fn(async () => {})
+  cloud.attachFrame.mockReset().mockResolvedValue({ clearCookies })
+  await open().signOut('store')
+  expect(cloud.attachFrame.mock.calls).toMatchObject([[{ cookies: 'synced', domains: ['store.test', 'login.test'] }]])
+  expect(clearCookies.mock.calls).toEqual([[]])
 })
 
 test('after a sign-in a new hidden page asks, since an older one has not the cookies of the window', async () => {
