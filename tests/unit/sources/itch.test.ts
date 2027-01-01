@@ -282,7 +282,7 @@ test('a file that itch.io holds back gives no address', async () => {
   await expect(itch.download!('itch:gbpatch.our-life/5829933', '5829933', without.context)).rejects.toMatchObject({ name: 'NeedsExtension' })
 })
 
-// Nobody has seen the answers of an account yet: these are written after what other programs read of them.
+// Written after what other programs read of them. The one real account so far, on January 1, 2027, had no purchases.
 const cell = (game: string, id: number, title: string) =>
   `<div class="game_cell" data-game_id="${id}"><a class="title game_link" href="https://${game}/download/key">${title}</a></div>`
 const PURCHASES = 'account itch.io/my-purchases'

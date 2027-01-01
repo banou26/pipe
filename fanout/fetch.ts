@@ -22,7 +22,7 @@ const urlOf = (input: RequestInfo | URL) => {
   }
 }
 
-/** The same question under an address of its own: FKN's relay gives an error it has seen again for a minute. */
+/** The same question with a parameter of its own, since FKN's relay repeats an error for a minute. */
 const anew = (input: RequestInfo | URL): RequestInfo | URL => {
   const url = urlOf(input)
   url?.searchParams.set('_', crypto.randomUUID())

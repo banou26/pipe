@@ -6,7 +6,7 @@ import { gog } from '../../../src/sources/gog/index.ts'
 import { checked, fakeContext, spoiled, taken } from './context.ts'
 import { saved } from './gog-context.ts'
 
-// The answers to somebody signed in are written by hand, after what other programs read there: nobody has looked at them yet.
+// The answers to somebody signed in are written by hand. Real libraries were read with this code on January 1, 2027.
 
 const WHO = 'www.gog.com/userData.json'
 const LIST = 'www.gog.com/account/getFilteredProducts'

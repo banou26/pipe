@@ -59,7 +59,7 @@ export const download = async (file: string, part: string, { ownFetch }: SourceC
   }
   let id = file.split('/')[1]
   if (id?.startsWith('n')) {
-    // Where the buyer names the price, the ids stand only on a page whose address lives for 10 seconds.
+    // itch.io first asks a buyer who names the price. This is its way on for somebody who pays nothing, to a page whose address lives for 10 seconds.
     const { url } = await ask('download_url')
     // There is none for a game that costs something. Whoever bought it finds the files on its page.
     if (!url) return { url: addressOf(file)!, isPage: true }

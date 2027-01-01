@@ -30,18 +30,19 @@ export const Privacy = () => {
 
       <h2>Who is asked</h2>
       <p>
-        FKN asks the stores about the games you look at, search, own or follow, and for prices in the country of your time zone,
-        as <Outward href="https://fkn.app/privacy">its privacy policy</Outward> says. FKN's servers see your IP address, and so does
-        Cloudflare, which serves Pipe and FKN and keeps logs of its own. In FKN Desktop these questions can leave from your own connection.
+        FKN asks GOG and Steam about the games you look at, search, own or follow, and for prices in the country of your time zone,
+        as <Outward href="https://fkn.app/privacy">its privacy policy</Outward> says. Without its extension your sign-ins and your library
+        go through FKN too. FKN's servers see your IP address, and so does Cloudflare, which serves Pipe and FKN and keeps logs of its own. In
+        FKN Desktop these questions can leave from your own connection.
       </p>
       <p>
-        Your own browser asks these sites for lists, pictures, films, downloads and games that play here, and with FKN's extension also for
-        searches, game pages and your library. They see your IP address:
+        Your own browser asks these sites for lists, pictures, films, downloads, games that play here, and the games of itch.io that you look
+        at or follow. With FKN's extension it also asks them for searches, game pages and your library. They see your IP address:
       </p>
       <ul>
         {Object.entries(HOSTS).map(([owner, { own, inside = [] }]) => <li key={owner}><b>{owner}</b> <span>{[...own, ...inside].join(', ')}</span></li>)}
       </ul>
-      <p>A game that plays here, and a file that its maker keeps elsewhere, can reach other sites of its maker's choice.</p>
+      <p>A store's sign-in page, a game that plays here and a file that its maker keeps elsewhere can reach other sites too.</p>
 
       <h2>Questions</h2>
       <p>

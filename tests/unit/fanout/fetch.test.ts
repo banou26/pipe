@@ -27,7 +27,7 @@ test('so is an answer that says "not now" with status 200, and only what comes a
   expect(waited).toEqual([1_000])
 })
 
-test('each further try has an address of its own, and nothing else changes', async () => {
+test('each further try has a parameter of its own, and nothing else changes', async () => {
   const { wait } = waits()
   const asked: Request[] = []
   const fetch = (input: RequestInfo | URL, init?: RequestInit) => {

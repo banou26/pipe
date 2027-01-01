@@ -8,7 +8,7 @@ import { steam } from '../../../src/sources/steam/index.ts'
 import { checked, taken } from './context.ts'
 import { CARD, entry, ITEMS, JAPAN, questionOf, REFUSED, setup, STOPS, TAGS } from './steam-context.ts'
 
-// The answers to somebody signed in are written by hand, after what other programs read there: nobody has looked at them yet.
+// The answers to somebody signed in are written by hand. Real libraries were read with this code on January 1, 2027.
 
 const DETAILS = 'store.steampowered.com/api/appuserdetails/'
 const OWNED = 'store.steampowered.com/dynamicstore/userdata/'
