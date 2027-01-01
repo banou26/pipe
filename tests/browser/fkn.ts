@@ -28,8 +28,8 @@ const CAPTCHAS: Record<string, (isFailed: boolean) => string> = {
   'itch.io': () => `<h1>itch.io</h1><div>${TOKEN}</div>`,
 }
 
-/** GOG's sign-in with an account of another site. It is over once it has a token, which leads home for whoever has an account. */
-type Process = { provider: string, token?: string, hasAccount?: boolean }
+/** GOG's sign-in with an account of another site. It is over once it has a token, which leads home for whoever has an account. GOG forgets it after three minutes. */
+type Process = { provider: string, token?: string, hasAccount?: boolean, isForgotten?: boolean }
 
 export type Card = { isWindow: boolean, hosts: string[] }
 type Answer = Parameters<Route['fulfill']>[0]
@@ -95,7 +95,7 @@ export const openFkn = async (context: BrowserContext) => {
     const last = path.split('/').at(-1)!
     if (method === 'GET') {
       const process = state.processes[Number(last) - 1]
-      return process ? { json: process.token ? { status: 'finished', login_token: process.token } : { status: 'in_progress' } } : { status: 404, json: {} }
+      return process && !process.isForgotten ? { json: process.token ? { status: 'finished', login_token: process.token } : { status: 'in_progress' } } : { status: 404, json: {} }
     }
     const id = state.processes.push({ provider: last })
     return { json: { process_id: String(id), process_init_url: `https://external-accounts.gog.com/login/providers/${last}/init?redirect_uri=https://login.gog.com/login_process/${id}/back` } }

@@ -80,10 +80,9 @@ test('a sign-in that GOG has forgotten is over', async () => {
   const { context, asked } = openRelay()
   const steps = gog.signInWith!('Google', { ...context, fetch: (input, init) => context.fetch(init?.method === 'POST' ? input : (input as string).replace('/1?', '/9?'), init) })[Symbol.asyncIterator]()
   await next(steps)
-  const last = steps.next()
-  void last.catch(() => {})
-  await vi.advanceTimersByTimeAsync(2_000)
-  await expect(last).rejects.toThrow('login.gog.com answered 404')
+  // Nobody can go through it any more, which is no failure of GOG.
+  expect(await next(steps, 2_000)).toEqual({ done: false, value: {} })
+  expect(await next(steps)).toEqual({ done: true, value: undefined })
   await vi.advanceTimersByTimeAsync(10_000)
   expect(asked).toHaveLength(2)
 })

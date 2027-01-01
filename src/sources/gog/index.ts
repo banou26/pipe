@@ -7,7 +7,10 @@ import { game } from './product.ts'
 import { signInWith } from './sign-in.ts'
 
 export const gog: Source = {
-  origin: { id: 'gog', name: 'GOG', url: 'https://www.gog.com', isStore: true, providers: ['Google', 'Steam', 'Discord', 'Xbox'] },
+  origin: {
+    id: 'gog', name: 'GOG', url: 'https://www.gog.com', isStore: true,
+    providers: ['Google', 'Steam', 'Discord', 'Xbox'], providersUrl: 'https://www.gog.com/account/settings/security',
+  },
   asksFor: gameIds,
   game,
   gamePage,

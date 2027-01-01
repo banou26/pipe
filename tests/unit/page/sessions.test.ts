@@ -284,7 +284,7 @@ test('an address that the store made signs in without a window, on the cookies o
   expect(did).toEqual(gone)
   // The store goes on by a script, and what it gives there has to reach the jar before the page goes.
   at('https://login.test')
-  await vi.advanceTimersByTimeAsync(5_000)
+  await vi.advanceTimersByTimeAsync(4_900)
   expect([did, signing]).toEqual([gone, {}])
   at(STORE)
   await vi.advanceTimersByTimeAsync(0)
@@ -292,13 +292,15 @@ test('an address that the store made signs in without a window, on the cookies o
   expect(signing).toEqual({ value: 'authed' })
 })
 
-test('a store that leads nobody home is waited for ten seconds, and one that does not come has failed', async () => {
+test('a store that leads nobody home knows no account for them, and one that does not come has failed', async () => {
   const nobody = signingInAt()
-  await vi.advanceTimersByTimeAsync(9_900)
+  nobody.at('https://login.test')
+  await vi.advanceTimersByTimeAsync(4_900)
   expect(nobody.signing).toEqual({})
   await vi.advanceTimersByTimeAsync(100)
-  expect(nobody.signing).toEqual({ value: 'authed' })
-  expect(nobody.did.at(-1)).toBe('removed')
+  expect(nobody.signing).toEqual({ value: 'unknown' })
+  // Nothing of it is kept for their other devices.
+  expect(nobody.did.slice(-2)).toEqual(['commit https://login.test/in?token=1', 'removed'])
 
   const down = signingInAt({ goto: async () => { throw Error('the site did not answer') } })
   await vi.advanceTimersByTimeAsync(0)

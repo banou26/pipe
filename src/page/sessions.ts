@@ -23,7 +23,7 @@ const STOPPED_AFTER = 10
 const GIVEN_UP_AFTER = 20
 
 /** How long a sign-in may take to come back to the store by scripts of its pages. */
-const HOMECOMING = 10_000
+const HOMECOMING = 5_000
 
 /** Without an end to the wait, a store whose hidden page never comes would be looked at for ever. */
 const tooLate = () => new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('FKN did not answer')), 30_000) })
@@ -154,7 +154,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
     },
     /**
      * Signs in without a window and without a card, at an address that the store made for this person. Its sign-in page comes
-     * first, and tells the store where to go on.
+     * first, and tells the store where to go on. `unknown` where the store leads nobody home, so it has no account for them.
      */
     signInAt: async (origin: string, address: string) => {
       const { signInUrl, domains } = places[origin]!
@@ -162,10 +162,10 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       try {
         const frame = await Promise.race([attachCloudFrame({ iframe, cookies: 'synced', domains }), tooLate()])
         await frame.goto(signInUrl, { waitUntil: 'commit' })
-        const isHome = new Promise<void>(resolve => { frame.on('document', page => { if (page.origin === homeOf(origin)) resolve() }) })
+        const isHome = new Promise<boolean>(resolve => { frame.on('document', page => { if (page.origin === homeOf(origin)) resolve(true) }) })
         // Behind it stands a whole shop, and nobody sees it load.
         await frame.goto(address, { waitUntil: 'commit' })
-        await Promise.race([isHome, new Promise(resolve => { setTimeout(resolve, HOMECOMING) })])
+        if (!await Promise.race([isHome, new Promise(resolve => { setTimeout(resolve, HOMECOMING) })])) return 'unknown'
         await frame.flushCookies()
         return 'authed'
       } catch {

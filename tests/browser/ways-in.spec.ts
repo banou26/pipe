@@ -94,7 +94,7 @@ test('where GOG answers too late for the press, a link leads to it', async ({ pa
   await expect(page.locator('html')).not.toHaveAttribute('data-pressed')
 })
 
-test('somebody whose other account GOG does not know is told', async ({ page, context }) => {
+test('somebody whose other account GOG does not know is led to where GOG links it, without a card', async ({ page, context }) => {
   const { state, connect, dialog } = await begin(page, context)
   await connect.click()
   await choices(page).getByText('Steam').click()
@@ -102,19 +102,39 @@ test('somebody whose other account GOG does not know is told', async ({ page, co
   Object.assign(state.processes[0]!, { token: 'nobody' })
   await expect(dialog).toHaveCount(0)
   await expect(connect).toBeDisabled()
-  await expect(page.getByRole('status')).toHaveText('No GOG account with Steam', { timeout: 15_000 })
-  await expect(connect).toBeEnabled()
-  expect(state.kept).toEqual([])
+  const unknown = page.getByRole('dialog', { name: 'No GOG account with Steam' })
+  await expect(unknown).toBeVisible({ timeout: 10_000 })
+  await expect(choices(page)).toHaveText(['Connect Steam at GOG', ...WAYS, 'Email and password'])
+  await expect(unknown.getByRole('link')).toHaveAttribute('href', 'https://www.gog.com/account/settings/security')
+  expect(state).toMatchObject({ cards: [], kept: [], asked: [] })
+
+  // It waits for them as long as they are at GOG, and then the same way leads in.
+  await choices(page).getByText('Steam', { exact: true }).click()
+  await expect.poll(() => state.processAsks).toContain('GET /login_process/2')
+  Object.assign(state.processes[1]!, { token: 'ana', hasAccount: true })
+  await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/], { timeout: 12_000 })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('a sign-in that GOG does not begin is told', async ({ page, context }) => {
-  const { connect, dialog } = await begin(page, context)
-  await context.route('https://fkn.app/relay', route => route.request().postDataJSON().method === 'POST' ? route.fulfill({ status: 500, json: {} }) : route.fallback())
+test('a sign-in that GOG does not begin, or waits for no longer, is told where it can begin anew', async ({ page, context }) => {
+  const { state, connect, dialog } = await begin(page, context)
+  let isDown = true
+  await context.route('https://fkn.app/relay', route => isDown && route.request().postDataJSON().method === 'POST' ? route.fulfill({ status: 500, json: {} }) : route.fallback())
   await connect.click()
   await choices(page).getByText('Xbox').click()
-  await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText('No answer from GOG')
-  await expect(connect).toBeEnabled()
+  await expect(page.getByRole('dialog', { name: 'No answer from GOG' })).toBeVisible()
+  await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+
+  isDown = false
+  await choices(page).getByText('Xbox').click()
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+  await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
+  state.processes[0]!.isForgotten = true
+  await expect(page.getByRole('dialog', { name: 'GOG stopped waiting' })).toBeVisible()
+  await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+  await choices(page).getByText('Xbox').click()
+  await expect.poll(() => state.processAsks.at(-1)).toBe('GET /login_process/2')
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
 })
 
 test("when GOG's captcha fails its window closes, and the ways around it stand in Pipe", async ({ page, context }) => {

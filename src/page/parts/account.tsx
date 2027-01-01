@@ -1,5 +1,5 @@
 import type { AccountsSubscription, AnswerState } from '../../generated/graphql.ts'
-import type { SigningIn } from './sign-in-dialog.tsx'
+import type { Problem, SigningIn } from './sign-in-dialog.tsx'
 
 import { useState } from 'preact/hooks'
 
@@ -29,12 +29,9 @@ export const getExtension = async () => {
  * Links the account of whoever is signed in there, once `signingIn` is over where that is still to come. Somebody who closed
  * its window at the form is asked nothing more.
  */
-const enter = async ({ origin, isLinked }: Account, name: string, signingIn?: SigningIn, provider?: string) => {
+const enter = async ({ origin, isLinked }: Account, signingIn?: SigningIn) => {
   const status = signingIn ? await signingIn : 'authed'
-  if (status === 'blocked') say('Your browser blocked the window')
-  if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
   const found = status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
-  if (provider && found?.state === 'SIGNED_OUT') say(`No ${name} account with ${provider}`)
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
   if (!isLinked && !found?.isLinked && !isExtensionHere()) await signOut(origin).catch(() => {})
   return { status, found }
@@ -45,7 +42,7 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
   const { nameOf, providersOf } = usePlaces()
   const name = nameOf(origin)
   const [isBusy, setBusy] = useState(false)
-  const [dialog, setDialog] = useState<'ways' | 'stopped'>()
+  const [dialog, setDialog] = useState<{ problem?: Problem }>()
   const hasOtherWays = providersOf(origin).length > 0
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
   /** Somebody is signed in there, so asking again takes no window. */
@@ -54,11 +51,15 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
     setBusy(true)
     const at = Date.now()
     try {
-      const { status, found } = await enter(account, name, signingIn, provider)
-      if (status === 'stopped') {
-        if (hasOtherWays || canAddExtension()) setDialog('stopped')
-        else say(`${name}'s captcha failed`)
-      }
+      const { status, found } = await enter(account, signingIn)
+      const problem: Problem | undefined = status === 'stopped' ? { title: `${name}'s captcha failed`, isCaptcha: true }
+        : status === 'failed' || status === 'unsupported' ? { title: `No answer from ${name}` }
+          : provider && (status === 'unknown' || found?.state === 'SIGNED_OUT') ? { title: `No ${name} account with ${provider}`, provider }
+            : undefined
+      if (status === 'blocked') say('Your browser blocked the window')
+      // Whoever goes by a tab of their own may still be there, where they would miss a line that is soon gone.
+      if (problem && (provider || (problem.isCaptcha && (hasOtherWays || canAddExtension())))) setDialog({ problem })
+      else if (problem) say(problem.title)
       // For ten seconds after a no FKN gives it again by itself, faster than anybody reads the question.
       if (state === 'NOT_ALLOWED' && found?.state === state && Date.now() - at < 1_000) say('Try again in a few seconds')
     } finally { setBusy(false) }
@@ -66,7 +67,7 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
   const press = () => {
     if (needsExtension) void getExtension()
     else if (isIn) void connect()
-    else if (hasOtherWays && !isExtensionHere()) setDialog('ways')
+    else if (hasOtherWays && !isExtensionHere()) setDialog({})
     // Nothing is awaited before the window, which a browser opens for a press alone.
     else void connect(signIn(origin))
   }
@@ -77,7 +78,7 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
         {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
       </button>
       {dialog && (
-        <SignInDialog origin={origin} isStopped={dialog === 'stopped'} onClose={() => setDialog(undefined)} onExtension={() => void getExtension()}
+        <SignInDialog origin={origin} problem={dialog.problem} onClose={() => setDialog(undefined)} onExtension={() => void getExtension()}
           onSignIn={(signingIn, provider) => void connect(signingIn, provider)} />
       )}
     </>

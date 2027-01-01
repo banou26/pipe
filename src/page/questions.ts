@@ -8,7 +8,7 @@ export const CARD = gql(`fragment Card on Game {
   listings { uri origin isOwned price { amount fullAmount currency saleEnds } webPlayer { url } }
 }`)
 
-export const PLACES = gql(`query Places { origins { id name url isStore providers } genres { id name } }`)
+export const PLACES = gql(`query Places { origins { id name url isStore providers providersUrl } genres { id name } }`)
 
 export const GAME_PAGE = gql(`subscription GamePage($input: GamePageInput!) {
   gamePage(input: $input) { games { ...Card } hasMore sources { origin state } }
