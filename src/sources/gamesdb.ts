@@ -52,8 +52,10 @@ const steamRelease = ({ game }: Release) => game.releases.find(({ platform_id, e
 /** The game that has this number at Steam, undefined for a tool, an add-on or the test server of a game. */
 export const askSteamGame = async (number: string, context: SourceContext) => {
   const release = await askRelease('steam', number, context)
-  if (release?.type !== 'game' || steamRelease(release)?.external_id !== number) return undefined
+  if (release?.type !== 'game') return undefined
   const { title, first_release_date, game } = release
+  // An edition that stood beside the plain game, such as "Pirates of Black Cove Gold", has a number of its own.
+  if (steamRelease(release)?.external_id !== number && !/\b(edition|gold)\W*$/i.test(title['*'])) return undefined
   // Some test servers have an entry of their own, such as "Just Survive Test Server". "Test Drive Unlimited 2" is a game.
   if (/\b(beta|demo|playtest|server|test)\W*$/i.test(title['*'])) return undefined
   return {

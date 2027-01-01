@@ -130,7 +130,7 @@ test('a game that left the store has its name and picture from GOG, and is owned
     developers: ['High Moon Studios'],
     publishers: ['Activision'],
     covers: [{ url: `${cover}_product_tile_180x240_2x.webp`, width: 360, height: 480, preview: `${cover}_product_tile_117h_2x.webp` }],
-    listing: { url: 'https://store.steampowered.com/app/224060', launcher: 'steam://run/224060', isOwned: true },
+    listing: { url: 'https://steamcommunity.com/app/224060', launcher: 'steam://run/224060', isOwned: true },
   }])
 })
 
@@ -152,12 +152,20 @@ test.for<[string, number, Answer]>([
   ['the test branch of a game', 700580, savedAtGog('gamesdb-rust-staging-from-steam')],
   ['a test server with an entry of its own', 224060, deadpool({ title: { '*': 'Just Survive Test Server' } })],
   ['a beta with an entry of its own', 224060, deadpool({ title: { '*': 'Deadpool (Beta)' } })],
+  ['a demo with an entry of its own', 224060, deadpool({ title: { '*': 'Deadpool Demo' } })],
+  ['a playtest with an entry of its own', 224060, deadpool({ title: { '*': 'Deadpool Playtest' } })],
   ['an add-on', 224060, deadpool({ type: 'dlc' })],
   ['a tool', 224060, deadpool({ type: 'spam' })],
   ['a game without a name', 224060, deadpool({ title: { '*': ' ' } })],
   ['what the database does not know', 224060, 404],
 ])('%s is no game', async ([, number, answer]) => {
   expect(await unnamed(number, answer)).toEqual({ uri: `steam:${number}`, title: '' })
+})
+
+test('an edition that stood beside the plain game is one too', async () => {
+  const plain = savedAtGog('gamesdb-rust-staging-from-steam')
+  expect(await unnamed(700580, { ...plain, title: { '*': 'Rust Gold' } })).toMatchObject({ title: 'Rust Gold' })
+  expect(await unnamed(700580, { ...plain, title: { '*': 'Rust: Deluxe Edition' } })).toMatchObject({ title: 'Rust: Deluxe Edition' })
 })
 
 test('a game can have such a word in its name, and a question that fails says nothing of it', async () => {
