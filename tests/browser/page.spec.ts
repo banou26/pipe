@@ -178,6 +178,21 @@ test('the keyboard comes back to where it was after a menu and a window', async 
   await expect(more(page)).toBeFocused()
 })
 
+test('whoever leaves the field of a window at once keeps the keyboard where they went', async ({ page }) => {
+  await openStores(page)
+  await page.goto('/game/gog:2')
+  await more(page).click()
+  await page.getByRole('button', { name: 'Join with' }).click()
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  await cancel.evaluate(async cancel => {
+    cancel.focus()
+    document.querySelector<HTMLElement>('dialog input')!.focus()
+    cancel.focus()
+    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame)
+  })
+  await expect(cancel).toBeFocused()
+})
+
 test('a menu opens upwards where the window ends', async ({ page }) => {
   await openStores(page)
   await page.goto('/game/gog:2')
