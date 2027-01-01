@@ -10,9 +10,14 @@ const ASKED_EVERY = 2_000
 /** After three minutes GOG has forgotten a sign-in. */
 const KEPT_FOR = 180_000
 
+/** While the person is at the other site their browser may put Pipe to sleep, and then a request can end without a word. */
+const ANSWERED_WITHIN = 15_000
+
 /** FKN's relay gives one answer to all who ask the same, and with it one person's sign-in to another. So no two requests are the same. */
-const ask = async <Answer>(path: string, context: SourceContext, method = 'GET') =>
-  (await askJson<Answer>(`${LOGIN}/login_process/${path}?_=${crypto.randomUUID()}`, { ...context, fetch: address => context.fetch(address, { method, cache: 'no-store' }) }))!
+const ask = async <Answer>(path: string, context: SourceContext, method = 'GET') => (await Promise.race([
+  askJson<Answer>(`${LOGIN}/login_process/${path}?_=${crypto.randomUUID()}`, { ...context, fetch: address => context.fetch(address, { method, cache: 'no-store' }) }),
+  new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('GOG did not answer')), ANSWERED_WITHIN) }),
+]))!
 
 export async function* signInWith(provider: string, context: SourceContext): AsyncGenerator<SignInProcess> {
   const { process_id: id, process_init_url: url } = await ask<{ process_id: string, process_init_url: string }>(provider.toLowerCase(), context, 'POST')

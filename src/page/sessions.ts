@@ -84,7 +84,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
     return page
   }
   const pageOf = (origin: string, site = homeOf(origin)) => pages.get(origin)!.get(site) ?? openPage(origin, site)
-  /** After a sign-in, so that new ones start with its cookies. */
+  /** After a sign-in, so that new ones start with its cookies. Any other time the card of one may be up, which goes with it. */
   const closePages = (origin: string) => { for (const page of pages.get(origin)!.values()) page.close() }
   const homeOf = (origin: string) => new URL(places[origin]!.url).origin
 
@@ -147,10 +147,12 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
           return false
         },
       }, { client, signal: givingUp.signal })
-      closePages(origin)
-      if (status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER)) return 'stopped'
       // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
-      return status === 'closed' && isPastForm ? 'authed' : status
+      if (status === 'authed' || (status === 'closed' && isPastForm)) {
+        closePages(origin)
+        return 'authed'
+      }
+      return status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER) ? 'stopped' : status
     },
     /**
      * Signs in without a window and without a card, at an address that the store made for this person. Its sign-in page comes
@@ -167,12 +169,12 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
         await frame.goto(address, { waitUntil: 'commit' })
         if (!await Promise.race([isHome, new Promise(resolve => { setTimeout(resolve, HOMECOMING) })])) return 'unknown'
         await frame.flushCookies()
+        closePages(origin)
         return 'authed'
       } catch {
         return 'failed'
       } finally {
         iframe.remove()
-        closePages(origin)
       }
     },
     /** Tells FKN that somebody is signed in, which asks them once whether their account may keep that for their other devices. */

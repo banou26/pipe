@@ -1,3 +1,4 @@
+import { parseKept } from '../worker/choices.ts'
 import { keep, recall } from './kept.ts'
 import { say } from './parts/toast.tsx'
 
@@ -5,6 +6,9 @@ const KEY = 'pipe.choices'
 
 /** The person's choices on this device, as the worker writes them. */
 export const readChoices = () => recall(KEY) ?? ''
+
+/** Whether the store is connected, as said last in any tab. */
+export const isConnected = (origin: string) => parseKept(readChoices())[`link ${origin}`]?.on === true
 
 export const keepChoices = async (text: string) => { if (!keep(KEY, text)) say('Your browser did not save this') }
 

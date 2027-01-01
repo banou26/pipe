@@ -4,6 +4,7 @@ import type { Problem, SigningIn } from './sign-in-dialog.tsx'
 import { useState } from 'preact/hooks'
 
 import { signIn, signOut } from '../../worker.ts'
+import { isConnected } from '../choices.ts'
 import { canAddExtension, canGetDesktop } from '../extension.ts'
 import { addExtension, isExtensionHere } from '../fkn.ts'
 import { ask, askAgain, useLive } from '../live.ts'
@@ -20,27 +21,37 @@ export const useAccounts = () => useLive(ACCOUNTS, {}).data?.accounts ?? []
 
 /** Shows FKN's card for its extension, and asks every store again once it is there. */
 export const getExtension = async () => {
+  // The card stands under an open window of Pipe, where nobody reaches it.
+  document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
   const isAdded = await addExtension('Search itch.io and show the games you own')
   if (isAdded) askAgain()
   return isAdded
 }
 
-/** The newest sign-in of each store. Whoever left a window open and came in another way is not signed out by closing it. */
+/** The newest sign-in of each store. Nobody is told how an older one ends, such as a window they left open. */
 const newest = new Map<string, object>()
+/** Those that are not over yet. All of a store share its cookies. */
+const underWay = new Set<{ origin: string }>()
 
 /**
  * Links the account of whoever is signed in there, once `signingIn` is over where that is still to come. Somebody who closed
- * its window at the form is asked nothing more.
+ * its window at the form is asked nothing more. `onCard` comes before FKN's card does.
  */
-const enter = async ({ origin, isLinked }: Account, signingIn?: SigningIn) => {
-  const turn = {}
+const enter = async ({ origin }: Account, signingIn?: SigningIn, onCard?: () => void) => {
+  const turn = { origin }
   newest.set(origin, turn)
-  const status = signingIn ? await signingIn : 'authed'
-  const found = status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
-  const isNewest = newest.get(origin) === turn
+  underWay.add(turn)
+  const entering = async () => {
+    const status = signingIn ? await signingIn : 'authed'
+    if (status !== 'authed') return { status }
+    onCard?.()
+    return { status, found: (await ask(CONNECT, { origin })).connect }
+  }
+  const { status, found } = await entering().finally(() => { underWay.delete(turn) })
+  const isLast = ![...underWay].some(other => other.origin === origin)
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
-  if (isNewest && !isLinked && !found?.isLinked && !isExtensionHere()) await signOut(origin).catch(() => {})
-  return { status, found, isNewest }
+  if (isLast && !found?.isLinked && !isConnected(origin) && !isExtensionHere()) await signOut(origin).catch(() => {})
+  return { status, found, isNewest: newest.get(origin) === turn }
 }
 
 export const ConnectButton = ({ account, isBig = false }: { account: Account, isBig?: boolean }) => {
@@ -52,11 +63,13 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
   /** Somebody is signed in there, so asking again takes no window. */
   const isIn = isLinked && state !== 'SIGNED_OUT'
-  const connect = async (signingIn?: SigningIn, provider?: string) => {
+  const connect = async (signingIn?: SigningIn, provider?: string, closeDialog?: () => void) => {
     setBusy(true)
     const at = Date.now()
     try {
-      const { status, found, isNewest } = await enter(account, signingIn)
+      const { status, found, isNewest } = await enter(account, signingIn, closeDialog)
+      // Without a card it stood until here, and what went wrong takes its place.
+      closeDialog?.()
       const problem: Problem | undefined = !isNewest ? undefined : status === 'stopped' ? { title: `${name}'s captcha failed`, isCaptcha: true }
         : status === 'failed' || status === 'unsupported' ? { title: `No answer from ${name}` }
           : provider && (status === 'unknown' || found?.state === 'SIGNED_OUT') ? { title: `No ${name} account with ${provider}`, provider }

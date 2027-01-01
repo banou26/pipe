@@ -23,26 +23,31 @@ export type Problem = {
 type Opening = {
   origin: string
   problem?: Problem | undefined
-  onSignIn: (signingIn: SigningIn, provider?: string) => void
+  /** `closeDialog` is for a sign-in that the dialog still waits for. */
+  onSignIn: (signingIn: SigningIn, provider?: string, closeDialog?: () => void) => void
   onExtension: () => void
 }
 
-/** The ways into a store for somebody without FKN's extension. Each closes this dialog first, since a card of FKN stands under it. */
-const SignInDialog = ({ origin, problem: before, onSignIn, onExtension, onClose }: Opening & { onClose: () => void }) => {
+/**
+ * The ways into a store for somebody without FKN's extension. It is closed before a card of FKN comes, which would stand under it.
+ * Its two views are dialogs of their own, since a screen reader tells of one only when it opens.
+ */
+const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Opening & { onClose: () => void }) => {
   const { nameOf, providersOf, providersUrlOf } = usePlaces()
   const name = nameOf(origin)
-  const [problem, setProblem] = useState(before)
   const [way, setWay] = useState<{ provider: string, url?: string, isThrough?: true }>()
+  /** How the way before ended, where it led nowhere. */
+  const [end, setEnd] = useState<string>()
   const provider = way?.provider
   useEffect(() => {
     if (!provider) return
+    setEnd(undefined)
     const leave = listen(SIGN_IN, { origin, provider }, ({ data, error }) => {
       const { url, endUrl } = data?.signIn ?? {}
       if (endUrl) {
         leave()
         setWay({ provider, isThrough: true })
-        const signingIn = signInAt(origin, endUrl)
-        void signingIn.then(() => { onClose(); onSignIn(signingIn, provider) })
+        onSignIn(signInAt(origin, endUrl), provider, onClose)
       } else if (url) {
         setWay({ provider, url })
         // A browser opens a tab only for some seconds after a press.
@@ -50,7 +55,7 @@ const SignInDialog = ({ origin, problem: before, onSignIn, onExtension, onClose 
       } else {
         leave()
         setWay(undefined)
-        setProblem(problem => ({ ...problem, title: error ? `No answer from ${name}` : `${name} stopped waiting` }))
+        setEnd(error ? `No answer from ${name}` : `${name} stopped waiting`)
       }
     })
     return leave
@@ -58,19 +63,18 @@ const SignInDialog = ({ origin, problem: before, onSignIn, onExtension, onClose 
 
   if (way) {
     return (
-      <Dialog title={`Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+      <Dialog key="waiting" title={`Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
         <p role="status">Waiting for {way.isThrough ? name : provider}</p>
         {way.url ? <Outward class="button" href={way.url}>Open {provider}</Outward> : <button disabled>Open {provider}</button>}
-        {/* The second press of a double click on one of the ways can fall here. */}
-        <button disabled={way.isThrough} onClick={({ detail }) => { if (detail < 2) setWay(undefined) }}>Back</button>
+        <button disabled={way.isThrough} onClick={() => setWay(undefined)}>Back</button>
       </Dialog>
     )
   }
   return (
-    <Dialog title={problem?.title ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+    <Dialog key="ways" title={end ?? problem?.title ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
       {problem?.isCaptcha && (canAddExtension() || canGetDesktop()) && (
         <div class="ways">
-          {canAddExtension() && <button onClick={() => { onClose(); onExtension() }}>Get the extension</button>}
+          {canAddExtension() && <button onClick={onExtension}>Get the extension</button>}
           {canGetDesktop() && <Outward class="button" href="https://www.fkn.app/desktop/">Get FKN Desktop</Outward>}
         </div>
       )}
@@ -97,5 +101,10 @@ export const SignIns = () => {
     if (now && next.problem) say(next.problem.title)
     return now ?? next
   })
-  return opening ? <SignInDialog {...opening} onClose={() => setOpening(now => now === opening ? undefined : now)} /> : null
+  return opening ? (
+    // The second press of a double click falls on whatever came up under it.
+    <div onClickCapture={event => { if (event.detail > 1) { event.preventDefault(); event.stopPropagation() } }}>
+      <SignInDialog key={opening} {...opening} onClose={() => setOpening(now => now === opening ? undefined : now)} />
+    </div>
+  ) : null
 }

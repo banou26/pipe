@@ -17,6 +17,25 @@ const choices = (page: Page) => page.getByRole('dialog').locator('button:not([ar
 const owned = (page: Page) => page.locator('main').getByRole('link')
 /** The words in the dialog that have no room. */
 const cutOff = (page: Page) => page.getByRole('dialog').locator('h2, h3, button, a').evaluateAll(parts => parts.filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth).map(({ textContent }) => textContent))
+/** Counts the frames in which no dialog is open, from the next one on. */
+const countGaps = (page: Page) => page.evaluate(() => {
+  const counted = Object.assign(window, { gaps: 0 })
+  const look = () => {
+    if (!document.querySelector('dialog[open]')) counted.gaps++
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+})
+const gapsIn = (page: Page) => page.evaluate(() => (window as unknown as { gaps: number }).gaps)
+/** GOG's answer to the token waits until it is let go. */
+const holdToken = async (context: BrowserContext) => {
+  const held = Promise.withResolvers<void>()
+  await context.route(/\/on_login_success_external\?/, async route => {
+    await held.promise
+    return route.fallback()
+  })
+  return held.resolve
+}
 /** Three minutes pass for the worker, which asks GOG. */
 const wait3Minutes = (page: Page) => Promise.all(page.workers().map(worker => worker.evaluate(() => {
   const now = Date.now.bind(Date)
@@ -107,15 +126,18 @@ test('somebody whose other account GOG does not know is led to where GOG links i
   await connect.click()
   await choices(page).getByText('Steam').click()
   await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
+  await countGaps(page)
   Object.assign(state.processes[0]!, { token: 'nobody' })
   await expect(dialog.getByRole('status')).toHaveText('Waiting for GOG')
   const unknown = page.getByRole('dialog', { name: 'No GOG account with Steam' })
   await expect(unknown).toBeVisible({ timeout: 15_000 })
+  expect(await gapsIn(page)).toBe(0)
   await expect(choices(page)).toHaveText(['Connect Steam at GOG', ...WAYS, 'Email and password'])
   await expect(unknown.getByRole('link')).toHaveAttribute('href', 'https://www.gog.com/account/settings/security')
   // The longest title, on the smallest phone.
   await page.setViewportSize({ width: 320, height: 568 })
   expect(await cutOff(page)).toEqual([])
+  await expect(page.getByRole('button', { name: 'Close' })).toHaveCSS('width', '44px')
   expect(state).toMatchObject({ cards: [], kept: [], asked: [] })
 
   // It waits for them as long as they are at GOG, and then the same way leads in.
@@ -155,20 +177,27 @@ test('a sign-in that GOG does not begin, or waits for no longer, is told where i
   await choices(page).getByText('Xbox').click()
   await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
   await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
+  await countGaps(page)
   await wait3Minutes(page)
-  await expect(page.getByRole('dialog', { name: 'GOG stopped waiting' })).toBeVisible()
+  const over = page.getByRole('dialog', { name: 'GOG stopped waiting' })
+  await expect(over).toBeVisible()
+  // A screen reader tells of it, as of every dialog that opens and takes the keyboard.
+  await expect(over.getByRole('button', { name: 'Close' })).toBeFocused()
+  expect(await gapsIn(page)).toBe(0)
   await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
   await choices(page).getByText('Xbox').click()
   await expect.poll(() => state.processAsks.at(-1)).toBe('GET /login_process/2')
   await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+  // That one is going well.
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  await expect(dialog).toBeVisible()
 })
 
 test('only its own buttons and Escape end the waiting, and one leads back', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const { state, connect, dialog } = await begin(page, context)
-  // The second press falls on whatever came up there.
-  await connect.dblclick()
-  await choices(page).getByText('Xbox').dblclick()
+  await connect.click()
+  await choices(page).getByText('Xbox').click()
   await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
   await page.mouse.click(5, 790)
   await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
@@ -180,6 +209,42 @@ test('only its own buttons and Escape end the waiting, and one leads back', asyn
   const asked = state.processAsks.length
   await page.waitForTimeout(2_500)
   expect(state.processAsks).toHaveLength(asked)
+})
+
+for (const [width, height] of [[1280, 720], [390, 800], [360, 740]] as const) {
+  test(`the second press of a double click does nothing at what came up under it, ${width} wide`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height })
+    const { state, dialog } = await begin(page, context)
+    await page.goto('/settings')
+    await page.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Connect' }).dblclick()
+    await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+    await choices(page).getByText('Xbox').dblclick()
+    await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
+    await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+    await dialog.getByRole('button', { name: 'Back' }).dblclick()
+    await page.waitForTimeout(500)
+    await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+    expect(state.processes).toHaveLength(1)
+    // Xbox came up once.
+    expect(context.pages()).toHaveLength(2)
+  })
+}
+
+test('whoever closes the dialog while GOG lets them in gets in, and no second one stands over the card of FKN', async ({ page, context }) => {
+  const { state, connect, dialog } = await begin(page, context)
+  const letGo = await holdToken(context)
+  await connect.click()
+  await choices(page).getByText('Google').click()
+  await expect.poll(() => state.processes).toHaveLength(1)
+  Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for GOG')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await connect.click({ force: true })
+  await page.waitForTimeout(300)
+  await expect(dialog).toHaveCount(0)
+  letGo()
+  await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/], { timeout: 12_000 })
 })
 
 test('a window that is left behind takes nothing from whoever came in another way', async ({ page, context }) => {
@@ -201,6 +266,61 @@ test('a window that is left behind takes nothing from whoever came in another wa
   await page.waitForTimeout(1_000)
   expect(state.isSignedIn).toBe(true)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+/** The form of GOG stands in a window of FKN, and somebody goes to Settings to come in with Google. */
+const leaveWindow = async (page: Page, context: BrowserContext) => {
+  await lookFaster(page)
+  const { state, dialog } = await begin(page, context)
+  const window = context.waitForEvent('page')
+  await connectGog(page)
+  await expect.poll(async () => (await window).frames().some(frame => frame.url().startsWith('https://auth.gog.com/'))).toBe(true)
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Connect' }).click()
+  await choices(page).getByText('Google').click()
+  await expect.poll(() => state.processes).toHaveLength(1)
+  return { state, dialog, window: await window, disconnect: page.getByRole('button', { name: 'Disconnect' }) }
+}
+
+test('a window that closes while GOG lets somebody in another way takes no cookies from them', async ({ page, context }) => {
+  const { state, dialog, window, disconnect } = await leaveWindow(page, context)
+  const letGo = await holdToken(context)
+  Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for GOG')
+  await window.close()
+  await page.waitForTimeout(1_000)
+  letGo()
+  await expect(disconnect).toBeVisible({ timeout: 12_000 })
+  expect(state.isSignedIn).toBe(true)
+})
+
+test('a window that closes while somebody reads the card of FKN leaves the card, and their yes counts', async ({ page, context }) => {
+  const { state, window, disconnect } = await leaveWindow(page, context)
+  state.isReading = true
+  Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
+  await expect.poll(() => state.cards).toHaveLength(1)
+  await window.close()
+  await page.waitForTimeout(1_000)
+  await expect(page.getByText('No answer')).toHaveCount(0)
+  state.isReading = false
+  await expect(disconnect).toBeVisible()
+  await expect.poll(() => state.kept).toEqual(['www.gog.com'])
+  expect(state.isSignedIn).toBe(true)
+})
+
+test('a window that closes after the store was connected in another tab signs nobody out', async ({ page, context }) => {
+  const { state, window } = await leaveWindow(page, context)
+  await page.keyboard.press('Escape')
+  const other = await context.newPage()
+  await other.goto('/settings')
+  await other.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Connect' }).click()
+  await choices(other).getByText('Google').click()
+  await expect.poll(() => state.processes).toHaveLength(2)
+  Object.assign(state.processes[1]!, { token: 'ana', hasAccount: true })
+  await expect(other.getByRole('button', { name: 'Disconnect' })).toBeVisible({ timeout: 12_000 })
+  await window.close()
+  await page.waitForTimeout(1_000)
+  expect(state.isSignedIn).toBe(true)
 })
 
 test("when GOG's captcha fails its window closes, and the ways around it stand in Pipe", async ({ page, context }) => {
@@ -287,6 +407,16 @@ test('a captcha that passed stands in nobody\'s way', async ({ page, context }) 
 
 test.describe('with the extension to come', () => {
   test.use({ baseURL: FAKE })
+
+  test('the window of Join closes before the card for the extension comes', async ({ page }) => {
+    await openStores(page)
+    await page.goto('/game/gog:2')
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Join with' }).click()
+    await page.getByRole('dialog', { name: 'Join with' }).getByRole('button', { name: 'Get the extension' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('fake.extension'))).toBe('yes')
+  })
 
   test('the dialog is gone before the card for the extension comes, and then GOG opens at the first press', async ({ page }) => {
     await openStores(page, { library: [1] })

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 
-import { useEffect, useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 
 import { Icon } from './icon.tsx'
 
@@ -16,7 +16,8 @@ export const Dialog = ({ title, look = '', extra, closedby = 'any', onClose, chi
   children: ComponentChildren
 }) => {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Before the browser draws, so that one dialog takes the place of another without a gap.
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null
     dialog.current!.showModal()
     return () => before?.focus()

@@ -40,6 +40,23 @@ test('a sign-in page that does not come is told', async ({ page, context }) => {
   expect((await window).isClosed()).toBe(true)
 })
 
+test('of two windows of one store the second can close, and whoever came in by the first stays', async ({ page, context }) => {
+  const { state, fillIn } = await openFkn(context)
+  await page.goto('/library')
+  const first = context.waitForEvent('page')
+  await page.getByRole('button', { name: 'Connect Steam' }).click()
+  await (await first).waitForLoadState()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  const second = context.waitForEvent('page')
+  await page.getByRole('listitem').filter({ hasText: 'Steam' }).getByRole('button', { name: 'Connect' }).click()
+  await (await second).waitForLoadState()
+  await fillIn(await first, 'https://store.steampowered.com/login/', 'https://store.steampowered.com/')
+  await expect(disconnect(page)).toBeVisible({ timeout: 12_000 })
+  await (await second).close()
+  await page.waitForTimeout(2_000)
+  expect(state.isSignedIn).toBe(true)
+})
+
 test('a window that the browser does not open is told', async ({ page, context }) => {
   await openFkn(context)
   await page.addInitScript(() => { window.open = () => null })

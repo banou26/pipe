@@ -247,22 +247,39 @@ test('a sign-out clears every site that the window of the sign-in reaches, and n
   expect(clearCookies.mock.calls).toEqual([[]])
 })
 
-test('after a sign-in a new hidden page asks, since an older one has not the cookies of the window', async () => {
+test('after a sign-in a new hidden page asks, on its cookies, and after none the older one stays, whose card may be up', async () => {
   extension.isExtensionExposed.mockReturnValue(false)
+  /** Whether somebody gets in, in a window or without one. */
+  let isIn = false
   cloud.attachFrame.mockReset().mockImplementation(async ({ blank }) => {
-    if (!blank) throw Error('enough')
-    return { requestPermissions: async () => [{ allow: true }], evaluate: async () => ({ status: 200, isCheck: false, type: 'application/json', text: '{}' }) }
+    if (blank) return { requestPermissions: async () => [{ allow: true }], evaluate: async () => ({ status: 200, isCheck: false, type: 'application/json', text: '{}' }) }
+    const listeners = new Set<(event: { origin: string }) => void>()
+    const closed = Promise.withResolvers<void>()
+    if (!isIn) setTimeout(closed.resolve, 500)
+    return {
+      backend: () => 'cloud', closed: closed.promise, close: async () => closed.resolve(), flushCookies: async () => {},
+      goto: async () => { if (isIn) for (const listener of listeners) listener({ origin: STORE }) },
+      on: (_name: string, listener: (event: { origin: string }) => void) => listeners.add(listener),
+      locator: () => ({ exists: async () => isIn }),
+    }
   })
   const sessions = open()
-  const hidden = () => cloud.attachFrame.mock.calls.filter(([{ blank }]) => blank).length
-  const ask = async () => { void watch(sessions.accountFetch('store', `${STORE}/me`)); await vi.advanceTimersByTimeAsync(0); return hidden() }
+  const ask = async () => {
+    void watch(sessions.accountFetch('store', `${STORE}/me`))
+    await vi.advanceTimersByTimeAsync(0)
+    return cloud.attachFrame.mock.calls.filter(([{ blank }]) => blank).length
+  }
+  const end = async (signingIn: Promise<string>) => {
+    const signing = watch(signingIn)
+    await vi.advanceTimersByTimeAsync(10_000)
+    return [signing.value, await ask()]
+  }
   expect([await ask(), await ask()]).toEqual([1, 1])
-  void watch(sessions.signIn('store'))
-  await vi.advanceTimersByTimeAsync(10_000)
-  expect(await ask()).toBe(2)
-  void watch(sessions.signInAt('store', 'https://login.test/in'))
-  await vi.advanceTimersByTimeAsync(10_000)
-  expect(await ask()).toBe(3)
+  expect(await end(sessions.signIn('store'))).toEqual(['closed', 1])
+  expect(await end(sessions.signInAt('store', 'https://login.test/in'))).toEqual(['unknown', 1])
+  isIn = true
+  expect(await end(sessions.signIn('store'))).toEqual(['authed', 2])
+  expect(await end(sessions.signInAt('store', 'https://login.test/in'))).toEqual(['authed', 3])
 })
 
 /** A sign-in at an address that the store made, in a page that nobody sees. `at` is the page going somewhere. */

@@ -90,6 +90,25 @@ test('an answer that does not come is asked for again, since the person may be t
   expect(await last).toMatchObject({ value: { endUrl: expect.stringContaining('=ana') } })
 })
 
+test('a request that ends without a word is given up after fifteen seconds', async () => {
+  const { context, end } = openRelay()
+  let isSilent = true
+  const fetch: SourceContext['fetch'] = (input, init) => isSilent && init?.method === 'GET' ? new Promise(() => {}) : context.fetch(input, init)
+  const steps = gog.signInWith!('Google', { ...context, fetch })[Symbol.asyncIterator]()
+  await next(steps)
+  const last = steps.next()
+  await vi.advanceTimersByTimeAsync(3_000)
+  isSilent = false
+  end(1, 'ana')
+  await vi.advanceTimersByTimeAsync(16_000)
+  expect(await last).toMatchObject({ value: { endUrl: expect.stringContaining('=ana') } })
+
+  const first = gog.signInWith!('Google', { ...context, fetch: () => new Promise(() => {}) })[Symbol.asyncIterator]().next()
+  const failed = expect(first).rejects.toThrow('GOG did not answer')
+  await vi.advanceTimersByTimeAsync(15_000)
+  await failed
+})
+
 test('GOG forgets a sign-in after three minutes, and then it is over without a failure', async () => {
   const { context, asked } = openRelay()
   const steps = gog.signInWith!('Google', context)[Symbol.asyncIterator]()

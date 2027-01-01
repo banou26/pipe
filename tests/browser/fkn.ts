@@ -41,10 +41,14 @@ export const lookFaster = (page: Page) => page.addInitScript(() => {
   Object.assign(window, { setTimeout: (run: () => void, ms?: number, ...args: unknown[]) => later(run, ms === 1_000 ? 50 : ms, ...args) })
 })
 
+const pause = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
+
 export const openFkn = async (context: BrowserContext) => {
   const state = {
     /** Whether the person says yes to FKN's cards. */
     allows: true,
+    /** Whether the person still reads a card that came. */
+    isReading: false,
     /** For ten seconds after a no FKN shows no card. */
     isResting: false,
     /** Whether a store answers with the page on which Cloudflare looks at its visitor. */
@@ -74,18 +78,25 @@ export const openFkn = async (context: BrowserContext) => {
   const answers: Record<string, (args: { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }) => unknown> = {
     // A yes counts for the host from then on, without a further card. So does a no, but for a question within a press.
     consent: async ({ isWindow = false, rows = [] }) => {
-      while (await isCovered()) await new Promise(resolve => setTimeout(resolve, 100))
+      while (await isCovered()) await pause(100)
       const byPress = await isPressed()
-      return rows.map(({ hosts }) => {
+      const words = rows.map(({ hosts }) => {
         if (hosts.every(host => allowed.has(host))) return 'session'
         if (state.isResting || (!byPress && hosts.some(host => refused.has(host)))) return false
         state.cards.push({ isWindow, hosts })
         for (const host of hosts) (state.allows ? allowed : refused).add(host)
         return state.allows && 'session'
       })
+      while (state.isReading) await pause(50)
+      return words
     },
     keep: ({ site }) => { state.kept.push(site!) },
-    clear: () => { state.isSignedIn = false },
+    // It takes the real FKN about as long.
+    clear: async () => {
+      await pause(300)
+      state.isSignedIn = false
+      hasBegun = false
+    },
   }
   const storeAnswer = (address: string, library: readonly number[]): Answer => {
     const answer = answerOf(address, { library })
