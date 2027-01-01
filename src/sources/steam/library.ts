@@ -40,7 +40,7 @@ const nameRow = (item: Item): GameRow => {
 /** The games among some products of a person, which are add-ons, tools and soundtracks too. */
 const askGames = async (numbers: readonly number[], { country, ...tables }: Tables & { country: string }, context: SourceContext) => {
   const items = await askItems(numbers, CARD, country, context)
-  // Of what Steam does not offer in this country it tells the name alone, and elsewhere most often the rest.
+  // Steam tells only the name of a game that it does not sell in this country. Its entry for another one most often has the rest.
   const hidden = items.filter(item => item?.name && item.success !== 1)
   const elsewhere = hidden.length
     ? shown(await askItems(hidden.map(({ appid }) => appid), CARD, country === 'US' ? 'JP' : 'US', context).catch(() => []))

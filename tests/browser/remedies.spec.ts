@@ -14,7 +14,7 @@ const itemOf = (page: Page, name: string) => page.getByRole('listitem').filter({
 const remedy = (page: Page) => page.locator('.store-rows .remedy')
 const look = (route: Route) => route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
 
-/** The stores look at whoever comes from FKN's address, and let the person's own browser in. */
+/** The stores show a page of their own first, and their answers to the person's own browser. */
 const lookAtFkn = (page: Page) => page.route(url => url.pathname === '/account', async route =>
   await page.evaluate(() => localStorage.getItem('fake.extension') !== null) ? route.fallback() : look(route))
 

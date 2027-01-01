@@ -226,15 +226,12 @@ test('one odd part of the open data costs that part alone, and is reported', asy
 
 const [LIFE, FUNKIN] = ['https://gbpatch.itch.io/our-life', 'https://ninja-muffin24.itch.io/funkin']
 const ADDRESS = 'https://storage.test/file.zip?signed'
-/** What each request asked, without what makes every one of them another. */
-const asks = (asked: Request[]) => asked.map(({ method, url }) => `${method} ${url.replace(/&n=[\w-]{36}$/, '&n=')}`)
+const asks = (asked: Request[]) => asked.map(({ method, url }) => `${method} ${url}`)
 
-test('a file that anybody may have gives its address in one request, each time a new one', async () => {
+test('a file that anybody may have gives its address in one request', async () => {
   const { context, asked } = fakeContext({ 'own gbpatch.itch.io/our-life/file/5829933': { url: ADDRESS, external: false } })
   expect(await itch.download!('itch:gbpatch.our-life/5829933', '5829933', context)).toEqual({ url: ADDRESS, isPage: false })
-  await itch.download!('itch:gbpatch.our-life/5829933', '5829933', context)
-  expect(asks(asked)).toEqual(Array(2).fill(`POST ${LIFE}/file/5829933?source=view_game&n=`))
-  expect(asked[0]!.url).not.toBe(asked[1]!.url)
+  expect(asks(asked)).toEqual([`POST ${LIFE}/file/5829933?source=view_game`])
 })
 
 /** The game whose buyer names the price. Its files stand on a page at an address that is good for 10 seconds. */
@@ -250,7 +247,7 @@ test('a file whose buyer names the price is looked up on the page behind the but
   const { context, asked } = funkin(LIST, saved('files-funkin.html'))
   expect(await itch.download!('itch:ninja-muffin24.funkin/n2', MAC, context)).toEqual({ url: `${ADDRESS}=3185018` })
   expect(asks(asked)).toEqual([
-    `POST ${FUNKIN}/download_url?source=view_game&n=`, `GET ${FUNKIN}/download/key`, `POST ${FUNKIN}/file/3185018?source=view_game&n=`,
+    `POST ${FUNKIN}/download_url?source=view_game`, `GET ${FUNKIN}/download/key`, `POST ${FUNKIN}/file/3185018?source=view_game`,
   ])
 })
 

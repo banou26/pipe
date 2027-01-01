@@ -14,7 +14,7 @@ const query = `SELECT ?item ?property ?value WHERE {
   ?item ?property ?value .
 }`
 const response = await fetch(`https://query.wikidata.org/sparql?${new URLSearchParams({ query })}`, {
-  // Wikidata refuses a script that sends a browser's name.
+  // Wikidata wants a script to say what it is.
   headers: { accept: 'text/csv', 'user-agent': 'game-id-table/1.0' },
 })
 if (!response.ok) throw Error(`Wikidata answered ${response.status}`)

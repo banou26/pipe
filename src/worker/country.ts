@@ -1,4 +1,4 @@
-// tzdata's zone.tab by the names browsers report, taken from Stub (src/sources/zone-countries.json).
+// From tzdata's zone.tab, which is in the public domain, by the names that browsers report.
 import ZONE_COUNTRIES from './zone-countries.json' with { type: 'json' }
 
 const zones: Readonly<Record<string, string | undefined>> = ZONE_COUNTRIES

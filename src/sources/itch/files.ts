@@ -40,7 +40,7 @@ export const filesOf = (page: Document, uri: string, isFree: boolean) => {
   })
 }
 
-/** The game where it plays in the browser. Its address at itch.zone sends a frame of any other site away, and this one is made for them. */
+/** The game where it plays in the browser, at the address that itch.io gives for showing it on another site. */
 export const playerOf = (page: Document): WebPlayer | undefined => {
   const [frame, held, box] = [one('#game_drop', page), one('.iframe_placeholder', page), one('.game_frame', page)]
   const id = /\/html\/(\d+)/.exec(attribute(frame, 'src') ?? attribute(held, 'data-iframe') ?? '')?.[1]
@@ -53,8 +53,7 @@ export const playerOf = (page: Document): WebPlayer | undefined => {
 
 export const download = async (file: string, part: string, { ownFetch }: SourceContext): Promise<Download | null> => {
   const ask = async (path: string) => {
-    // FKN's relay gives a request it knows its old answer for an hour, and these addresses live for a minute at most.
-    const response = await ownFetch(`${addressOf(file)}/${path}?source=view_game&n=${crypto.randomUUID()}`, { method: 'POST' })
+    const response = await ownFetch(`${addressOf(file)}/${path}?source=view_game`, { method: 'POST' })
     if (!response.ok) throw Error(`itch.io answered ${response.status}`)
     return await response.json() as { url?: string, external?: boolean }
   }

@@ -1,7 +1,7 @@
 {
   "name": "Pipe",
   "short_name": "Pipe",
-  "description": "Your games from every store in one place",
+  "description": "Your games from GOG, Steam and itch.io in one place",
   "id": "/",
   "start_url": "/",
   "scope": "/",

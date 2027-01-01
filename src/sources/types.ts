@@ -26,8 +26,8 @@ export type SourceContext = {
    */
   fetch: Fetch
   /**
-   * For public pages of a site that answers no relay: from the person's own connection. Without a way to that it throws a
-   * `NeedsExtension` refusal, and a `NeedsVisit` one when the site wants to look at the person first, on a page of its own.
+   * For public pages that the person's own browser opens, through FKN's extension. Without it this throws a `NeedsExtension`
+   * refusal, and a `NeedsVisit` one when the site wants to look at the person first, on a page of its own.
    */
   ownFetch: Fetch
   /** Where the person is, ISO 3166, for the prices they would pay. */

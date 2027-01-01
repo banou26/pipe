@@ -25,7 +25,7 @@ export const openFkn = async (context: BrowserContext) => {
   const state = {
     /** Whether the person says yes to FKN's cards. */
     allows: true,
-    /** Whether Cloudflare wants to look at whoever comes from FKN's address. */
+    /** Whether a store answers with the page on which Cloudflare looks at its visitor. */
     isChecked: false,
     isSignedIn: false,
     cards: [] as Card[],

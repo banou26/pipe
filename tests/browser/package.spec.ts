@@ -1,5 +1,5 @@
 // Pipe as fkn.app starts it from npm: package.json's `main` in a document with nothing else, on an origin that has the files
-// of the package and no others, under the policy that comes from `fkn.network` (fkn-client, sandbox/src, January 1, 2027).
+// of the package and no others, under the policy that came from `fkn.network` on January 1, 2027.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

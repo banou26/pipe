@@ -1,5 +1,4 @@
-// Pipe in the frame in which https://fkn.app/app/<name> shows an app, under the rules it had on January 1, 2027 (fkn-client,
-// web/src/router/pages/app.tsx).
+// Pipe in the frame in which https://fkn.app/app/<name> shows an app, under the rules it had on January 1, 2027.
 import type { BrowserContext, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
