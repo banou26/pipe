@@ -8,7 +8,7 @@ import { addExtension, isExtensionHere } from '../fkn.ts'
 import { ask, askAgain, useLive } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { ACCOUNTS, CONNECT, DISCONNECT } from '../questions.ts'
-import { follow, Outward } from './outward.tsx'
+import { Outward } from './outward.tsx'
 import { StoreMark } from './store-mark.tsx'
 import { say } from './toast.tsx'
 
@@ -27,30 +27,36 @@ export const getExtension = async () => {
  * Opens the store's sign-in and links the account of whoever comes back signed in. Nothing is awaited before the window,
  * which a browser opens for a press alone. Somebody who closed it is asked nothing more.
  */
-const enter = async (origin: string, name: string) => {
+const enter = async ({ origin, isLinked }: Account, name: string) => {
   const status = await signIn(origin)
   if (status === 'blocked') say('Your browser blocked the window')
   if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
-  return status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
+  const found = status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
+  // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
+  if (!isLinked && !found?.isLinked && !isExtensionHere()) await signOut(origin).catch(() => {})
+  return found
 }
 
-export const ConnectButton = ({ account: { origin, state, isLinked }, isBig = false }: { account: Account, isBig?: boolean }) => {
-  const { nameOf, urlOf } = usePlaces()
-  const name = nameOf(origin)
+export const ConnectButton = ({ account, isBig = false }: { account: Account, isBig?: boolean }) => {
+  const { origin, state, isLinked } = account
+  const name = usePlaces().nameOf(origin)
   const [isBusy, setBusy] = useState(false)
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
+  /** Somebody is signed in there, so asking again takes no window. */
+  const isIn = isLinked && state !== 'SIGNED_OUT'
   const connect = async () => {
     setBusy(true)
+    const at = Date.now()
     try {
-      const found = await enter(origin, name)
-      if (found?.state === 'NEEDS_VISIT') say(`${name} needs a visit`, { label: 'Open', run: () => follow(urlOf(origin), true) })
-      if (found?.state === 'FAILED' || (found?.state === 'NEEDS_EXTENSION' && !canAddExtension())) say(`No answer from ${name}`)
+      const found = isIn ? (await ask(CONNECT, { origin })).connect : await enter(account, name)
+      // For ten seconds after a no FKN gives it again by itself, faster than anybody reads the question.
+      if (state === 'NOT_ALLOWED' && found?.state === state && Date.now() - at < 1_000) say('Try again in a few seconds')
     } finally { setBusy(false) }
   }
-  const [does, where] = needsExtension ? ['Get the extension', ` for ${name}`] : isLinked && state === 'SIGNED_OUT' ? ['Sign in', ` to ${name}`] : ['Connect', ` ${name}`]
+  const does = needsExtension ? 'Get the extension' : state === 'NOT_ALLOWED' ? 'Allow' : isIn ? 'Retry' : isLinked ? 'Sign in' : 'Connect'
   return (
     <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={() => void (needsExtension ? getExtension() : connect())}>
-      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && where}
+      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
     </button>
   )
 }
@@ -86,7 +92,7 @@ export const Remedy = ({ origin, state, page }: { origin: string, state: AnswerS
   if (state === 'NEEDS_VISIT') return <p class="remedy"><span>Needs a visit</span>{visit}<button onClick={askAgain}>Retry</button></p>
   if (state === 'NEEDS_EXTENSION' && canAddExtension()) return <p class="remedy"><span>{page ? 'Files not shown' : 'No access'}</span><button onClick={getExtension}>Get the extension</button></p>
   if (state === 'NEEDS_EXTENSION' && !page) return <p class="remedy"><span>No access</span>{visit}</p>
-  if (state === 'SIGNED_OUT' && account?.isLinked) return <p class="remedy"><ConnectButton account={account} /></p>
+  if ((state === 'SIGNED_OUT' || state === 'NOT_ALLOWED') && account?.isLinked) return <p class="remedy">{state === 'NOT_ALLOWED' && <span>No access</span>}<ConnectButton account={account} /></p>
   return null
 }
 

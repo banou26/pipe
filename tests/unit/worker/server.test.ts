@@ -252,6 +252,17 @@ test('whoever signs in sees what they own, and nothing of it stays when they lea
   expect((await change('connect(origin: "nowhere") { state }')).data!.connect).toBeNull()
 })
 
+test('whoever is signed in has the store connected, also where its answer is kept back', async () => {
+  const check = vi.fn<() => Promise<{ name: string } | null>>()
+  const { change, page } = setup(shop('gog', { account: { signInUrl: '', domains: [], check }, library: async function* () {} }))
+  for (const [name, state] of [['NotAllowed', 'NOT_ALLOWED'], ['NeedsExtension', 'NEEDS_EXTENSION'], ['down', 'FAILED']] as const) {
+    check.mockRejectedValueOnce(Object.assign(Error(name), { name }))
+    expect((await change('connect(origin: "gog") { state isLinked }')).data!.connect).toEqual({ state, isLinked: true })
+    await change('disconnect(origin: "gog")')
+  }
+  expect(page.keepSession).not.toHaveBeenCalled()
+})
+
 test('a store that was linked is read again at the next start, and one that another tab takes out goes at once', async () => {
   const { watch, server } = setup(shop('gog', {
     account: { signInUrl: '', domains: [], check: async () => ({ name: 'Ada' }) },

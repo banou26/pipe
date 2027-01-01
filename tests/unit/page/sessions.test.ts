@@ -56,16 +56,30 @@ test('with the extension the store opens in a window of the browser, and is done
   expect(extension.fetch).not.toHaveBeenCalled()
 })
 
-test('a no to the sheet of the extension is that of somebody signed out', async () => {
+test('a no to the sheet of the extension is told as one', async () => {
   extension.isExtensionExposed.mockReturnValue(true)
   extension.fetch.mockReset().mockRejectedValue(NO)
-  await expect(open().accountFetch('store', `${STORE}/me`)).rejects.toMatchObject({ name: 'SignedOut' })
+  await expect(open().accountFetch('store', `${STORE}/me`)).rejects.toMatchObject({ name: 'NotAllowed' })
 })
 
-test('a no to a card that comes again, after a yes for once, is that of somebody signed out', async () => {
+test('after a no to the card the same hidden page asks again, once for all that wait for it', async () => {
   extension.isExtensionExposed.mockReturnValue(false)
-  cloud.attachFrame.mockReset().mockResolvedValue({ requestPermissions: async () => [{ allow: true }], evaluate: async () => { throw LATER_NO } })
-  await expect(open().accountFetch('store', `${STORE}/me`)).rejects.toMatchObject({ name: 'SignedOut' })
+  const requestPermissions = vi.fn<() => Promise<{ allow: boolean }[]>>().mockResolvedValueOnce([{ allow: false }]).mockResolvedValue([{ allow: true }])
+  const evaluate = vi.fn(async () => ({ status: 200, isCheck: false, type: 'application/json', text: '{}' }))
+  cloud.attachFrame.mockReset().mockResolvedValue({ requestPermissions, evaluate })
+  const sessions = open()
+  const ask = () => sessions.accountFetch('store', `${STORE}/me`)
+  await expect(ask()).rejects.toMatchObject({ name: 'NotAllowed' })
+  expect(evaluate).not.toHaveBeenCalled()
+  expect((await Promise.all([ask(), ask()])).map(({ status }) => status)).toEqual([200, 200])
+  expect(requestPermissions).toHaveBeenCalledTimes(2)
+
+  // A yes for once is over at some time, and then the card comes again.
+  evaluate.mockRejectedValueOnce(LATER_NO)
+  await expect(ask()).rejects.toMatchObject({ name: 'NotAllowed' })
+  expect((await ask()).status).toBe(200)
+  expect(requestPermissions).toHaveBeenCalledTimes(3)
+  expect(cloud.attachFrame).toHaveBeenCalledTimes(1)
 })
 
 test('with the extension a store that wants to look at somebody first is a refusal of its own', async () => {

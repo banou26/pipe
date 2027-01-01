@@ -8,7 +8,7 @@ import { StoreMark } from '../parts/store-mark.tsx'
 import { usePlaces } from '../places.ts'
 import { useTitle } from '../title.ts'
 
-const WORDS = { SIGNED_IN: 'Connected', CHECKING: '', FAILED: 'No answer', SIGNED_OUT: '', NEEDS_EXTENSION: 'No access', NEEDS_VISIT: 'Needs a visit' } as const
+const WORDS = { SIGNED_IN: 'Connected', CHECKING: '', FAILED: 'No answer', SIGNED_OUT: '', NEEDS_EXTENSION: 'No access', NEEDS_VISIT: 'Needs a visit', NOT_ALLOWED: 'No access' } as const
 
 const Extension = () => {
   const isHere = isExtensionHere()

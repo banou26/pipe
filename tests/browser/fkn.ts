@@ -25,6 +25,8 @@ export const openFkn = async (context: BrowserContext) => {
   const state = {
     /** Whether the person says yes to FKN's cards. */
     allows: true,
+    /** For ten seconds after a no FKN shows no card. */
+    isResting: false,
     /** Whether a store answers with the page on which Cloudflare looks at its visitor. */
     isChecked: false,
     isSignedIn: false,
@@ -35,15 +37,21 @@ export const openFkn = async (context: BrowserContext) => {
     asked: [] as string[],
   }
   const allowed = new Set<string>()
+  const refused = new Set<string>()
+  await context.addInitScript(() => { for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { Object.assign(window, { pressedAt: Date.now() }) }, true) })
+  const isPressed = () => context.pages().find(page => page.url().startsWith('http://localhost'))!.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000)
   const answers: Record<string, (args: { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }) => unknown> = {
-    // A yes counts for the host from then on, without a further card.
-    consent: ({ isWindow = false, rows = [] }) => rows.map(({ hosts }) => {
-      if (hosts.every(host => allowed.has(host))) return 'session'
-      state.cards.push({ isWindow, hosts })
-      if (!state.allows) return false
-      for (const host of hosts) allowed.add(host)
-      return 'session'
-    }),
+    // A yes counts for the host from then on, without a further card. So does a no, but for a question within a press.
+    consent: async ({ isWindow = false, rows = [] }) => {
+      const byPress = await isPressed()
+      return rows.map(({ hosts }) => {
+        if (hosts.every(host => allowed.has(host))) return 'session'
+        if (state.isResting || (!byPress && hosts.some(host => refused.has(host)))) return false
+        state.cards.push({ isWindow, hosts })
+        for (const host of hosts) (state.allows ? allowed : refused).add(host)
+        return state.allows && 'session'
+      })
+    },
     flush: ({ site }) => { state.kept.push(site!) },
     clear: () => { state.isSignedIn = false },
   }
@@ -58,7 +66,7 @@ export const openFkn = async (context: BrowserContext) => {
     if (url.hostname === 'fkn.app') {
       if (url.pathname === '/osra.js') return route.fulfill({ path: file('../node_modules/osra/build/index.js') })
       if (/^\/(broker|frame)\.js$/.test(url.pathname)) return route.fulfill({ path: file(`fakes/fkn.app${url.pathname}`) })
-      if (url.pathname === '/state') return route.fulfill({ json: { value: answers[request.postDataJSON().name]!(request.postDataJSON()) ?? null } })
+      if (url.pathname === '/state') return route.fulfill({ json: { value: await answers[request.postDataJSON().name]!(request.postDataJSON()) ?? null } })
       if (url.pathname === '/relay') return store(request.postDataJSON().url, [])
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')

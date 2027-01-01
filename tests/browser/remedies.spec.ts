@@ -60,12 +60,12 @@ test('connecting a store that wants to look at somebody first leads there', asyn
   await context.route('https://itch.io/', route => route.fulfill({ body: 'The front page' }))
   await page.goto('/library')
   await page.getByRole('button', { name: 'Connect itch.io' }).click()
-  await expect(page.getByRole('status')).toHaveText('itch.io needs a visitOpen')
+  await expect(page.locator('main > .notes')).toHaveText('itch.ioNeeds a visitOpen itch.ioRetry')
   const beside = page.waitForEvent('popup')
-  await page.getByRole('status').getByRole('button', { name: 'Open' }).click()
+  await page.getByRole('link', { name: 'Open itch.io' }).click()
   await expect(await beside).toHaveURL('https://itch.io/')
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNeeds a visitConnect')
+  await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNeeds a visitRetryDisconnect')
 })
 
 test('whoever is signed out at a connected store signs in again from the library', async ({ page }) => {
@@ -160,7 +160,7 @@ for (const name of ['GOG', 'FKN']) {
     await page.goto('/settings')
     await itemOf(page, 'GOG').getByRole('button', { name: 'Connect' }).click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(2)
-    await itemOf(page, name).getByRole('button').click()
+    await itemOf(page, name).getByRole('button', { name: 'Get the extension' }).click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(0)
     await expect(itemOf(page, 'FKN')).toHaveText('FKNInstalled')
   })
@@ -195,15 +195,15 @@ test.describe('on a small phone', () => {
   test.describe('with FKN itself', () => {
     test.use({ baseURL: REAL })
 
-    test('the buttons for the extension stay inside the window', async ({ page, context }) => {
+    test('the buttons of a store that wants the extension stay inside the window', async ({ page, context }) => {
       const { state, fillIn } = await openFkn(context)
       state.isChecked = true
       await page.goto('/library')
       const window = context.waitForEvent('page')
       await page.getByRole('button', { name: 'Connect itch.io' }).click()
       await fillIn(await window, 'https://itch.io/login', 'https://itch.io/my-feed')
-      await expect(page.getByRole('button', { name: 'Get the extension for itch.io' })).toBeVisible()
-      const ends = () => page.getByRole('button', { name: 'Get the extension' }).evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().right))
+      await expect(page.locator('main > .notes').getByRole('button', { name: 'Get the extension' })).toBeVisible()
+      const ends = () => page.locator('main').getByRole('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().right))
       for (const end of await ends()) expect(end).toBeLessThanOrEqual(edge)
       await page.getByRole('link', { name: 'Settings' }).click()
       await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(2)
@@ -232,15 +232,16 @@ test.describe('on an iPhone, which can add no extension', () => {
   test.describe('with FKN itself', () => {
     test.use({ baseURL: REAL })
 
-    test('connecting a store that wants one says that it did not answer', async ({ page, context }) => {
+    test('connecting a store that wants one leads to it', async ({ page, context }) => {
       const { state, fillIn } = await openFkn(context)
       state.isChecked = true
       await page.goto('/library')
       const window = context.waitForEvent('page')
       await page.getByRole('button', { name: 'Connect itch.io' }).click()
       await fillIn(await window, 'https://itch.io/login', 'https://itch.io/my-feed')
-      await expect(page.getByRole('status')).toHaveText('No answer from itch.io')
-      await expect(page.getByRole('button', { name: 'Connect itch.io' })).toBeEnabled()
+      await expect(page.locator('main > .notes')).toHaveText('itch.ioNo accessOpen itch.io')
+      await page.getByRole('link', { name: 'Settings' }).click()
+      await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNo accessRetryDisconnect')
     })
   })
 })

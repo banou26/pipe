@@ -217,6 +217,8 @@ enum AnswerState {
   NEEDS_VISIT
   """Only a signed-in person gets this answer."""
   SIGNED_OUT
+  """The person said no to FKN's question for it. FKN asks it again only within a press."""
+  NOT_ALLOWED
 }
 
 """How one source took a question over several of them."""
@@ -294,6 +296,8 @@ enum AccountState {
   NEEDS_EXTENSION
   """The store wants to look at the person first, on a page of its own."""
   NEEDS_VISIT
+  """Somebody is signed in, and said no to FKN's question for what they own."""
+  NOT_ALLOWED
 }
 
 """The person's account at a store, on this device."""
@@ -341,7 +345,7 @@ type Mutation {
   split(uris: [String!]!): Boolean!
   """A fresh address for one part of a file. Null when the store gives none to this person."""
   download(file: String!, part: String!): Download
-  """Asks the store who is signed in, and links the account when somebody is. Null for a place without accounts."""
+  """Asks the store who is signed in, and links the account unless nobody is. Null for a place without accounts."""
   connect(origin: String!): Account
   """Takes a store's games out of the library again."""
   disconnect(origin: String!): Boolean!

@@ -131,11 +131,10 @@ button:disabled { color: var(--text-3); border-color: var(--line); background: n
 .tabs [aria-pressed="true"] { border-color: var(--text); }
 .tabs .dim { color: var(--text-3); }
 .tabs :focus-visible { outline-offset: -3px; }
-.notes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 52px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.notes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 12px; min-height: 52px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .notes span { color: var(--text-2); }
-.notes button:first-of-type { margin-left: auto; }
+.notes li > span { margin-right: auto; }
 .remedy { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 12px; color: var(--text-2); }
-.notes .remedy button { margin: 0; }
 /* A store that answers needs no line. */
 main > .notes > li:not(:has(.remedy)) { display: none; }
 main > .notes:has(.remedy) { margin-bottom: 20px; }

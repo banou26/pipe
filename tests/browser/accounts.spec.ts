@@ -48,17 +48,6 @@ test('a window that the browser does not open is told', async ({ page, context }
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
 })
 
-test('a no to the card of FKN is asked for once', async ({ page, context }) => {
-  const { state, fillIn } = await openFkn(context)
-  state.allows = false
-  await page.goto('/library')
-  const window = context.waitForEvent('page')
-  await page.getByRole('button', { name: 'Connect GOG' }).click()
-  await fillIn(await window, 'https://auth.gog.com/', 'https://www.gog.com/on_login_success')
-  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
-  expect(state.cards).toHaveLength(1)
-})
-
 test('a sign-out that FKN could not do is told, and the store stays connected', async ({ page, context }) => {
   await connect(page, context)
   await answerWith(context, "clearCookies: () => tell('clear'),", "clearCookies: async () => { throw Error('frame.clearCookies: the frame is gone') },")

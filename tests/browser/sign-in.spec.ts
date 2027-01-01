@@ -68,31 +68,48 @@ test('Steam, whose form also stands beside its library, brings the games of whoe
   await expect.poll(() => state.kept).toEqual(['store.steampowered.com'])
 })
 
-test('a no to the card ends it, and one can try again', async ({ page, context }) => {
+test('after a no to the card the store stays connected, and Allow asks again', async ({ page, context }) => {
   const { state, press, fillIn } = await start(page, context)
+  const allow = page.getByRole('button', { name: 'Allow' })
   state.allows = false
   const window = await press('Connect GOG')
   await fillIn(window, ...GOG)
-  await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
+  await expect(page.locator('main > .notes')).toHaveText('GOGNo accessAllow')
   expect(window.isClosed()).toBe(true)
-  expect(state.asked).toEqual([])
+  state.isResting = true
+  await allow.click()
+  await expect(page.getByRole('status')).toHaveText('Try again in a few seconds')
+
+  // At a later start FKN gives the same no by itself.
+  state.isResting = false
+  await page.goto('/settings')
+  await expect(page.getByRole('button', { name: 'Disconnect' })).toBeEnabled()
+  await expect(allow).toBeEnabled()
+  expect(state).toMatchObject({ asked: [], cards: { length: 1 } })
+  state.allows = true
+  await allow.click()
+  await expect.poll(() => state.cards.length).toBe(2)
+  await page.goto('/library')
+  await expect(owned(page)).toHaveText([/Knight 1/, /Moon Garden/])
 })
 
 test('somebody who closes the window is asked nothing more', async ({ page, context }) => {
   const { state, press } = await start(page, context)
   const window = await press('Connect GOG')
   await window.waitForLoadState()
+  // They were in before Pipe saw it, and a store that is not connected has no Disconnect.
+  state.isSignedIn = true
   await window.close()
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   await page.waitForTimeout(500)
-  expect(state).toMatchObject({ cards: [], asked: [] })
+  expect(state).toMatchObject({ cards: [], asked: [], isSignedIn: false })
 })
 
 test('a store that wants to look at its visitor first asks for the extension', async ({ page, context }) => {
   const { state, press, fillIn } = await start(page, context)
   state.isChecked = true
   await fillIn(await press('Connect itch.io'), ...ITCH)
-  await expect(page.getByRole('button', { name: 'Get the extension for itch.io' }).locator('.mark')).toBeVisible()
+  await expect(page.locator('main > .notes')).toHaveText('itch.ioNo accessGet the extension')
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'itch.io' })).toHaveText('itch.ioNo accessGet the extension')
+  await expect(page.getByRole('listitem').filter({ hasText: 'itch.io' })).toHaveText('itch.ioNo accessGet the extensionDisconnect')
 })

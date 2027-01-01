@@ -112,7 +112,8 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
       },
       connect: async (_parent, { origin }) => {
         const account = await accounts.check(origin)
-        if (account?.state === 'SIGNED_IN') await choose(link(kept, origin, true))
+        // Also where the store's answer is kept back: somebody is in there, and only a connected store has a Disconnect.
+        if (account && account.state !== 'SIGNED_OUT') await choose(link(kept, origin, true))
         return accounts.of(origin) ?? null
       },
       disconnect: (_parent, { origin }) => choose(link(kept, origin, false)),

@@ -39,7 +39,14 @@ const inPage = async ({ url, method, headers, body }: Question): Promise<Answer>
 const attachFrame = ((options: { cookies?: string }) => (options.cookies === 'native' ? attachNativeFrame : attachCloudFrame)(options as never)) as typeof AttachFrame
 const client = { attachFrame, isLocatorInvalid, isLocatorUnsupported, isPermissionDenied }
 
-type Page = { frame: Promise<Frame>, close: () => void }
+type Page = { frame: Promise<Frame>, allowed?: Promise<Frame> | undefined, close: () => void }
+
+/** The frame, once the person lets Pipe ask there: one card for all that wait for it. */
+const allowed = (page: Page) => page.allowed ??= page.frame.then(async frame => {
+  const [answer] = await frame.requestPermissions([{ category: 'evaluation', reason: REASON }])
+  if (!answer!.allow) throw refusal('NotAllowed')
+  return frame
+})
 
 export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>) => {
   /** The hidden pages of each store, by the site they stand at. */
@@ -56,15 +63,9 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       iframe.remove()
       if (pages.get(origin)!.get(site) === page) pages.get(origin)!.delete(site)
     }
-    const attach = async () => {
-      // FKN's card names every domain, so there is none but the one that is asked.
-      const frame = await Promise.race([attachCloudFrame({ iframe, blank: { url: site }, cookies: 'synced', domains: [new URL(site).hostname], onClose: close }), tooLate()])
-      // Somebody may take their time over that card.
-      const [answer] = await frame.requestPermissions([{ category: 'evaluation', reason: REASON }])
-      if (!answer!.allow) throw refusal('SignedOut')
-      return frame
-    }
-    const page: Page = { frame: attach(), close }
+    // FKN's card names every domain, so there is none but the one that is asked.
+    const frame = Promise.race([attachCloudFrame({ iframe, blank: { url: site }, cookies: 'synced', domains: [new URL(site).hostname], onClose: close }), tooLate()])
+    const page: Page = { frame, close }
     pages.get(origin)!.set(site, page)
     return page
   }
@@ -78,13 +79,16 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       if (await hasExtension()) return letIn(await extensionFetch(input, { ...init, credentials: 'include', cache: 'no-store', reason: REASON }))
       const { url, method, headers, body } = new Request(input, init)
       page = pageOf(origin, new URL(url).origin)
-      const { status, isCheck, type, text } = await (await page.frame).evaluate(inPage, { url, method, headers: [...headers], body: body ? await new Response(body).text() : undefined })
+      const { status, isCheck, type, text } = await (await allowed(page)).evaluate(inPage, { url, method, headers: [...headers], body: body ? await new Response(body).text() : undefined })
       // The store wants to look at its visitor on a page of its own. Pipe stops there, and with the extension the person goes on in their own browser.
       if (isCheck) throw refusal('NeedsExtension')
       return new Response(text, { status, headers: { 'content-type': type } })
     } catch (error) {
-      page?.close() // The next try gets a new one.
-      throw isLocatorDenied(error) || isPermissionDenied(error) ? refusal('SignedOut') : error
+      const isNo = (error as Error).name === 'NotAllowed' || isLocatorDenied(error) || isPermissionDenied(error)
+      // FKN asks again only within a press, which would be over before a new page is there. Any other failure gets a new one.
+      if (!isNo) page?.close()
+      else if (page) page.allowed = undefined
+      throw isNo ? refusal('NotAllowed') : error
     }
   }
 

@@ -15,7 +15,7 @@ export type GameRow = Pick<Game, 'uri' | 'title'>
   & { listing?: ListingRow | undefined }
 
 /** Why a source has no answer for this person. It is an error's `name`, since only that and its message cross a worker. */
-export type Refusal = 'NeedsExtension' | 'NeedsVisit' | 'SignedOut'
+export type Refusal = 'NeedsExtension' | 'NeedsVisit' | 'NotAllowed' | 'SignedOut'
 export const refusal = (name: Refusal) => Object.assign(Error(name), { name })
 
 export type SourceContext = {
@@ -32,7 +32,10 @@ export type SourceContext = {
   ownFetch: Fetch
   /** Where the person is, ISO 3166, for the prices they would pay. */
   country: string
-  /** As the person signed in at this source, inside a page of its `account`. Throws a `SignedOut` refusal without one. */
+  /**
+   * As the person signed in at this source, inside a page of its `account`. Throws a `SignedOut` refusal without one, and a
+   * `NotAllowed` one when they said no to FKN's question for it.
+   */
   accountFetch: Fetch
 }
 
