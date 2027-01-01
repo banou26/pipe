@@ -124,6 +124,11 @@ test('where GOG answers too late for the press, a link leads to it', async ({ pa
 })
 
 test('somebody whose other account GOG does not know is led to where GOG links it, without a card', async ({ page, context }) => {
+  // Pipe waits ten seconds for somebody to come home from GOG.
+  await page.addInitScript(() => {
+    const later = setTimeout
+    Object.assign(window, { setTimeout: (run: () => void, ms?: number, ...args: unknown[]) => later(run, ms === 10_000 ? 2_000 : ms, ...args) })
+  })
   const { state, connect, dialog } = await begin(page, context)
   await connect.click()
   await choices(page).getByText('Steam').click()
@@ -258,8 +263,11 @@ for (const [width, height] of [[1280, 720], [390, 800], [360, 740]] as const) {
     await page.goto('/settings')
     await page.getByRole('listitem').filter({ hasText: 'GOG' }).getByRole('button', { name: 'Connect' }).dblclick()
     await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
-    // Under the lower part of this one comes the link to open it again, and under the last one Back.
-    await choices(page).getByText('Steam').dblclick({ position: { x: 20, y: 38 } })
+    // Under the lower part of this one comes the link to open it again, for whoever is slow with the second press, and under the last one Back.
+    await choices(page).getByText('Steam').click({ position: { x: 20, y: 38 } })
+    await expect(dialog.getByRole('link', { name: 'Open Steam' })).toBeVisible()
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
     await expect.poll(() => state.processAsks).toContain('GET /login_process/1')
     await back.dblclick()
     await page.waitForTimeout(500)
