@@ -75,8 +75,8 @@ export type Source = {
    * an empty title, and is asked for with `unnamed`.
    */
   library?: (context: SourceContext) => AsyncIterable<GameRow[]>
-  /** What another place knows of such a product. One that is no game keeps the empty title. */
-  unnamed?: (uri: string, context: SourceContext) => Promise<GameRow>
+  /** What another place knows of such a product, beside all that the person owns here. One that is no game keeps the empty title. */
+  unnamed?: (uri: string, owned: ReadonlySet<string>, context: SourceContext) => Promise<GameRow>
   /** A fresh address for one part of a file, null when the store gives this person none. */
   download?: (file: string, part: string, context: SourceContext) => Promise<Download | null>
 }

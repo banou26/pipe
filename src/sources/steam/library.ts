@@ -61,9 +61,9 @@ const askGames = async (numbers: readonly number[], { country, ...tables }: Tabl
 }
 
 /** By GOG's games database. Most of what Steam does not name is a server or a tool, and some of it a game that left the store. */
-export const unnamed = async (uri: string, context: SourceContext): Promise<GameRow> => {
+export const unnamed = async (uri: string, owned: ReadonlySet<string>, context: SourceContext): Promise<GameRow> => {
   const appid = Number(uri.slice('steam:'.length))
-  const game = await askSteamGame(String(appid), context)
+  const game = await askSteamGame(String(appid), number => owned.has(`steam:${number}`), context)
   if (!game?.title) return { uri, title: '' }
   const { listing, ...entry } = nameRow({ appid, name: game.title })
   // The store sends whoever opens its own page for the game to the front page.

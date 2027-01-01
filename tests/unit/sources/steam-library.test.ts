@@ -114,8 +114,8 @@ test('a game that is offered nowhere is owned all the same, with no more than it
 })
 
 /** What Pipe makes of a number without a name at Steam, by the answer of GOG's games database. */
-const unnamed = (number: number, answer: Answer) =>
-  steam.unnamed!(`steam:${number}`, setup({ [`gamesdb.gog.com/platforms/steam/external_releases/${number}`]: answer }).context)
+const unnamed = (number: number, answer: Answer, ...owned: number[]) =>
+  steam.unnamed!(`steam:${number}`, new Set([number, ...owned].map(number => `steam:${number}`)), setup({ [`gamesdb.gog.com/platforms/steam/external_releases/${number}`]: answer }).context)
 const deadpool = (change: object = {}) => ({ ...savedAtGog('gamesdb-deadpool-from-steam'), ...change })
 
 test('a game that left the store has its name and picture from GOG, and is owned and started like any other', async () => {
@@ -166,6 +166,14 @@ test('an edition that stood beside the plain game is one too', async () => {
   const plain = savedAtGog('gamesdb-rust-staging-from-steam')
   expect(await unnamed(700580, { ...plain, title: { '*': 'Rust Gold' } })).toMatchObject({ title: 'Rust Gold' })
   expect(await unnamed(700580, { ...plain, title: { '*': 'Rust: Deluxe Edition' } })).toMatchObject({ title: 'Rust: Deluxe Edition' })
+})
+
+test('a game under the number it had before is one for whoever has no other', async () => {
+  // GOG files the two numbers under one game, the new one first.
+  const old = savedAtGog('gamesdb-rust-staging-from-steam')
+  const renumbered = { ...old, title: old.game.title }
+  expect(await unnamed(700580, renumbered)).toMatchObject({ uri: 'steam:700580', title: 'Rust', listing: { isOwned: true } })
+  expect(await unnamed(700580, renumbered, 252490)).toEqual({ uri: 'steam:700580', title: '' })
 })
 
 test('a game can have such a word in its name, and a question that fails says nothing of it', async () => {

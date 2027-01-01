@@ -221,16 +221,16 @@ test('an account taken out right away, or as its reading ends, leaves nothing ei
 /** A library of one game and `count` products without a name. What `answer` says of one comes a second after the question. */
 const withUnnamed = (count: number, kept: Record<string, GameRow[]>, answer: (uri: string) => GameRow) => {
   const numbers = Array.from({ length: count }, (_, index) => `steam:${index + 1}`)
-  const ask = vi.fn(async (uri: string) => { await wait(1_000); return answer(uri) })
+  const ask = vi.fn(async (uri: string, _owned: ReadonlySet<string>) => { await wait(1_000); return answer(uri) })
   const all = setup({ steam: async function* () { await wait(500); yield [owned('steam:0'), ...numbers.map(unnamed)] } }, kept, { unnamed: ask })
   const given = all.watch()
   all.accounts.link('steam', true)
-  return { ...all, given, asked: () => ask.mock.calls.map(([uri]) => uri) }
+  return { ...all, given, asked: () => ask.mock.calls.map(([uri]) => uri), told: () => ask.mock.calls.map(([, owned]) => [...owned]) }
 }
 const down = (): never => { throw Error('down') }
 
 test('what a store does not name is asked for after its games, three at a time, and nobody waits for it', async () => {
-  const { given, asked } = withUnnamed(7, {}, uri => uri === 'steam:5' ? owned(uri, 'Found') : unnamed(uri))
+  const { given, asked, told } = withUnnamed(7, {}, uri => uri === 'steam:5' ? owned(uri, 'Found') : unnamed(uri))
   await vi.advanceTimersByTimeAsync(400)
   expect(asked()).toEqual([])
   await vi.advanceTimersByTimeAsync(400)
@@ -240,6 +240,7 @@ test('what a store does not name is asked for after its games, three at a time, 
   expect(asked()).toHaveLength(6)
   await vi.advanceTimersByTimeAsync(3_000)
   expect(asked()).toHaveLength(7)
+  expect(new Set(told().map(uris => uris.length))).toEqual(new Set([8]))
   expect(given.at(-1)!.games).toMatchObject([{ uri: 'steam:0' }, { uri: 'steam:5', title: 'Found', isOwned: true }])
 })
 

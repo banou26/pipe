@@ -162,6 +162,9 @@ test('a game that left Steam stands in the library as GOG knows it, and no produ
   const numbers = () => asked.flatMap(address => /gamesdb.*\/steam\/external_releases\/(\d+)/.exec(address)?.[1] ?? [])
   let failed = 0
   await page.route(/external_releases%2F91$/, route => { failed++; return route.fulfill({ status: 500, body: '' }) })
+  // An earlier Pipe asked for one of them, and knew less of what a game is.
+  await page.goto('/privacy')
+  await page.evaluate(async () => (await caches.open('pipe')).put('/library/steam.json', Response.json([{ uri: 'steam:90', title: '' }])))
   await page.goto('/library')
   await page.getByRole('button', { name: 'Connect Steam' }).click()
   const games = page.locator('main').getByRole('link')
@@ -180,7 +183,8 @@ test('a game that left Steam stands in the library as GOG knows it, and no produ
 
   await page.getByRole('link', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Disconnect' }).click()
-  await expect.poll(() => page.evaluate(async () => (await (await caches.open('pipe')).match('/library/steam.json'))!.json())).toEqual([])
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('pipe.2')).match('/library/steam.json'))!.json())).toEqual([])
+  expect(await page.evaluate(() => caches.keys())).toEqual(['pipe.2'])
 })
 
 test('a library without a game has nothing to choose among, and offers the stores that are not connected', async ({ page }) => {

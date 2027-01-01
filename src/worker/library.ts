@@ -15,17 +15,21 @@ export type LibraryCopies = {
   write: (origin: string, rows: readonly GameRow[]) => Promise<void>
 }
 
+/** It gets a new name when another product counts as a game, so that all without a name are asked for anew. */
+const CACHE = 'pipe.2'
 const addressOf = (origin: string) => `/library/${origin}.json`
 /** Where a browser keeps nothing for a page, the library is only not there before its store has answered. */
 export const deviceCopies: LibraryCopies = {
   read: async origin => {
     try {
-      const copy = await (await caches.open('pipe')).match(addressOf(origin))
+      // What Pipe kept until January 2, 2027.
+      await caches.delete('pipe')
+      const copy = await (await caches.open(CACHE)).match(addressOf(origin))
       return copy ? await copy.json() as GameRow[] : []
     } catch { return [] }
   },
   write: async (origin, rows) => {
-    try { await (await caches.open('pipe')).put(addressOf(origin), Response.json(rows)) } catch {}
+    try { await (await caches.open(CACHE)).put(addressOf(origin), Response.json(rows)) } catch {}
   },
 }
 
@@ -57,10 +61,11 @@ export const createLibrary = ({ sources, accounts, store, contextOf, copies }: {
     const copy = owned.flatMap(row => isNamed(row) ? row : last.get(row.uri) ?? [])
     void copies.write(id, copy)
 
+    const uris = new Set(owned.map(({ uri }) => uri))
     const unasked = owned.filter(row => !isNamed(row) && !last.has(row.uri))
     // Three rounds without any answer, and that place is down. The next start asks for the others.
     for (let start = 0, silent = 0; start < unasked.length && silent < 3; start += AT_ONCE) {
-      const asks = unasked.slice(start, start + AT_ONCE).map(({ uri }) => source.unnamed!(uri, contextOf(source, signal)).catch(() => []))
+      const asks = unasked.slice(start, start + AT_ONCE).map(({ uri }) => source.unnamed!(uri, uris, contextOf(source, signal)).catch(() => []))
       const rows = (await Promise.all(asks)).flat()
       if (signal.aborted) return
       silent = rows.length ? 0 : silent + 1

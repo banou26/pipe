@@ -12,6 +12,7 @@ type Release = {
   title: Words
   first_release_date: string | null
   game: {
+    title: Words
     summary: Words
     first_release_date: string | null
     genres: { name: Words }[]
@@ -49,13 +50,19 @@ const fieldsOfRelease = ({ title, game }: Release) => fieldsOf({
  */
 const steamRelease = ({ game }: Release) => game.releases.find(({ platform_id, external_id }) => platform_id === 'steam' && /^\d+$/.test(external_id))
 
-/** The game that has this number at Steam, undefined for a tool, an add-on or the test server of a game. */
-export const askSteamGame = async (number: string, context: SourceContext) => {
+/**
+ * The game that has this number at Steam, undefined for a tool, an add-on or the test server of a game. `isOwned` tells whether
+ * the person has another number.
+ */
+export const askSteamGame = async (number: string, isOwned: (number: string) => boolean, context: SourceContext) => {
   const release = await askRelease('steam', number, context)
   if (release?.type !== 'game') return undefined
   const { title, first_release_date, game } = release
-  // An edition that stood beside the plain game, such as "Pirates of Black Cove Gold", has a number of its own.
-  if (steamRelease(release)?.external_id !== number && !/\b(edition|gold)\W*$/i.test(title['*'])) return undefined
+  const main = steamRelease(release)?.external_id
+  // A game that got a new number keeps its name under the old one, and an edition that stood beside the plain game, such as
+  // "Pirates of Black Cove Gold", has one of its own.
+  const isOld = title['*'] === game.title['*'] && !isOwned(main!)
+  if (main !== number && !isOld && !/\b(edition|gold)\W*$/i.test(title['*'])) return undefined
   // Some test servers have an entry of their own, such as "Just Survive Test Server". "Test Drive Unlimited 2" is a game.
   if (/\b(beta|demo|playtest|server|test)\W*$/i.test(title['*'])) return undefined
   return {
