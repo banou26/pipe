@@ -171,6 +171,20 @@ test.each<[string, string, [number, ...string[]][]]>([
   expect(window.signing).toEqual({ value })
 })
 
+test('a captcha that comes after the form, on the store\'s own site, is told as one', async () => {
+  for (const [looks, isClosedByPipe] of [[12, false], [20, true]] as const) {
+    const window = signingIn(false, { captcha: '#check' })
+    await vi.advanceTimersByTimeAsync(0)
+    await window.show([FORM])
+    for (let look = 0; look < looks; look++) await window.show(['#check'])
+    if (!isClosedByPipe) {
+      expect(window.signing).toEqual({})
+      await window.leave()
+    }
+    expect(window.signing).toEqual({ value: 'stopped' })
+  }
+})
+
 test('whoever is in right after a while at the captcha is in', async () => {
   const window = await standingAt(false, { captcha: '#check', marker: '.who' }, [12, '#check'])
   await window.show(['.who'])

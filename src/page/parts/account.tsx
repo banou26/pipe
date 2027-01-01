@@ -21,8 +21,8 @@ export const useAccounts = () => useLive(ACCOUNTS, {}).data?.accounts ?? []
 
 /** Shows FKN's card for its extension, and asks every store again once it is there. */
 export const getExtension = async () => {
-  // The card stands under an open window of Pipe, where nobody reaches it.
-  document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+  // The card stands under any open window of Pipe, where nobody reaches it.
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close()
   const isAdded = await addExtension('Search itch.io and show the games you own')
   if (isAdded) askAgain()
   return isAdded

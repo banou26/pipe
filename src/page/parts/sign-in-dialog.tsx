@@ -33,11 +33,14 @@ const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Openi
   const { nameOf, providersOf, providersUrlOf } = usePlaces()
   const name = nameOf(origin)
   const [way, setWay] = useState<{ provider: string, url?: string, isThrough?: true }>()
-  /** How the way before ended, where it led nowhere. */
-  const [end, setEnd] = useState<string>()
+  /** How the last way ended, until the next one begins. */
+  const [end, setEnd] = useState(problem?.title)
   const provider = way?.provider
   // The way is over when what went wrong at the store comes back here.
-  useEffect(() => { setWay(undefined) }, [problem])
+  useEffect(() => {
+    setWay(undefined)
+    setEnd(problem?.title)
+  }, [problem])
   useEffect(() => {
     if (!provider) return
     setEnd(undefined)
@@ -70,7 +73,7 @@ const SignInDialog = ({ origin, problem, onSignIn, onExtension, onClose }: Openi
     )
   }
   return (
-    <Dialog title={end ?? problem?.title ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
+    <Dialog title={end ?? `Connect ${name}`} look="dialog-sign-in" closedby="closerequest" onClose={onClose}>
       {problem?.isCaptcha && (canAddExtension() || canGetDesktop()) && (
         <div class="ways">
           {canAddExtension() && <button onClick={onExtension}>Get the extension</button>}

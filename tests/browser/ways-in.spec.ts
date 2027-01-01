@@ -1,6 +1,8 @@
 // How somebody without the extension gets into a store other than by its form, and what Pipe offers when the captcha there fails.
 import type { BrowserContext, Page } from '@playwright/test'
 
+import { readFileSync } from 'node:fs'
+
 import { devices, expect, test } from '@playwright/test'
 
 import { lookFaster, openFkn } from './fkn.ts'
@@ -193,6 +195,43 @@ test('a sign-in that GOG does not begin, or waits for no longer, is told where i
   await expect(dialog).toBeVisible()
 })
 
+test('how a way ended is told until the next one begins', async ({ page, context }) => {
+  const { state, connect, dialog } = await begin(page, context)
+  const script = readFileSync(new URL('../fakes/fkn.app/frame.js', import.meta.url), 'utf8')
+  const withoutPages = script.replace('goto: load,', "goto: async () => { throw Error('frame.goto: the site did not answer') },")
+  expect(withoutPages).not.toBe(script)
+  await context.route('https://fkn.app/frame.js', route => route.fulfill({ contentType: 'text/javascript', body: withoutPages }))
+  await connect.click()
+  await choices(page).getByText('Google').click()
+  await expect.poll(() => state.processes).toHaveLength(1)
+  Object.assign(state.processes[0]!, { token: 'ana', hasAccount: true })
+  await expect(page.getByRole('dialog', { name: 'No answer from GOG' })).toBeVisible()
+  await choices(page).getByText('Xbox').click()
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for Xbox')
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+  await expect(dialog).toBeVisible()
+})
+
+test('by keyboard a second Enter ends nothing, and Escape leads back to the button that was pressed', async ({ page, context }) => {
+  const { state, connect, dialog } = await begin(page, context)
+  const enterTwice = async () => {
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(120)
+    await page.keyboard.press('Enter')
+  }
+  await connect.press('Enter')
+  await choices(page).getByText('Google').focus()
+  await enterTwice()
+  await expect(dialog.getByRole('status')).toHaveText('Waiting for Google')
+  await dialog.getByRole('button', { name: 'Back' }).focus()
+  await enterTwice()
+  await expect(choices(page)).toHaveText([...WAYS, 'Email and password'])
+  expect(state.processes).toHaveLength(1)
+  await page.keyboard.press('Escape')
+  await expect(connect).toBeFocused()
+})
+
 test('only its own buttons and Escape end the waiting, and one leads back', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const { state, connect, dialog } = await begin(page, context)
@@ -245,6 +284,7 @@ test('whoever closes the dialog while GOG lets them in gets in, and no second on
   await page.keyboard.press('Escape')
   // Out of the document too, which comes a moment after it is closed.
   await expect(page.locator('dialog')).toHaveCount(0)
+  await page.waitForTimeout(800)
   await connect.click({ force: true })
   await page.waitForTimeout(300)
   expect(await page.locator('dialog').count()).toBe(0)
@@ -419,6 +459,20 @@ test.describe('with the extension to come', () => {
     await page.getByRole('button', { name: 'More', exact: true }).click()
     await page.getByRole('button', { name: 'Join with' }).click()
     await page.getByRole('dialog', { name: 'Join with' }).getByRole('button', { name: 'Get the extension' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('fake.extension'))).toBe('yes')
+  })
+
+  test('a captcha that fails over the window of Join closes both before that card comes', async ({ page }) => {
+    await openStores(page)
+    await page.addInitScript(() => localStorage.setItem('fake.captcha', '2500'))
+    await page.goto('/library')
+    await page.getByRole('button', { name: 'Connect itch.io' }).click()
+    await page.getByRole('link', { name: 'Browse' }).click()
+    await page.locator('main').getByRole('link', { name: 'Moon Garden' }).first().click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Join with' }).click()
+    await page.getByRole('dialog', { name: "itch.io's captcha failed" }).getByRole('button', { name: 'Get the extension' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect.poll(() => page.evaluate(() => localStorage.getItem('fake.extension'))).toBe('yes')
   })

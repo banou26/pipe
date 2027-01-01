@@ -147,12 +147,12 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
           return false
         },
       }, { client, signal: givingUp.signal })
+      // First, since a captcha can come after the form as well.
+      if (status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER)) return 'stopped'
       // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
-      if (status === 'authed' || (status === 'closed' && isPastForm)) {
-        closePages(origin)
-        return 'authed'
-      }
-      return status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER) ? 'stopped' : status
+      if (status !== 'authed' && !(status === 'closed' && isPastForm)) return status
+      closePages(origin)
+      return 'authed'
     },
     /**
      * Signs in without a window and without a card, at an address that the store made for this person. Its sign-in page comes

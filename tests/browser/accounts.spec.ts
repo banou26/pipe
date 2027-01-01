@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test } from '@playwright/test'
 
-import { openFkn } from './fkn.ts'
+import { lookFaster, openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
 import { connectGog } from './stores.ts'
 
@@ -41,6 +41,7 @@ test('a sign-in page that does not come is told', async ({ page, context }) => {
 })
 
 test('of two windows of one store the second can close, and whoever came in by the first stays', async ({ page, context }) => {
+  await lookFaster(page)
   const { state, fillIn } = await openFkn(context)
   await page.goto('/library')
   const first = context.waitForEvent('page')
@@ -53,7 +54,7 @@ test('of two windows of one store the second can close, and whoever came in by t
   await fillIn(await first, 'https://store.steampowered.com/login/', 'https://store.steampowered.com/')
   await expect(disconnect(page)).toBeVisible({ timeout: 12_000 })
   await (await second).close()
-  await page.waitForTimeout(2_000)
+  await page.waitForTimeout(3_500)
   expect(state.isSignedIn).toBe(true)
 })
 
