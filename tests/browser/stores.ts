@@ -6,6 +6,12 @@ import { readFileSync } from 'node:fs'
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/${path}`, import.meta.url), 'utf8')
 const saved = (name: string) => JSON.parse(fixture(`gog/${name}.json`))
 
+/** Signs in at GOG's own form, which stands among the other ways in where the extension is missing. */
+export const connectGog = async (page: Page) => {
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await page.getByRole('button', { name: 'Email and password' }).click()
+}
+
 /** What a store asks for a game, and what it asked before a sale. */
 type Offer = [now: number, full?: number]
 type Game = { id: number, title: string, maker: string, gog?: Offer, itch?: Offer, steam?: Offer, isAsking?: boolean }

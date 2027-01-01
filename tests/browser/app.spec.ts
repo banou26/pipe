@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { DEAR, openStores } from './stores.ts'
+import { DEAR, connectGog, openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
@@ -126,7 +126,7 @@ test('a search shows what it finds, and a store that needs the extension asks fo
 test('an account brings its games, which can be filed, followed and hidden, and takes them along', async ({ page }) => {
   await openStores(page, { library: [1, 100, 102] })
   await page.goto('/library?tab=none')
-  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await connectGog(page)
   const games = page.locator('main').getByRole('link')
   await expect(games).toHaveText([/Knight 1/, /Knight 3/, /Moon Garden/])
   await expect(page.getByRole('button', { name: 'Owned 3' })).toBeVisible()
@@ -189,7 +189,7 @@ test('a library without a game has nothing to choose among, and offers the store
   const connect = page.getByRole('button', { name: /^Connect/ })
   await expect(connect).toHaveText(['Connect GOG', 'Connect Steam', 'Connect itch.io'])
   await expect(page.getByRole('group')).toHaveCount(0)
-  await connect.first().click()
+  await connectGog(page)
   await expect(connect).toHaveText(['Connect Steam', 'Connect itch.io'])
 })
 

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 
 import { openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
-import { openStores } from './stores.ts'
+import { connectGog, openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
@@ -81,7 +81,7 @@ test('a worker that does not come is told, with a way to try again', async ({ pa
 test('"Your games" keep their place on the first page until they are there', async ({ page }) => {
   const { release } = await openStores(page, { library: [1], hold: /getFilteredProducts/ })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await connectGog(page)
   const own = page.getByRole('region', { name: 'Your games' })
   await expect(own.locator('.cell-empty')).toHaveCount(8)
   release()

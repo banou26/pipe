@@ -8,6 +8,6 @@ expose({
   shell: { isAppTab: () => false },
   frameConsent: { request: rows => ask('consent', { rows }) },
   cloud: {
-    fetch: (url, init = {}) => fetch('/relay', { method: 'POST', signal: init.signal, body: JSON.stringify({ url: String(url) }) }),
+    fetch: (url, init = {}) => fetch('/relay', { method: 'POST', signal: init.signal, body: JSON.stringify({ url: String(url), method: init.method ?? 'GET' }) }),
   },
 }, { key: 'fkn-api', transport: { receive: window, emit: parent } })

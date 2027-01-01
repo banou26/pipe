@@ -63,6 +63,19 @@ test('a game that a program of the computer starts is had at its store, since a 
   await expect(page.locator('.acts').getByRole('link')).not.toHaveAttribute('target')
 })
 
+test('a way into GOG with another account opens beside Pipe, which waits for it', async ({ page, context }) => {
+  const { app, links } = await openInFkn(page, context, '/library')
+  const url = 'https://external-accounts.gog.com/login/providers/google/init'
+  await page.route(({ pathname, search }) => pathname === '/relay' && decodeURIComponent(search).startsWith('?https://login.gog.com/login_process/'), route =>
+    route.fulfill({ json: route.request().method() === 'POST' ? { process_id: '1', process_init_url: url } : { status: 'in_progress' } }))
+  const connect = app.getByRole('button', { name: 'Connect GOG' })
+  await connect.evaluate(() => localStorage.removeItem('fake.extension'))
+  await connect.click()
+  await app.getByRole('button', { name: 'Google' }).click()
+  await expect.poll(() => links).toEqual([url])
+  await expect(app.getByRole('dialog')).toContainText('Waiting for Google')
+})
+
 test('the link to the privacy policy of FKN leaves Pipe standing', async ({ page, context }) => {
   const { app, links } = await openInFkn(page, context, '/privacy')
   await app.getByRole('link', { name: 'its privacy policy' }).click()

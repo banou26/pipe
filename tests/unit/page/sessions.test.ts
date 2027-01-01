@@ -253,6 +253,62 @@ test('after a sign-in a new hidden page asks, since an older one has not the coo
   void watch(sessions.signIn('store'))
   await vi.advanceTimersByTimeAsync(10_000)
   expect(await ask()).toBe(2)
+  void watch(sessions.signInAt('store', 'https://login.test/in'))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(await ask()).toBe(3)
+})
+
+/** A sign-in at an address that the store made, in a page that nobody sees. `at` is the page going somewhere. */
+const signingInAt = (steps: { goto?: (url: string) => Promise<void> } = {}) => {
+  const did: string[] = []
+  const listeners = new Set<(event: { origin: string }) => void>()
+  vi.stubGlobal('document', {
+    createElement: () => ({ style: {}, setAttribute: () => {}, remove: () => did.push('removed') }),
+    body: { append: () => did.push('added') },
+  })
+  extension.isExtensionExposed.mockReturnValue(false)
+  cloud.attachFrame.mockReset().mockResolvedValue({
+    goto: async (url: string, { waitUntil = 'load' } = {}) => { did.push(`${waitUntil} ${url}`); await steps.goto?.(url) },
+    on: (_name: string, listener: (event: { origin: string }) => void) => listeners.add(listener),
+    flushCookies: async (options?: object) => { did.push(`kept${options ? ' and told' : ''}`) },
+  })
+  const signing = watch(open().signInAt('store', 'https://login.test/in?token=1'))
+  return { did, signing, at: (origin: string) => { for (const listener of listeners) listener({ origin }) } }
+}
+
+test('an address that the store made signs in without a window, on the cookies of one, and after the sign-in page', async () => {
+  const { did, signing, at } = signingInAt()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(cloud.attachFrame.mock.calls).toMatchObject([[{ cookies: 'synced', domains: ['store.test', 'login.test'] }]])
+  const gone = ['added', 'commit https://login.test/', 'commit https://login.test/in?token=1']
+  expect(did).toEqual(gone)
+  // The store goes on by a script, and what it gives there has to reach the jar before the page goes.
+  at('https://login.test')
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect([did, signing]).toEqual([gone, {}])
+  at(STORE)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(did).toEqual([...gone, 'kept', 'removed'])
+  expect(signing).toEqual({ value: 'authed' })
+})
+
+test('a store that leads nobody home is waited for ten seconds, and one that does not come has failed', async () => {
+  const nobody = signingInAt()
+  await vi.advanceTimersByTimeAsync(9_900)
+  expect(nobody.signing).toEqual({})
+  await vi.advanceTimersByTimeAsync(100)
+  expect(nobody.signing).toEqual({ value: 'authed' })
+  expect(nobody.did.at(-1)).toBe('removed')
+
+  const down = signingInAt({ goto: async () => { throw Error('the site did not answer') } })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(down.signing).toEqual({ value: 'failed' })
+  expect(down.did).toEqual(['added', 'commit https://login.test/', 'removed'])
+
+  cloud.attachFrame.mockReset().mockReturnValue(new Promise(() => {}))
+  const silent = watch(open().signInAt('store', 'https://login.test/in'))
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(silent).toEqual({ value: 'failed' })
 })
 
 test('somebody may take their time over the card of FKN', async () => {

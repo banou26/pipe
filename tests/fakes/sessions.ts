@@ -16,6 +16,11 @@ export const createSessions: typeof real = () => ({
     return letIn(answer)
   },
   signIn: async origin => {
+    if (localStorage.getItem('fake.captcha')) return 'stopped'
+    localStorage.setItem(session(origin), 'yes')
+    return 'authed'
+  },
+  signInAt: async origin => {
     localStorage.setItem(session(origin), 'yes')
     return 'authed'
   },

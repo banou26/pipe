@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 
 import { openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
+import { connectGog } from './stores.ts'
 
 // The real build with the real FKN library, whose other end is played by tests/fakes/fkn.app.
 test.use({ baseURL: REAL })
@@ -19,7 +20,7 @@ const start = async (page: Page, context: BrowserContext) => {
     ...fkn,
     press: async (name: string) => {
       const window = context.waitForEvent('page')
-      await page.getByRole('button', { name }).click()
+      await (name === 'Connect GOG' ? connectGog(page) : page.getByRole('button', { name }).click())
       return window
     },
   }

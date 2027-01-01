@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 
 import { openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
+import { connectGog } from './stores.ts'
 
 test.use({ baseURL: REAL })
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
@@ -21,7 +22,7 @@ const connect = async (page: Page, context: BrowserContext) => {
   const fkn = await openFkn(context)
   await page.goto('/library')
   const window = context.waitForEvent('page')
-  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await connectGog(page)
   await fkn.fillIn(await window, 'https://auth.gog.com/', 'https://www.gog.com/on_login_success')
   await expect(page.locator('main').getByRole('link', { name: 'Moon Garden' })).toBeVisible()
   return fkn
@@ -33,7 +34,7 @@ test('a sign-in page that does not come is told', async ({ page, context }) => {
   await answerWith(context, 'goto: load,', "goto: async () => { throw Error('frame.goto: the site did not answer') },")
   await page.goto('/library')
   const window = context.waitForEvent('page')
-  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await connectGog(page)
   await expect(page.getByRole('status')).toHaveText('No answer from GOG')
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   expect((await window).isClosed()).toBe(true)
@@ -43,7 +44,7 @@ test('a window that the browser does not open is told', async ({ page, context }
   await openFkn(context)
   await page.addInitScript(() => { window.open = () => null })
   await page.goto('/library')
-  await page.getByRole('button', { name: 'Connect GOG' }).click()
+  await connectGog(page)
   await expect(page.getByRole('status')).toHaveText('Your browser blocked the window')
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
 })

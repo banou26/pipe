@@ -15,7 +15,7 @@ test('every site that the code names is in the manifest', () => {
   const named = new Set(files.flatMap(file => [...read(`src/${file}`).matchAll(/https:\/\/((?:\$\{\w+\}\.)?[\w-]+(?:\.[\w-]+)+)/g)].map(([, host]) => host!.replace(/^\$\{\w+\}/, 'any'))))
   expect(named.size).toBeGreaterThan(10)
   // Places to go to, which Pipe itself asks nothing.
-  const links = ['fkn.app', 'github.com', 'steamcommunity.com', 'www.gogalaxy.com']
+  const links = ['fkn.app', 'github.com', 'steamcommunity.com', 'www.fkn.app', 'www.gogalaxy.com']
   expect([...named].filter(host => !isListed(host) && !links.includes(host))).toEqual([])
 })
 

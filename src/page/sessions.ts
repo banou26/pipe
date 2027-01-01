@@ -22,6 +22,9 @@ const FORM = 'input[type=password]'
 const STOPPED_AFTER = 10
 const GIVEN_UP_AFTER = 20
 
+/** How long a sign-in may take to come back to the store by scripts of its pages. */
+const HOMECOMING = 10_000
+
 /** Without an end to the wait, a store whose hidden page never comes would be looked at for ever. */
 const tooLate = () => new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('FKN did not answer')), 30_000) })
 
@@ -53,17 +56,23 @@ const allowed = (page: Page) => page.allowed ??= page.frame.then(async frame => 
   return frame
 })
 
+/** Stands in the page where nobody sees it. */
+const hiddenIframe = (title: string) => {
+  const iframe = document.createElement('iframe')
+  iframe.title = title
+  iframe.tabIndex = -1
+  iframe.setAttribute('aria-hidden', 'true')
+  iframe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 400px; height: 300px; border: 0; clip-path: inset(100%); pointer-events: none'
+  document.body.append(iframe)
+  return iframe
+}
+
 export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>) => {
   /** The hidden pages of each store, by the site they stand at. */
   const pages = new Map<string, Map<string, Page>>(Object.keys(places).map(origin => [origin, new Map()]))
 
   const openPage = (origin: string, site: string) => {
-    const iframe = document.createElement('iframe')
-    iframe.title = origin
-    iframe.tabIndex = -1
-    iframe.setAttribute('aria-hidden', 'true')
-    iframe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 400px; height: 300px; border: 0; clip-path: inset(100%); pointer-events: none'
-    document.body.append(iframe)
+    const iframe = hiddenIframe(origin)
     const close = () => {
       iframe.remove()
       if (pages.get(origin)!.get(site) === page) pages.get(origin)!.delete(site)
@@ -75,6 +84,8 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
     return page
   }
   const pageOf = (origin: string, site = homeOf(origin)) => pages.get(origin)!.get(site) ?? openPage(origin, site)
+  /** After a sign-in, so that new ones start with its cookies. */
+  const closePages = (origin: string) => { for (const page of pages.get(origin)!.values()) page.close() }
   const homeOf = (origin: string) => new URL(places[origin]!.url).origin
 
   const accountFetch: PageFunctions['accountFetch'] = async (origin, input, init) => {
@@ -136,10 +147,33 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
           return false
         },
       }, { client, signal: givingUp.signal })
-      for (const page of pages.get(origin)!.values()) page.close() // New ones start with the cookies of the window.
+      closePages(origin)
       if (status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER)) return 'stopped'
       // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
       return status === 'closed' && isPastForm ? 'authed' : status
+    },
+    /**
+     * Signs in without a window and without a card, at an address that the store made for this person. Its sign-in page comes
+     * first, and tells the store where to go on.
+     */
+    signInAt: async (origin: string, address: string) => {
+      const { signInUrl, domains } = places[origin]!
+      const iframe = hiddenIframe(origin)
+      try {
+        const frame = await Promise.race([attachCloudFrame({ iframe, cookies: 'synced', domains }), tooLate()])
+        await frame.goto(signInUrl, { waitUntil: 'commit' })
+        const isHome = new Promise<void>(resolve => { frame.on('document', page => { if (page.origin === homeOf(origin)) resolve() }) })
+        // Behind it stands a whole shop, and nobody sees it load.
+        await frame.goto(address, { waitUntil: 'commit' })
+        await Promise.race([isHome, new Promise(resolve => { setTimeout(resolve, HOMECOMING) })])
+        await frame.flushCookies()
+        return 'authed'
+      } catch {
+        return 'failed'
+      } finally {
+        iframe.remove()
+        closePages(origin)
+      }
     },
     /** Tells FKN that somebody is signed in, which asks them once whether their account may keep that for their other devices. */
     keepSession: async (origin: string) => { if (!await hasExtension()) await (await pageOf(origin).frame).flushCookies({ signedIn: true }) },

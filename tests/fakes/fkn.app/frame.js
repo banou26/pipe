@@ -41,7 +41,7 @@ expose({
     if (operation === 'exists') return inside('selector => Boolean(document.querySelector(selector))', selector)
     throw Error(`This stand-in has no ${operation}`)
   },
-  flushCookies: options => tell('flush', { site: new URL(start).hostname, options }),
+  flushCookies: async options => { if (options?.signedIn) await tell('keep', { site: new URL(start).hostname }) },
   clearCookies: () => tell('clear'),
   ping: () => {},
   sweepStorage: () => {},

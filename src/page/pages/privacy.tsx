@@ -23,8 +23,9 @@ export const Privacy = () => {
       </p>
       <p>
         Without the extension FKN keeps the cookies of your sign-in on this device. Disconnecting the store removes them, also those of a
-        site that you sign in through. If you say yes to it, FKN also keeps the store's cookies encrypted in your FKN account. They stay there
-        after you disconnect, until you remove the sign-in on FKN's Account page under Website sign-ins.
+        site that you sign in through, unless that opened in a tab of its own. If you say yes to it, FKN also keeps the store's cookies
+        encrypted in your FKN account. They stay there after you disconnect, until you remove the sign-in on FKN's Account page under
+        Website sign-ins.
       </p>
 
       <h2>Who is asked</h2>
@@ -48,7 +49,7 @@ export const Privacy = () => {
         Ask at <Outward href="https://github.com/banou26/pipe/issues">github.com/banou26/pipe</Outward>. Pipe is independent of these stores.
         The names, pictures and texts of the games belong to their owners.
       </p>
-      <p>Last updated January 1, 2027</p>
+      <p>Last updated January 2, 2027</p>
     </main>
   )
 }

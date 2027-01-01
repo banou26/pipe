@@ -1,4 +1,5 @@
 import type { AccountsSubscription, AnswerState } from '../../generated/graphql.ts'
+import type { SigningIn } from './sign-in-dialog.tsx'
 
 import { useState } from 'preact/hooks'
 
@@ -9,6 +10,7 @@ import { ask, askAgain, useLive } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { ACCOUNTS, CONNECT, DISCONNECT } from '../questions.ts'
 import { Outward } from './outward.tsx'
+import { SignInDialog } from './sign-in-dialog.tsx'
 import { StoreMark } from './store-mark.tsx'
 import { say } from './toast.tsx'
 
@@ -24,41 +26,61 @@ export const getExtension = async () => {
 }
 
 /**
- * Opens the store's sign-in and links the account of whoever comes back signed in. Nothing is awaited before the window,
- * which a browser opens for a press alone. Somebody who closed it at the form is asked nothing more.
+ * Links the account of whoever is signed in there, once `signingIn` is over where that is still to come. Somebody who closed
+ * its window at the form is asked nothing more.
  */
-const enter = async ({ origin, isLinked }: Account, name: string) => {
-  const status = await signIn(origin)
+const enter = async ({ origin, isLinked }: Account, name: string, signingIn?: SigningIn, provider?: string) => {
+  const status = signingIn ? await signingIn : 'authed'
   if (status === 'blocked') say('Your browser blocked the window')
-  if (status === 'stopped') say(`${name}'s captcha failed`)
   if (status === 'failed' || status === 'unsupported') say(`No answer from ${name}`)
   const found = status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined
+  if (provider && found?.state === 'SIGNED_OUT') say(`No ${name} account with ${provider}`)
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
   if (!isLinked && !found?.isLinked && !isExtensionHere()) await signOut(origin).catch(() => {})
-  return found
+  return { status, found }
 }
 
 export const ConnectButton = ({ account, isBig = false }: { account: Account, isBig?: boolean }) => {
   const { origin, state, isLinked } = account
-  const name = usePlaces().nameOf(origin)
+  const { nameOf, providersOf } = usePlaces()
+  const name = nameOf(origin)
   const [isBusy, setBusy] = useState(false)
+  const [dialog, setDialog] = useState<'ways' | 'stopped'>()
+  const hasOtherWays = providersOf(origin).length > 0
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
   /** Somebody is signed in there, so asking again takes no window. */
   const isIn = isLinked && state !== 'SIGNED_OUT'
-  const connect = async () => {
+  const connect = async (signingIn?: SigningIn, provider?: string) => {
     setBusy(true)
     const at = Date.now()
     try {
-      const found = isIn ? (await ask(CONNECT, { origin })).connect : await enter(account, name)
+      const { status, found } = await enter(account, name, signingIn, provider)
+      if (status === 'stopped') {
+        if (hasOtherWays || canAddExtension()) setDialog('stopped')
+        else say(`${name}'s captcha failed`)
+      }
       // For ten seconds after a no FKN gives it again by itself, faster than anybody reads the question.
       if (state === 'NOT_ALLOWED' && found?.state === state && Date.now() - at < 1_000) say('Try again in a few seconds')
     } finally { setBusy(false) }
   }
+  const press = () => {
+    if (needsExtension) void getExtension()
+    else if (isIn) void connect()
+    else if (hasOtherWays && !isExtensionHere()) setDialog('ways')
+    // Nothing is awaited before the window, which a browser opens for a press alone.
+    else void connect(signIn(origin))
+  }
   const does = needsExtension ? 'Get the extension' : state === 'NOT_ALLOWED' ? 'Allow' : isIn ? 'Retry' : isLinked ? 'Sign in' : 'Connect'
   return (
-    <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={() => void (needsExtension ? getExtension() : connect())}>
-      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
-    </button>
+    <>
+      <button class={isBig ? 'connect' : undefined} disabled={isBusy} onClick={press}>
+        {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
+      </button>
+      {dialog && (
+        <SignInDialog origin={origin} isStopped={dialog === 'stopped'} onClose={() => setDialog(undefined)} onExtension={() => void getExtension()}
+          onSignIn={(signingIn, provider) => void connect(signingIn, provider)} />
+      )}
+    </>
   )
 }
 

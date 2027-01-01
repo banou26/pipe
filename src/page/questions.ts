@@ -8,7 +8,7 @@ export const CARD = gql(`fragment Card on Game {
   listings { uri origin isOwned price { amount fullAmount currency saleEnds } webPlayer { url } }
 }`)
 
-export const PLACES = gql(`query Places { origins { id name url isStore } genres { id name } }`)
+export const PLACES = gql(`query Places { origins { id name url isStore providers } genres { id name } }`)
 
 export const GAME_PAGE = gql(`subscription GamePage($input: GamePageInput!) {
   gamePage(input: $input) { games { ...Card } hasMore sources { origin state } }
@@ -42,6 +42,7 @@ export const GAME = gql(`subscription Game($uri: String!) {
 }`)
 
 export const ACCOUNTS = gql(`subscription Accounts { accounts { origin state name isLinked } }`)
+export const SIGN_IN = gql(`subscription SignIn($origin: String!, $provider: String!) { signIn(origin: $origin, provider: $provider) { url endUrl } }`)
 
 export const FOLLOW = gql(`mutation Follow($uri: String!, $on: Boolean!) { follow(uri: $uri, on: $on) }`)
 export const HIDE = gql(`mutation Hide($uri: String!, $on: Boolean!) { hide(uri: $uri, on: $on) }`)

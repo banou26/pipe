@@ -35,4 +35,5 @@ export const handleRequest: Fetch = async (...request) => (await started)(...req
 
 /** Nothing is awaited here: a browser opens a window for a press alone. */
 export const signIn = (origin: string) => sessions.signIn(origin)
+export const signInAt = (origin: string, address: string) => sessions.signInAt(origin, address)
 export const signOut = (origin: string) => sessions.signOut(origin)

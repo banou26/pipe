@@ -1,5 +1,5 @@
 // FKN and the stores around the real build: the real @fkn/lib talks to the stand-ins in tests/fakes/fkn.app.
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Page, Route } from '@playwright/test'
 
 import { ANSWERED, answerOf } from './stores.ts'
 
@@ -28,7 +28,17 @@ const CAPTCHAS: Record<string, (isFailed: boolean) => string> = {
   'itch.io': () => `<h1>itch.io</h1><div>${TOKEN}</div>`,
 }
 
+/** GOG's sign-in with an account of another site. It is over once it has a token, which leads home for whoever has an account. */
+type Process = { provider: string, token?: string, hasAccount?: boolean }
+
 export type Card = { isWindow: boolean, hosts: string[] }
+type Answer = Parameters<Route['fulfill']>[0]
+
+/** Pipe looks at the window of a sign-in once a second. */
+export const lookFaster = (page: Page) => page.addInitScript(() => {
+  const later = setTimeout
+  Object.assign(window, { setTimeout: (run: () => void, ms?: number, ...args: unknown[]) => later(run, ms === 1_000 ? 50 : ms, ...args) })
+})
 
 export const openFkn = async (context: BrowserContext) => {
   const state = {
@@ -46,15 +56,24 @@ export const openFkn = async (context: BrowserContext) => {
     kept: [] as string[],
     /** What the stores' own pages asked. */
     asked: [] as string[],
+    processes: [] as Process[],
+    /** What GOG was asked about them. */
+    processAsks: [] as string[],
+    /** The tokens that were opened in Pipe's own cookies. */
+    entered: [] as string[],
   }
   const allowed = new Set<string>()
   const refused = new Set<string>()
   await context.addInitScript(() => { for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { Object.assign(window, { pressedAt: Date.now() }) }, true) })
+  const pipe = () => context.pages().find(page => page.url().startsWith('http://localhost'))
   // A page on its way to another one has had no press.
-  const isPressed = () => context.pages().find(page => page.url().startsWith('http://localhost'))!.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000).catch(() => false)
+  const isPressed = () => pipe()?.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000).catch(() => false)
+  /** FKN's card stands under an open dialog of the page, where nobody reaches it. */
+  const isCovered = () => pipe()?.evaluate(() => Boolean(document.querySelector('dialog[open]'))).catch(() => false)
   const answers: Record<string, (args: { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }) => unknown> = {
     // A yes counts for the host from then on, without a further card. So does a no, but for a question within a press.
     consent: async ({ isWindow = false, rows = [] }) => {
+      while (await isCovered()) await new Promise(resolve => setTimeout(resolve, 100))
       const byPress = await isPressed()
       return rows.map(({ hosts }) => {
         if (hosts.every(host => allowed.has(host))) return 'session'
@@ -64,27 +83,55 @@ export const openFkn = async (context: BrowserContext) => {
         return state.allows && 'session'
       })
     },
-    flush: ({ site }) => { state.kept.push(site!) },
+    keep: ({ site }) => { state.kept.push(site!) },
     clear: () => { state.isSignedIn = false },
+  }
+  const storeAnswer = (address: string, library: readonly number[]): Answer => {
+    const answer = answerOf(address, { library })
+    return answer === undefined ? { status: 404, json: {} } : typeof answer === 'string' ? { contentType: 'text/html', body: answer } : { json: answer, headers: ANSWERED }
+  }
+  const processAnswer = (path: string, method: string): Answer => {
+    state.processAsks.push(`${method} ${path}`)
+    const last = path.split('/').at(-1)!
+    if (method === 'GET') {
+      const process = state.processes[Number(last) - 1]
+      return process ? { json: process.token ? { status: 'finished', login_token: process.token } : { status: 'in_progress' } } : { status: 404, json: {} }
+    }
+    const id = state.processes.push({ provider: last })
+    return { json: { process_id: String(id), process_init_url: `https://external-accounts.gog.com/login/providers/${last}/init?redirect_uri=https://login.gog.com/login_process/${id}/back` } }
+  }
+  /** For an hour the relay gives whoever asks the same the same answer. */
+  const relayed = new Map<string, Answer>()
+  const relay = (address: string, method: string) => {
+    const key = `${method} ${address}`
+    const { hostname, pathname } = new URL(address)
+    if (!relayed.has(key)) relayed.set(key, hostname === 'login.gog.com' ? processAnswer(pathname, method) : storeAnswer(address, []))
+    return relayed.get(key)
+  }
+  /** GOG goes on from the sign-in page that was open before, and from a token by a script. */
+  let hasBegun = false
+  const gogScript = ({ hostname, pathname, searchParams }: URL) => {
+    if (hostname === 'auth.gog.com') hasBegun = true
+    if (pathname === '/on_login_success' && searchParams.has('code')) state.isSignedIn = true
+    const token = searchParams.get('login_token')
+    if (token) state.entered.push(token)
+    const process = token && state.processes.find(process => process.token === token)
+    return hasBegun && process && process.hasAccount ? "<script>addEventListener('load', () => setTimeout(() => location.replace('https://www.gog.com/on_login_success?code=1'), 300))</script>" : ''
   }
   await context.route(url => url.hostname !== 'localhost', async route => {
     const request = route.request()
     const url = new URL(request.url())
     const html = (body: string) => route.fulfill({ contentType: 'text/html', body })
-    const store = (address: string, library: readonly number[]) => {
-      const answer = answerOf(address, { library })
-      return route.fulfill(answer === undefined ? { status: 404, json: {} } : typeof answer === 'string' ? { contentType: 'text/html', body: answer } : { json: answer, headers: ANSWERED })
-    }
     if (url.hostname === 'fkn.app') {
       if (url.pathname === '/osra.js') return route.fulfill({ path: file('../node_modules/osra/build/index.js') })
       if (/^\/(broker|frame)\.js$/.test(url.pathname)) return route.fulfill({ path: file(`fakes/fkn.app${url.pathname}`) })
       if (url.pathname === '/state') return route.fulfill({ json: { value: await answers[request.postDataJSON().name]!(request.postDataJSON()) ?? null } })
-      if (url.pathname === '/relay') return store(request.postDataJSON().url, [])
+      if (url.pathname === '/relay') return route.fulfill(relay(request.postDataJSON().url, request.postDataJSON().method))
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')
     }
     const head = state.captcha ? CAPTCHAS[url.hostname]?.(state.captcha === 'failed') : HEADS[url.hostname]?.(state.isSignedIn)
-    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${head ?? ''}${RUNNER}`)
+    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${head ?? ''}${url.hostname.endsWith('gog.com') ? gogScript(url) : ''}${RUNNER}`)
     // What the browser asks itself: pictures, and what itch.io lets every site read.
     if (request.frame().parentFrame()?.url().startsWith('https://fkn.app/') !== true) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })
 
@@ -94,7 +141,7 @@ export const openFkn = async (context: BrowserContext) => {
     if (url.pathname === '/api/appuserdetails/') return route.fulfill({ json: { 440: { success: state.isSignedIn } } })
     if (url.pathname === '/dynamicstore/userdata/') return route.fulfill({ json: state.isSignedIn ? { rgOwnedApps: [9001, 9003], rgOwnedPackages: [1] } : { rgOwnedApps: [], rgOwnedPackages: [] } })
     if (url.pathname === '/my-purchases') return route.fulfill(state.isSignedIn ? { json: { num_items: 0, content: '' } } : { status: 403, json: { errors: ['Please log in to continue'], login_url: 'https://itch.io/login' } })
-    return state.isSignedIn ? store(url.href, [1, 100]) : route.fulfill({ status: 403, json: {} })
+    return route.fulfill(state.isSignedIn ? storeAnswer(url.href, [1, 100]) : { status: 403, json: {} })
   })
   return {
     state,

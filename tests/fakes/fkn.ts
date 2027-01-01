@@ -11,6 +11,10 @@ const asked = (way: 'relay' | 'own'): Fetch => (input, init) => fetch(`/${way}?$
 export const isExtensionHere = () => localStorage.getItem(EXTENSION) !== null
 export const hasExtension = async () => isExtensionHere()
 export const addExtension = async (_reason: string) => {
+  // FKN's card comes a little later, and stands under a dialog that is still open, where nobody reaches it.
+  const hasDialog = () => document.querySelector('dialog[open]') !== null
+  if (hasDialog()) await new Promise(resolve => { setTimeout(resolve, 100) })
+  if (hasDialog()) return false
   localStorage.setItem(EXTENSION, 'yes')
   return true
 }

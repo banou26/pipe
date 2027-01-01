@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'preact/hooks'
+
+import { signIn, signInAt } from '../../worker.ts'
+import { canAddExtension } from '../extension.ts'
+import { listen } from '../live.ts'
+import { usePlaces } from '../places.ts'
+import { SIGN_IN } from '../questions.ts'
+import { Dialog } from './dialog.tsx'
+import { follow, Outward } from './outward.tsx'
+import { say } from './toast.tsx'
+
+export type SigningIn = ReturnType<typeof signIn>
+
+/** The ways into a store for somebody without FKN's extension. Each closes this dialog first, since a card of FKN stands under it. */
+export const SignInDialog = ({ origin, isStopped, onSignIn, onExtension, onClose }: {
+  origin: string
+  /** The captcha at the store's own form did not pass, so here are the ways around it. */
+  isStopped: boolean
+  onSignIn: (signingIn: SigningIn, provider?: string) => void
+  onExtension: () => void
+  onClose: () => void
+}) => {
+  const { nameOf, providersOf } = usePlaces()
+  const name = nameOf(origin)
+  const [provider, setProvider] = useState<string>()
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    if (!provider) return
+    const leave = listen(SIGN_IN, { origin, provider }, ({ data, error }) => {
+      const { url, endUrl } = data?.signIn ?? {}
+      if (error || endUrl) {
+        leave()
+        onClose()
+        if (endUrl && !error) onSignIn(signInAt(origin, endUrl), provider)
+        else say(`No answer from ${name}`)
+      } else if (url) {
+        setUrl(url)
+        // A browser opens a tab only for some seconds after a press.
+        if (navigator.userActivation.isActive) follow(url, true)
+      }
+    })
+    return leave
+  }, [provider])
+
+  if (provider) {
+    return (
+      <Dialog title={`Connect ${name}`} look="dialog-sign-in" onClose={onClose}>
+        <p role="status">Waiting for {provider}</p>
+        {url ? <Outward class="button" href={url}>Open {provider}</Outward> : <button disabled>Open {provider}</button>}
+      </Dialog>
+    )
+  }
+  return (
+    <Dialog title={isStopped ? `${name}'s captcha failed` : `Connect ${name}`} look="dialog-sign-in" onClose={onClose}>
+      {isStopped && canAddExtension() && (
+        <div class="ways">
+          <button onClick={() => { onClose(); onExtension() }}>Get the extension</button>
+          <Outward class="button" href="https://www.fkn.app/desktop/">Get FKN Desktop</Outward>
+        </div>
+      )}
+      {providersOf(origin).length > 0 && (
+        <div class="ways">
+          <h3>Sign in with</h3>
+          {providersOf(origin).map(provider => <button key={provider} onClick={() => setProvider(provider)}>{provider}</button>)}
+          {!isStopped && <button class="wide" onClick={() => { onClose(); onSignIn(signIn(origin)) }}>Email and password</button>}
+        </div>
+      )}
+    </Dialog>
+  )
+}
