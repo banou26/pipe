@@ -166,7 +166,8 @@ test('the keyboard comes back to where it was after a menu and a window', async 
     await press('Enter', 'Tab', 'Tab', 'Enter')
     await expect(page.getByRole('dialog')).toBeVisible()
     await leave()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // Pipe hears of it by an event some milliseconds after the browser closed the window, and keys pressed before that are lost.
+    await expect(page.locator('dialog')).toHaveCount(0)
     await expect(more(page)).toBeFocused()
   }
   await press('Enter', 'Tab', 'Tab', 'Tab')

@@ -16,14 +16,14 @@ export const many = (name: string, first: number, count: number, more: (index: n
 /** One game that all stores have, one that two have, one with a film, then enough of two stores for a second page. */
 export const GAMES: Game[] = [
   { id: 1, title: 'Moon Garden', maker: 'Hollow Kettle', gog: [9.99], itch: [4.99, 14.99], steam: [12.99] },
-  { id: 2, title: 'Harbor', maker: 'Low Tide', gog: [20] },
-  { id: 3, title: 'Lanterns', maker: 'Low Tide', steam: [7.5, 15] },
+  { id: 2, title: 'Harbor', maker: 'Tin Kestrel', gog: [20] },
+  { id: 3, title: 'Lanterns', maker: 'Tin Kestrel', steam: [7.5, 15] },
   ...many('Knight', 100, 60, index => ({ gog: [index % 5 ? 19.99 : 0] })),
   ...many('Pixel', 300, 60, index => ({ itch: [index % 3 ? 2 : 0] })),
 ]
 
 /** A game with long prices, on sale at two stores. Popular lists have no room left for it. */
-export const DEAR: Game = { id: 5, title: 'Dear Game', maker: 'Low Tide', gog: [20_069.99, 20_139.99], itch: [10_059.99, 10_119.99] }
+export const DEAR: Game = { id: 5, title: 'Dear Game', maker: 'Tin Kestrel', gog: [20_069.99, 20_139.99], itch: [10_059.99, 10_119.99] }
 
 const slugOf = ({ title }: Game) => title.toLowerCase().replaceAll(' ', '_')
 const placeOf = ({ title, maker }: Game) => `https://${maker.toLowerCase().replaceAll(' ', '-')}.itch.io/${title.toLowerCase().replaceAll(' ', '-')}`

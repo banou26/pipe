@@ -53,7 +53,7 @@ test('a file that is kept elsewhere opens beside Pipe', async ({ page, context }
 })
 
 test('a game that a program of the computer starts is had at its store, since a frame starts none', async ({ page, context }) => {
-  const { app } = await openInFkn(page, context, '/game/steam:9007', { more: [{ id: 7, title: 'Open Sky', maker: 'Low Tide', steam: [0] }] })
+  const { app } = await openInFkn(page, context, '/game/steam:9007', { more: [{ id: 7, title: 'Open Sky', maker: 'Tin Kestrel', steam: [0] }] })
   await expect(app.locator('.acts').getByRole('link')).toHaveText('Get')
   await expect(app.locator('.acts').getByRole('link')).toHaveAttribute('href', 'https://store.steampowered.com/app/9007')
   await page.goto('/game/steam:9007')
