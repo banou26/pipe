@@ -10,6 +10,7 @@ const OWNER = 'pipe.account'
 const nameOf = (id: string | null) => id ? `${KEY} ${id}` : KEY
 /** One for each store, or two tabs could write a store back in that the other has just struck off. */
 const leavingOf = (store: string) => `pipe.leaving ${store}`
+const begunOf = (store: string) => `pipe.begun ${store}`
 
 export const createChoices = ({ keep, recall }: Pick<typeof browser, 'keep' | 'recall'>) => {
   /** What the browser did not take, which holds until the page is closed. */
@@ -58,7 +59,11 @@ export const createChoices = ({ keep, recall }: Pick<typeof browser, 'keep' | 'r
     },
     /** Whether the one before may still be signed in there. */
     isLeaving: (store: string) => read(leavingOf(store)) !== null,
-    left: (store: string) => { write(leavingOf(store), null) },
+    /** Whether a sign-in began there that nobody has been signed out of since. Its page can have gone in the middle of it. */
+    hasBegun: (store: string) => read(begunOf(store)) !== null,
+    begin: (store: string) => { write(begunOf(store), 'yes') },
+    /** Nobody is signed in there any more. */
+    left: (store: string) => { for (const name of [leavingOf(store), begunOf(store)]) write(name, null) },
 
     /**
      * Hears what another tab keeps. Where that one has just made nobody's choices somebody's, this page goes on with them: `adopt`

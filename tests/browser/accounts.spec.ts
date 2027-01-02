@@ -7,7 +7,6 @@ import { expect, test } from '@playwright/test'
 
 import { lookFaster, openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
-import { connectGog } from './stores.ts'
 
 test.use({ baseURL: REAL })
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
@@ -22,7 +21,7 @@ const connect = async (page: Page, context: BrowserContext) => {
   const fkn = await openFkn(context)
   await page.goto('/library')
   const window = context.waitForEvent('page')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await fkn.fillIn(await window, 'https://auth.gog.com/', 'https://www.gog.com/on_login_success')
   await expect(page.locator('main').getByRole('link', { name: 'Moon Garden' })).toBeVisible()
   return fkn
@@ -34,7 +33,7 @@ test('a sign-in page that does not come is told', async ({ page, context }) => {
   await answerWith(context, 'goto: load,', "goto: async () => { throw Error('frame.goto: the site did not answer') },")
   await page.goto('/library')
   const window = context.waitForEvent('page')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.getByRole('status')).toHaveText('No answer from GOG')
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   expect((await window).isClosed()).toBe(true)
@@ -56,14 +55,14 @@ test('of two windows of one store the second can close, and whoever came in by t
   await expect(disconnect(page)).toBeVisible({ timeout: 12_000 })
   await (await second).close()
   await page.waitForTimeout(3_500)
-  expect(state.isSignedIn).toBe(true)
+  expect(state.jar).toEqual(['steampowered.com'])
 })
 
 test('a window that the browser does not open is told, and signs nobody out', async ({ page, context }) => {
   const { state } = await openFkn(context)
   await page.addInitScript(() => { window.open = () => null })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.getByRole('status')).toHaveText('Your browser blocked the window')
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   expect(state.clears).toBe(0)
@@ -71,7 +70,7 @@ test('a window that the browser does not open is told, and signs nobody out', as
 
 test('a sign-out that FKN could not do is told, and the store stays connected', async ({ page, context }) => {
   await connect(page, context)
-  await answerWith(context, "clearCookies: () => tell('clear'),", "clearCookies: async () => { throw Error('frame.clearCookies: the frame is gone') },")
+  await answerWith(context, "clearCookies: () => tell('clear', { domains: query.get('domains').split(',') }),", "clearCookies: async () => { throw Error('frame.clearCookies: the frame is gone') },")
   await page.goto('/settings')
   await disconnect(page).click()
   await expect(page.getByRole('status')).toHaveText('Could not sign out of GOG')
@@ -82,7 +81,7 @@ test('a sign-out that FKN could not do is told, and the store stays connected', 
 const startRenewal = async (page: Page, context: BrowserContext) => {
   const { state } = await openFkn(context)
   const nextDay = Promise.withResolvers<void>()
-  Object.assign(state, { isSignedIn: true, isDayOver: true, nextDay: nextDay.promise })
+  Object.assign(state, { jar: ['steampowered.com'], isDayOver: true, nextDay: nextDay.promise })
   await page.goto('/privacy')
   await page.evaluate(() => localStorage.setItem('pipe.choices', '{"version":1,"choices":{"link steam":{"on":true,"at":1}}}'))
   await page.goto('/settings')
@@ -96,7 +95,7 @@ test('Disconnect ends what the store is still asked in this tab, and a late answ
   await expect(disconnect(page)).toHaveCount(0)
   answer()
   await page.waitForTimeout(500)
-  expect(state).toMatchObject({ isSignedIn: false, clears: 1 })
+  expect(state).toMatchObject({ jar: [], clears: 1 })
 })
 
 test('a store that is disconnected in another tab is asked nothing more in this one, and a late answer lets nobody in', async ({ page, context }) => {
@@ -119,19 +118,19 @@ test('Disconnect waits for another tab in which Steam is just letting somebody i
   expect(state.clears).toBe(0)
   answer()
   await expect(disconnect(other)).toHaveCount(0)
-  expect(state).toMatchObject({ isSignedIn: false, clears: 1 })
+  expect(state).toMatchObject({ jar: [], clears: 1 })
 })
 
 test('Disconnect asks nothing, and signs out also whoever said no to the card of FKN', async ({ page, context }) => {
   await connect(page, context)
   // The next day the yes is over, FKN still has the sign-in, and this time it is a no.
   const { state } = await openFkn(context)
-  Object.assign(state, { isSignedIn: true, allows: false })
+  Object.assign(state, { jar: ['gog.com'], allows: false })
   await page.goto('/settings')
   await expect.poll(() => state.cards.length).toBe(1)
   await disconnect(page).click()
   await expect(disconnect(page)).toHaveCount(0)
-  expect(state).toMatchObject({ isSignedIn: false, cards: { length: 1 } })
+  expect(state).toMatchObject({ jar: [], cards: { length: 1 } })
 })
 
 test('Disconnect signs out at FKN also when the extension came later', async ({ page, context }) => {
@@ -140,12 +139,12 @@ test('Disconnect signs out at FKN also when the extension came later', async ({ 
   await page.addInitScript(() => document.addEventListener('readystatechange', () => { document.documentElement.dataset.fknExtension = 'true' }, { once: true }))
   await page.goto('/settings')
   await expect(page.getByText('Installed')).toBeVisible()
-  expect(state.isSignedIn).toBe(true)
+  expect(state.jar).toEqual(['gog.com'])
   // A renewal waits for an answer to FKN's card there, and nobody has to wait for that.
   await page.evaluate(() => { void navigator.locks.request('pipe.renew gog', () => new Promise(() => {})) })
   await disconnect(page).click()
   await expect(disconnect(page)).toHaveCount(0)
-  expect(state.isSignedIn).toBe(false)
+  expect(state.jar).toEqual([])
 })
 
 test('the button for the extension waits for nothing else on the page', async ({ page, context }) => {

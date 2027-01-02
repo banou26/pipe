@@ -130,6 +130,8 @@ test('the sign-in starts and ends at places it names', () => {
   const end = new URL(new URL(signInUrl).searchParams.get('redirect_uri')!)
   expect(end.href).toBe('https://www.gog.com/on_login_success?returnTo=/en/games')
   for (const { host } of [new URL(signInUrl), end]) expect(domains).toContain(host)
+  // GOG sends the first of them on to its form there.
+  expect(domains).toContain('login.gog.com')
   // The session is asked at the store's own address.
   expect(end.origin).toBe(gog.origin.url)
 })

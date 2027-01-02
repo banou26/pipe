@@ -41,7 +41,7 @@ const startAnew = () => {
 
 const start = async () => {
   const { handleRequest, learnChoices, adoptChoices, forgetLibraries, places } = await expose<WorkerFunctions>(functions, { transport: worker, key: 'pipe' })
-  sessions = createSessions(places)
+  sessions = createSessions(places, isInUse)
   const stores = Object.keys(places)
   choices.watch(text => { void learnChoices(text) }, adoptChoices, startAnew)
   await forgetLibraries(stores.filter(choices.isLeaving))
@@ -53,6 +53,12 @@ const start = async () => {
     lock: run => holding('pipe.account', { signal: AbortSignal.timeout(10_000) }, run),
   })
   void fkn.sync()
+  fkn.watch(now => {
+    // Without a word of their account nobody knows what they have connected on another device.
+    if (now?.state !== 'SIGNED_IN' && now?.state !== 'SIGNED_OUT') return
+    // Only a connected store has a Disconnect, so nothing stays of a sign-in whose page went in the middle of it.
+    for (const store of stores) if (choices.hasBegun(store) && !choices.isConnected(store)) void signOutUnlessBusy(store).catch(() => {})
+  })
   window.addEventListener('online', () => { void fkn.sync() })
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void fkn.sync() })
   return handleRequest
@@ -64,13 +70,15 @@ export const handleRequest: Fetch = async (...request) => (await started)(...req
 
 /** Nothing is awaited here: a browser opens a window for a press alone. */
 export const signIn = (origin: string) => sessions.signIn(origin)
-export const signInAt = (origin: string, address: string) => sessions.signInAt(origin, address)
+/** All sign-ins of a store share its cookies, in every tab. */
+const lockOf = (origin: string) => `pipe.sign-in ${origin}`
+/** Whether the person who is here now is connected there, or just signing in, in any tab. Of the one before nothing may stay. */
+const isInUse = async (origin: string) => !choices.isLeaving(origin)
+  && (choices.isConnected(origin) || await holding(lockOf(origin), { ifAvailable: true }, async lock => lock === null))
 export const signOut = async (origin: string) => {
   await sessions.signOut(origin)
   choices.left(origin)
 }
-/** All sign-ins of a store share its cookies, in every tab. */
-const lockOf = (origin: string) => `pipe.sign-in ${origin}`
 export const whileSigningIn = <Value>(origin: string, entering: () => Promise<Value>) =>
   holding(lockOf(origin), { mode: 'shared', signal: AbortSignal.timeout(30_000) }, entering)
 /** Signs out whoever was here before, once for all tabs, and nobody who has come in since. */
@@ -78,7 +86,8 @@ export const leave = (origin: string) => holding(lockOf(origin), { signal: Abort
   if (choices.isLeaving(origin)) await signOut(origin)
 })
 export const signOutUnlessBusy = (origin: string) => holding(lockOf(origin), { ifAvailable: true }, async lock => {
-  if (lock === null) throw Error(`Somebody is signing in at ${origin}`)
+  // A page that slept while somebody else came knows nothing of what they have connected.
+  if (lock === null || choices.isOutdated()) throw Error(`Somebody is signing in at ${origin}`)
   await signOut(origin)
 })
 

@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 import { FAKE } from './ports.ts'
-import { BOATS, DEAR, connectGog, many, openStores } from './stores.ts'
+import { BOATS, DEAR, many, openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
@@ -323,7 +323,7 @@ test('a shelf begins with its first game, also when that one comes last', async 
   const abbey = { id: 7, title: 'Abbey', maker: 'Tin Kestrel', steam: [5] as [number] }
   const { release } = await openStores(page, { library: Array.from({ length: 20 }, (_, index) => 100 + index), steam: [9007], more: [abbey], hold: /dynamicstore/ })
   await page.goto('/settings')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await page.getByRole('button', { name: 'Connect Steam' }).click()
   await page.getByRole('link', { name: 'Home' }).click()
   const own = page.getByRole('region', { name: 'Your games' })
@@ -337,7 +337,7 @@ test('a shelf begins with its first game, also when that one comes last', async 
 test('a shelf has arrows only where its window cuts it off', async ({ page }) => {
   await openStores(page, { library: [1, 100, 101, 102, 103, 104] })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.getByRole('button', { name: 'Owned 6' })).toBeVisible()
   await page.getByRole('link', { name: 'Home' }).click()
   const own = page.getByRole('region', { name: 'Your games' })
@@ -520,14 +520,14 @@ test('whoever follows a game before a store is connected still finds the stores 
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Your games' }).getByRole('link', { name: 'Harbor' })).toBeVisible()
   await expect(connect).toHaveCount(3)
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(connect).toHaveCount(0)
 })
 
 test('on the first page the games that somebody owns stand before those they follow', async ({ page }) => {
   await openStores(page, { library: [100] })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.locator('main').getByRole('link', { name: 'Knight 1' })).toBeVisible()
   await page.goto('/game/gog:2')
   await page.getByRole('button', { name: 'Follow' }).click()
@@ -551,7 +551,7 @@ test('what somebody clears in the browser stays cleared, though a page of Pipe i
 test('Settings offers no Connect for a connected store while it is looked at', async ({ page }) => {
   await openStores(page, { library: [1] })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.locator('main').getByRole('link', { name: 'Moon Garden' })).toBeVisible()
   const held = Promise.withResolvers<void>()
   await page.route(url => url.pathname === '/account', async route => { await held.promise; return route.fallback() })
@@ -597,7 +597,7 @@ test('no page is wider than its window', async ({ page }) => {
 test('a long library is drawn as one goes down', async ({ page }) => {
   await openStores(page, { library: [1, 2, ...Array.from({ length: 60 }, (_, index) => 100 + index)] })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.getByRole('button', { name: 'Owned 62' })).toBeVisible()
   const cells = page.locator('main .grid').getByRole('link')
   await expect(cells).toHaveCount(60)

@@ -5,6 +5,7 @@ import type { SignIn } from '../sources/types.ts'
 import type { PageFunctions } from '../worker/server.ts'
 
 import { clearThirdPartyCookies, openAuthWindow } from '@banou/fkn-3p-auth'
+import { googleAuthSteps } from '@banou/fkn-3p-auth/google'
 import { attachFrame as attachCloudFrame } from '@fkn/lib/cloud/frame'
 import {
   attachFrame as attachNativeFrame, fetch as extensionFetch, isExtensionExposed, isLocatorDenied, isLocatorInvalid, isLocatorUnsupported, isPermissionDenied,
@@ -16,15 +17,15 @@ import { letIn } from './extension.ts'
 import { hasExtension } from './fkn.ts'
 
 /** On FKN's card, which takes at most 100 letters. */
-const REASON = 'Show the games you own'
+const REASON = 'Show or download the games you own'
 
 const FORM = 'input[type=password]'
 /** Seconds at a captcha after which somebody who closes the window was stopped by it, and after which Pipe closes it. */
 const STOPPED_AFTER = 10
 const GIVEN_UP_AFTER = 20
 
-/** How long a sign-in may take to come back to the store by scripts of its pages. */
-const HOMECOMING = 10_000
+/** Google asks for a passkey, which works at its own address alone, and at times says that the browser may not be secure. This leads on from both. */
+const google = googleAuthSteps()
 
 /** Without an end to the wait, a store whose hidden page never comes would be looked at for ever. */
 const tooLate = () => new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('FKN did not answer')), 30_000) })
@@ -60,19 +61,9 @@ const allowed = (page: Page) => page.allowed ??= page.frame.then(async frame => 
   return frame
 })
 
-/** Stands in the page where nobody sees it. */
-const hiddenIframe = (title: string) => {
-  const iframe = document.createElement('iframe')
-  iframe.title = title
-  iframe.tabIndex = -1
-  iframe.setAttribute('aria-hidden', 'true')
-  iframe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 400px; height: 300px; border: 0; clip-path: inset(100%); pointer-events: none'
-  document.body.append(iframe)
-  return iframe
-}
-
-export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>) => {
-  const homeOf = (origin: string) => new URL(places[origin]!.url).origin
+/** `isInUse` says whether the person who is here now is connected at a store, or just signing in there. */
+export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>, isInUse: (origin: string) => Promise<boolean>) => {
+  const homeOf = (origin: string) => new URL(places[origin]!.url)
   /** The hidden page of each store, at the store's own site. */
   const pages = new Map<string, Page>()
   let isOver = false
@@ -80,13 +71,18 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
   const openPage = (origin: string) => {
     if (isOver) throw Error('This page is about to go')
     const home = homeOf(origin)
-    const iframe = hiddenIframe(origin)
+    const iframe = document.createElement('iframe')
+    iframe.title = origin
+    iframe.tabIndex = -1
+    iframe.setAttribute('aria-hidden', 'true')
+    iframe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 400px; height: 300px; border: 0; clip-path: inset(100%); pointer-events: none'
+    document.body.append(iframe)
     const close = () => {
       iframe.remove()
       if (pages.get(origin) === page) pages.delete(origin)
     }
     // FKN's card names every domain, so there is none but the one that asks.
-    const frame = Promise.race([attachCloudFrame({ iframe, blank: { url: home }, cookies: 'synced', domains: [new URL(home).hostname], onClose: close }), tooLate()])
+    const frame = Promise.race([attachCloudFrame({ iframe, blank: { url: home.origin }, cookies: 'synced', domains: [home.hostname], onClose: close }), tooLate()])
     const page: Page = { frame, close }
     pages.set(origin, page)
     return page
@@ -126,80 +122,75 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       for (const page of pages.values()) page.close()
     },
     /**
-     * Shows the store's own sign-in in a window, until it is done or closed, or `stopped` by a captcha that does not pass.
-     * Call it first thing in a click: a window opens only then. FKN would draw a card into it for all but a look whether
-     * something is there, so the store is asked afterwards, with the one card on Pipe's own page.
+     * Shows the store's own sign-in in a window, until it is done or closed. It is `stopped` for whom a captcha kept out: one
+     * on a page of its own ends the window after a while, and one beside the form leaves that to the person, who may have
+     * another way in there. Call it first thing in a click: a window opens only then. FKN would draw a card into it for all
+     * but a look whether something is there, so the store is asked afterwards, with the one card on Pipe's own page.
      */
     signIn: async (origin: string) => {
-      const { signInUrl, domains, marker = 'html', deadEnds, captcha, captchaFailed } = places[origin]!
+      const { signInUrl, domains, marker = 'html', captcha } = places[origin]!
       const home = homeOf(origin)
       // The extension never says where its window is, but it reads there only at a site that is named. So the store's own is the only one.
       const isNative = isExtensionExposed()
       const givingUp = new AbortController()
+      /** For how many looks a captcha has held the person back, and whether it stands without a form. */
       let atCaptcha = 0
+      let isAlone = false
+      /** Ends with the window that the store's page opened. */
+      let second: AbortSignal | undefined
       let hadForm = false
       let isPastForm = false
       const { status } = await openAuthWindow({
         id: origin,
         entryUrl: signInUrl,
-        domains: isNative ? [new URL(home).hostname] : domains,
+        domains: isNative ? [home.hostname] : domains,
         cookies: isNative ? 'native' : 'synced',
-        onDocument: async ({ frame }) => { if (deadEnds && !isNative) await frame.addStyleTag({ content: `${deadEnds} { display: none !important }` }) },
+        popup: { ...google, onTick: step => { second = step.signal; return google.onTick(step) } },
         // Once a second.
         isSignedIn: async (frame, page) => {
           const has = (selector: string) => frame.locator(selector).exists()
-          if (captcha && !isNative) {
-            // One that failed can load its page anew, so where the store does not tell of that only the form says that it is over.
-            if (await has(captcha)) atCaptcha++
-            else if (captchaFailed || await has(FORM)) atCaptcha = 0
-            if (captchaFailed ? await has(captchaFailed) : atCaptcha === GIVEN_UP_AFTER) givingUp.abort()
-          }
-          if (!isNative && page.origin !== home) return false
-          if (await has(marker)) return true
           const hasForm = await has(FORM)
+          if (captcha && !isNative) {
+            if (await has(captcha)) {
+              // GOG opens each other way in a second window, and nobody there waits for the captcha beside its form.
+              if (!second || second.aborted) atCaptcha++
+              // At two looks in a row, since a page that loads can bring its form between the two questions of one.
+              if (isAlone && !hasForm && atCaptcha >= GIVEN_UP_AFTER) givingUp.abort()
+              isAlone = !hasForm
+              // It has passed. One on a page of its own loads that anew when it failed, so there only the form says so.
+            } else if (isAlone ? hasForm : !second || !hasForm) atCaptcha = 0
+            // GOG lets go of the button of its form for a moment when that second window closes, so one look does not count.
+            else second = undefined
+          }
+          if (!isNative && page.origin !== home.origin) return false
+          if (await has(marker)) return true
           isPastForm = hadForm && !hasForm
           hadForm ||= hasForm
           return false
         },
       }, { client, signal: givingUp.signal })
       // First, since a captcha can come after the form as well.
-      if (status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER)) return 'stopped'
+      if (status === 'closed' && atCaptcha >= STOPPED_AFTER) return 'stopped'
       // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
       if (status !== 'authed' && !(status === 'closed' && isPastForm)) return status
       closePage(origin)
       return 'authed'
     },
-    /**
-     * Signs in without a window and without a card, at an address that the store made for this person. Its sign-in page comes
-     * first, and tells the store where to go on. `unknown` where the store leads nobody home, so it has no account for them.
-     */
-    signInAt: async (origin: string, address: string) => {
-      const { signInUrl, domains } = places[origin]!
-      const iframe = hiddenIframe(origin)
-      try {
-        const frame = await Promise.race([attachCloudFrame({ iframe, cookies: 'synced', domains }), tooLate()])
-        await frame.goto(signInUrl, { waitUntil: 'commit' })
-        const isHome = new Promise<boolean>(resolve => { frame.on('document', page => { if (page.origin === homeOf(origin)) resolve(true) }) })
-        // Behind it stands a whole shop, and nobody sees it load.
-        await frame.goto(address, { waitUntil: 'commit' })
-        if (!await Promise.race([isHome, new Promise(resolve => { setTimeout(resolve, HOMECOMING) })])) return 'unknown'
-        await frame.flushCookies()
-        closePage(origin)
-        return 'authed'
-      } catch {
-        return 'failed'
-      } finally {
-        iframe.remove()
-      }
-    },
     /** Tells FKN that somebody is signed in, which asks them once whether their account may keep that for their other devices. */
     keepSession: async (origin: string) => { if (!await hasExtension()) await (await pageOf(origin).frame).flushCookies({ signedIn: true }) },
     /**
-     * On this device, with the sites that one signs in through, and never out of the browser's own session. Rejects when
-     * somebody is still signed in.
+     * On this device, with the sites that one signs in through, and never out of the browser's own session. One of those can be
+     * a store too, as Steam is for GOG, and stays while that one is in use. Rejects when somebody is still signed in.
      */
     signOut: (origin: string) => {
-      const signingOut = () => Promise.race([clearThirdPartyCookies({ client, domains: places[origin]!.domains, cookies: 'synced', throwOnError: true }), tooLate()])
+      const signingOut = async () => {
+        let { domains } = places[origin]!
+        for (const [other, { domains: theirs }] of Object.entries(places)) {
+          const isWayIn = other !== origin && domains.includes(homeOf(other).hostname)
+          if (isWayIn && await isInUse(other)) domains = domains.filter(host => !theirs.includes(host))
+        }
+        await Promise.race([clearThirdPartyCookies({ client, domains, cookies: 'synced', throwOnError: true }), tooLate()])
+      }
       // An answer that comes later would let them in again, so nothing that the page still asks goes on.
       closePage(origin)
       // With the extension a store renews the browser's own session, which stays, and FKN's card may be up in the middle of it.

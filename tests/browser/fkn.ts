@@ -12,25 +12,33 @@ const RUNNER = `<script>addEventListener('message', async event => {
   try { event.ports[0].postMessage({ value: await (0, eval)('(' + source + ')')(arg) }) }
   catch ({ name, message }) { event.ports[0].postMessage({ error: { name, message } }) }
 }); parent.postMessage({ loaded: true }, 'https://fkn.app')</script>`
-/** The head of itch.io's own pages, as it stood on January 1, 2027 for a visitor. */
-const itchHead = (isSignedIn: boolean) => `<div class="user_panel_widget base_widget">${isSignedIn ? '<a href="/my-feed">ana</a>' : '<a class="panel_button" href="/login" data-label="log_in">Log in</a>'}</div>`
 
-/** The head of Steam's own pages, by what the store's scripts look for there. */
-const steamHead = (isSignedIn: boolean) => `<div id="global_actions">${isSignedIn ? '<button id="account_pulldown">ana</button>' : '<a class="global_action_link" href="https://store.steampowered.com/login/">login</a>'}</div>`
-const HEADS: Record<string, (isSignedIn: boolean) => string> = { 'itch.io': itchHead, 'store.steampowered.com': steamHead }
+/** Cookies are those of a whole site. */
+const siteOf = (host: string) => host.split('.').slice(-2).join('.')
+
+/** GOG's four buttons, and where somebody who goes by one is signed in then, beside GOG. */
+const WAYS: Record<string, string[]> = { Google: ['google.com', 'youtube.com'], Steam: ['steamcommunity.com', 'steampowered.com', 'steam.tv'], Discord: ['discord.com'], Xbox: ['live.com'] }
 
 const TOKEN = '<input type="hidden" name="cf-turnstile-response">'
-/** What stands before a sign-in, as on January 1, 2027. GOG has the captcha in its form, and itch.io on a page of its own. */
-type Captcha = 'asks' | 'failed' | 'passed'
-const CAPTCHAS: Record<string, (captcha: Captcha) => string> = {
-  'auth.gog.com': captcha => `<form name="login"><input type="password" name="login[password]"><div id="turnstile_captcha_login" class="cf-turnstile form__turnstile">${TOKEN}</div>
-    <span id="error_turnstile_captcha_login" class="js-error-msg field__msg${captcha === 'failed' ? '' : ' is-hidden'}" role="alert">Invalid captcha</span>
-    <button type="submit" id="login_login" class="btn btn--main"${captcha === 'passed' ? '' : ' disabled'}>Log in</button></form>`,
-  'itch.io': captcha => `<h1>itch.io</h1><div>${TOKEN}</div>${captcha === 'passed' ? '<form><input type="password" name="password"></form>' : ''}`,
-}
+/** What stands before a sign-in, as on January 1, 2027. GOG always has one in its form, and itch.io at times on a page of its own. */
+type Captcha = 'asks' | 'passed'
 
-/** GOG's sign-in with an account of another site. It is over once it has a token, which leads home for whoever has an account. */
-type Process = { provider: string, token?: string, hasAccount?: boolean }
+/** What the stores' own pages have in them, by what their scripts and Pipe look for there. */
+const PAGES: Record<string, (isSignedIn: boolean, captcha?: Captcha) => string> = {
+  'itch.io': (isSignedIn, captcha) => captcha
+    ? `<h1>itch.io</h1><div>${TOKEN}</div>${captcha === 'passed' ? '<form><input type="password" name="password"></form>' : ''}`
+    : `<div class="user_panel_widget base_widget">${isSignedIn ? '<a href="/my-feed">ana</a>' : '<a class="panel_button" href="/login" data-label="log_in">Log in</a>'}</div>`,
+  'store.steampowered.com': isSignedIn => `<div id="global_actions">${isSignedIn ? '<button id="account_pulldown">ana</button>' : '<a class="global_action_link" href="https://store.steampowered.com/login/">login</a>'}</div>`,
+  // The window of a button tells this page when somebody is in.
+  'auth.gog.com': (_isSignedIn, captcha) => `
+    <form name="login"><input type="password" name="login[password]"><div id="turnstile_captcha_login" class="cf-turnstile form__turnstile">${TOKEN}</div>
+    <button type="submit" id="login_login" class="btn btn--main"${captcha === 'passed' ? '' : ' disabled'}>Log in</button></form>
+    <div class="external-login-methods">${Object.keys(WAYS).map(way => `<a class="btn" data-url="https://external-accounts.gog.com/login/providers/${way}/init" target="Login">${way}</a> `).join('')}</div>
+    <script>
+      for (const way of document.querySelectorAll('[data-url]')) way.onclick = () => open(way.dataset.url, 'Login', 'width=500,height=600')
+      addEventListener('message', ({ origin }) => { if (origin === 'https://external-accounts.gog.com') location.href = 'https://www.gog.com/on_login_success' })
+    </script>`,
+}
 
 export type Card = { isWindow: boolean, hosts: string[] }
 type Answer = Parameters<Route['fulfill']>[0]
@@ -45,7 +53,7 @@ const pause = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) }
 
 /** What people keep at FKN, each file under its person and its path. */
 export type Files = Map<string, { text: string, stamp: string }>
-type Asked = { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }
+type Asked = { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string, domains?: string[] }
   & { path: string, accountPin: string, ifUpdatedAt: string | null, text: string }
 
 /** One browser. Those with the same `files` are devices that the same people use. */
@@ -77,12 +85,13 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
     isChecked: false,
     /** Where a sign-in stands that has a captcha before it. */
     captcha: undefined as Captcha | undefined,
-    isSignedIn: false,
+    /** The sites that somebody is signed in to, by the cookies that FKN keeps for Pipe. */
+    jar: [] as string[],
     /** Whether Steam's store has forgotten whoever is signed in there, as it does after a day, and when it lets them in again. */
     isDayOver: false,
     nextDay: Promise.resolve(),
-    /** Whether FKN cannot sign anybody out at a store, how often it was asked to, and what the next times wait for, one each. */
-    isStuck: false,
+    /** Whether FKN cannot sign anybody out at these hosts, how often it was asked to, and what the next times wait for, one each. */
+    isStuck: (_domains: string[]) => false,
     clears: 0,
     clearsAfter: [] as Promise<void>[],
     cards: [] as Card[],
@@ -90,20 +99,15 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
     kept: [] as string[],
     /** What the stores' own pages asked. */
     asked: [] as string[],
-    processes: [] as Process[],
-    /** What GOG was asked about them. */
-    processAsks: [] as string[],
-    /** The tokens that were opened in Pipe's own cookies. */
-    entered: [] as string[],
   }
+  const signInAt = (sites: string[]) => { state.jar = [...new Set([...state.jar, ...sites])] }
   const allowed = new Set<string>()
   const refused = new Set<string>()
   await context.addInitScript(() => { for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { Object.assign(window, { pressedAt: Date.now() }) }, true) })
-  const pipe = () => context.pages().find(page => page.url().startsWith('http://localhost'))
   // A page on its way to another one has had no press.
-  const isPressed = () => pipe()?.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000).catch(() => false)
+  const isPressed = (page: Page) => page.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000).catch(() => false)
   /** FKN's card stands under an open dialog of the page, where nobody reaches it. */
-  const isCovered = () => pipe()?.evaluate(() => Boolean(document.querySelector('dialog[open]'))).catch(() => false)
+  const isCovered = (page: Page) => page.evaluate(() => Boolean(document.querySelector('dialog[open]'))).catch(() => false)
   /** A file is that of whoever it was asked for. Without the key FKN shows its card. */
   const fileOf = ({ accountPin, path }: Asked) => {
     if (accountPin !== state.person) throw Error('fkn:account-changed')
@@ -113,7 +117,7 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
     }
     return `${accountPin} ${path}`
   }
-  const answers: Record<string, (args: Asked) => unknown> = {
+  const answers: Record<string, (args: Asked, page: Page) => unknown> = {
     info: async () => {
       await state.account
       const { person, isUnsure } = state
@@ -148,9 +152,9 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
       return stamp
     },
     // A yes counts for the host from then on, without a further card. So does a no, but for a question within a press.
-    consent: async ({ isWindow = false, rows = [] }) => {
-      while (await isCovered()) await pause(100)
-      const byPress = await isPressed()
+    consent: async ({ isWindow = false, rows = [] }, page) => {
+      while (await isCovered(page)) await pause(100)
+      const byPress = await isPressed(page)
       const words = rows.map(({ hosts }) => {
         if (hosts.every(host => allowed.has(host))) return 'session'
         if (state.isResting || (!byPress && hosts.some(host => refused.has(host)))) return false
@@ -162,47 +166,22 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
       return words
     },
     keep: ({ site }) => { state.kept.push(site!) },
-    take: () => { Object.assign(state, { isSignedIn: true, isDayOver: false }) },
+    take: () => {
+      signInAt(['steampowered.com'])
+      state.isDayOver = false
+    },
     // It takes the real FKN about as long.
-    clear: async () => {
+    clear: async ({ domains = [] }) => {
       state.clears++
       await (state.clearsAfter.shift() ?? pause(300))
-      if (state.isStuck) throw Error('frame.clearCookies: the frame is gone')
-      state.isSignedIn = false
-      hasBegun = false
+      if (state.isStuck(domains)) throw Error('frame.clearCookies: the frame is gone')
+      const sites = domains.map(siteOf)
+      state.jar = state.jar.filter(site => !sites.includes(site))
     },
   }
   const storeAnswer = (address: string, library: readonly number[]): Answer => {
     const answer = answerOf(address, { library })
     return answer === undefined ? { status: 404, json: {} } : typeof answer === 'string' ? { contentType: 'text/html', body: answer } : { json: answer, headers: ANSWERED }
-  }
-  const processAnswer = (path: string, method: string): Answer => {
-    state.processAsks.push(`${method} ${path}`)
-    const last = path.split('/').at(-1)!
-    if (method === 'GET') {
-      const process = state.processes[Number(last) - 1]
-      return process ? { json: process.token ? { status: 'finished', login_token: process.token } : { status: 'in_progress' } } : { status: 404, json: {} }
-    }
-    const id = state.processes.push({ provider: last })
-    return { json: { process_id: String(id), process_init_url: `https://external-accounts.gog.com/login/providers/${last}/init?redirect_uri=https://login.gog.com/login_process/${id}/back` } }
-  }
-  /** For an hour the relay gives whoever asks the same the same answer. */
-  const relayed = new Map<string, Answer>()
-  const relay = (address: string, method: string) => {
-    const key = `${method} ${address}`
-    const { hostname, pathname } = new URL(address)
-    if (!relayed.has(key)) relayed.set(key, hostname === 'login.gog.com' ? processAnswer(pathname, method) : storeAnswer(address, []))
-    return relayed.get(key)
-  }
-  /** GOG goes on from the sign-in page that was open before, and from a token by a script. */
-  let hasBegun = false
-  const gogScript = ({ hostname, pathname, searchParams }: URL) => {
-    if (hostname === 'auth.gog.com') hasBegun = true
-    if (pathname === '/on_login_success' && searchParams.has('code')) state.isSignedIn = true
-    const token = searchParams.get('login_token')
-    if (token) state.entered.push(token)
-    const process = token && state.processes.find(process => process.token === token)
-    return hasBegun && process && process.hasAccount ? "<script>addEventListener('load', () => setTimeout(() => location.replace('https://www.gog.com/on_login_success?code=1'), 300))</script>" : ''
   }
   await context.route(url => url.hostname !== 'localhost', async route => {
     const request = route.request()
@@ -213,46 +192,64 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
       if (/^\/(broker|frame)\.js$/.test(url.pathname)) return route.fulfill({ path: file(`fakes/fkn.app${url.pathname}`) })
       if (url.pathname === '/state') {
         const asked = request.postDataJSON() as Asked & { name: string }
-        const answer = async () => ({ value: await answers[asked.name]!(asked) ?? null })
+        const answer = async () => ({ value: await answers[asked.name]!(asked, request.frame().page()) ?? null })
         return route.fulfill({ json: await answer().catch(({ message }: Error) => ({ error: message })) })
       }
-      if (url.pathname === '/relay') return route.fulfill(relay(request.postDataJSON().url, request.postDataJSON().method))
+      if (url.pathname === '/relay') return route.fulfill(storeAnswer(request.postDataJSON().url, []))
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')
     }
-    const head = state.captcha ? CAPTCHAS[url.hostname]?.(state.captcha) : HEADS[url.hostname]?.(state.isSignedIn)
-    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${head ?? ''}${url.hostname.endsWith('gog.com') ? gogScript(url) : ''}${RUNNER}`)
+    // The window of one of GOG's buttons, with the other site's own page in between.
+    if (url.hostname === 'external-accounts.gog.com') {
+      if (!url.searchParams.has('back')) return html('<a href="?back">Sign in</a>')
+      signInAt(['gog.com', ...WAYS[url.pathname.split('/')[3]!]!])
+      return html("<script>opener.postMessage('token', 'https://auth.gog.com'); close()</script>")
+    }
+    const isSignedIn = state.jar.includes(siteOf(url.hostname))
+    if (request.isNavigationRequest()) return html(`<!doctype html><title>Store</title>${PAGES[url.hostname]?.(isSignedIn, state.captcha) ?? ''}${RUNNER}`)
     // What the browser asks itself: pictures, and what itch.io lets every site read.
     if (request.frame().parentFrame()?.url().startsWith('https://fkn.app/') !== true) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })
 
     state.asked.push(url.hostname + url.pathname)
     if (state.isChecked) return route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
-    if (url.pathname === '/userData.json') return route.fulfill({ json: state.isSignedIn ? { isLoggedIn: true, username: 'ana' } : { isLoggedIn: false } })
+    if (url.pathname === '/userData.json') return route.fulfill({ json: isSignedIn ? { isLoggedIn: true, username: 'ana' } : { isLoggedIn: false } })
     const form = new URLSearchParams(route.request().postData() ?? '')
     if (url.hostname === 'login.steampowered.com') {
       const headers = { 'access-control-allow-origin': 'https://store.steampowered.com', 'access-control-allow-credentials': 'true' }
-      const error = !form.has('redir') ? 8 : !state.isSignedIn ? 21 : undefined
+      const error = !form.has('redir') ? 8 : !isSignedIn ? 21 : undefined
       return route.fulfill({ headers, json: error ? { success: false, error } : { success: true, login_url: 'https://store.steampowered.com/login/settoken', nonce: 'a' } })
     }
     if (url.pathname === '/login/settoken') {
       await state.nextDay
       return route.fulfill({ json: { result: form.get('nonce') === 'a' ? 1 : 8 } })
     }
-    const isAtSteam = state.isSignedIn && !state.isDayOver
+    const isAtSteam = isSignedIn && !state.isDayOver
     if (url.pathname === '/api/appuserdetails/') return route.fulfill({ json: { 440: { success: isAtSteam } } })
     if (url.pathname === '/dynamicstore/userdata/') return route.fulfill({ json: isAtSteam ? { rgOwnedApps: [9001, 9003], rgOwnedPackages: [1] } : { rgOwnedApps: [], rgOwnedPackages: [] } })
-    if (url.pathname === '/my-purchases') return route.fulfill(state.isSignedIn ? { json: { num_items: 0, content: '' } } : { status: 403, json: { errors: ['Please log in to continue'], login_url: 'https://itch.io/login' } })
-    return route.fulfill(state.isSignedIn ? storeAnswer(url.href, [1, 100]) : { status: 403, json: {} })
+    if (url.pathname === '/my-purchases') return route.fulfill(isSignedIn ? { json: { num_items: 0, content: '' } } : { status: 403, json: { errors: ['Please log in to continue'], login_url: 'https://itch.io/login' } })
+    return route.fulfill(isSignedIn ? storeAnswer(url.href, [1, 100]) : { status: 403, json: {} })
   })
+  /** The store's page in its window, once it is there. */
+  const pageIn = async (window: Page, from: string) => {
+    await window.waitForLoadState()
+    let page: ReturnType<Page['frames']>[number] | undefined
+    while (!(page = window.frames().find(frame => frame.url().startsWith(from)))) await pause(50)
+    return page
+  }
   return {
     state,
+    pageIn,
     /** The person signs in: the store's form sends its window on, to `to`. */
     fillIn: async (window: Page, from: string, to: string) => {
-      await window.waitForLoadState()
-      let form: ReturnType<Page['frames']>[number] | undefined
-      while (!(form = window.frames().find(frame => frame.url().startsWith(from)))) await new Promise(resolve => setTimeout(resolve, 50))
-      state.isSignedIn = true
+      const form = await pageIn(window, from)
+      signInAt([siteOf(new URL(from).hostname)])
       await form.evaluate(to => { location.href = to }, to)
+    },
+    /** The person presses one of GOG's four buttons, and signs in at that site in the window that it opens. */
+    goBy: async (window: Page, way: string) => {
+      const second = context.waitForEvent('page')
+      await (await pageIn(window, 'https://auth.gog.com/')).getByText(way).click()
+      await (await second).getByText('Sign in').click()
     },
   }
 }

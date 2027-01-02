@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test } from '@playwright/test'
 
-import { connectGog, openStores } from './stores.ts'
+import { openStores } from './stores.ts'
 
 const fixture = (path: string) => readFileSync(new URL(`../fixtures/${path}`, import.meta.url), 'utf8')
 const askedFor = (way: string, address: string) => (url: URL) => url.pathname === `/${way}` && decodeURIComponent(url.search.slice(1)).startsWith(address)
@@ -18,7 +18,7 @@ const openParts = async (page: Page, context: BrowserContext) => {
     route.fulfill({ json: { ...JSON.parse(fixture('gog/v1-a-plague-tale.json')), id: 1, title: 'Moon Garden', slug: 'moon_garden' } }))
   await context.route('https://www.gog.com/downloads/**', route => route.fulfill({ headers: { 'content-disposition': 'attachment' }, body: 'a part' }))
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await page.locator('main').getByRole('link', { name: 'Moon Garden' }).click()
 }
 
@@ -50,7 +50,7 @@ test('somebody who is not signed in at GOG meets its sign-in beside Pipe', async
   await openStores(page, { library: [2] })
   await context.route('https://www.gog.com/downloads/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>' }))
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await page.locator('main').getByRole('link', { name: 'Harbor' }).click()
   const beside = page.waitForEvent('popup')
   await page.locator('.acts').getByRole('button', { name: 'Download' }).click()
@@ -123,7 +123,7 @@ test('on a phone the facts of a file are whole, and clear of its button', async 
   await openStores(page, { library: [2] })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await page.locator('main').getByRole('link', { name: 'Harbor' }).click()
   await page.getByRole('button', { name: 'Files' }).click()
   const file = page.locator('.file').first()

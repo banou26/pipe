@@ -4,7 +4,6 @@ import { expect, test } from '@playwright/test'
 
 import { openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
-import { connectGog } from './stores.ts'
 
 // The real build with the real FKN library, whose other end is played by tests/fakes/fkn.app.
 test.use({ baseURL: REAL })
@@ -20,7 +19,7 @@ const start = async (page: Page, context: BrowserContext) => {
     ...fkn,
     press: async (name: string) => {
       const window = context.waitForEvent('page')
-      await (name === 'Connect GOG' ? connectGog(page) : page.getByRole('button', { name }).click())
+      await page.getByRole('button', { name }).click()
       return window
     },
   }
@@ -43,7 +42,7 @@ test('signing in at GOG takes one card, on Pipe itself and for GOG alone, and is
 
   await page.goto('/settings')
   await page.getByRole('button', { name: 'Disconnect' }).click()
-  await expect.poll(() => state.isSignedIn).toBe(false)
+  await expect.poll(() => state.jar).toEqual([])
 })
 
 test('itch.io, whose form stands beside its library, is done when its head shows somebody', async ({ page, context }) => {
@@ -109,11 +108,11 @@ test('somebody who closes the window is asked nothing more', async ({ page, cont
   const window = await press('Connect GOG')
   await window.waitForLoadState()
   // They were in before Pipe saw it, and a store that is not connected has no Disconnect.
-  state.isSignedIn = true
+  state.jar = ['gog.com']
   await window.close()
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
   await page.waitForTimeout(500)
-  expect(state).toMatchObject({ cards: [], asked: [], isSignedIn: false })
+  expect(state).toMatchObject({ cards: [], asked: [], jar: [] })
 })
 
 test('a store that wants to look at its visitor first asks for the extension', async ({ page, context }) => {

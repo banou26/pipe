@@ -36,7 +36,6 @@ test('a game followed on one device is in the library of another, where a store 
   await page.getByRole('link', { name: 'Settings' }).click()
   const window = context.waitForEvent('page')
   await button(page, 'Connect GOG').click()
-  await page.getByRole('button', { name: 'Email and password' }).click()
   await fillIn(await window, 'https://auth.gog.com/', 'https://www.gog.com/on_login_success')
   await expect.poll(() => textOf(files, 'ana')).toContain('link gog')
 
@@ -54,13 +53,13 @@ test('a game followed on one device is in the library of another, where a store 
   there.state.isUnsure = false
 
   // And back: disconnected there, it is signed out of here.
-  expect(state.isSignedIn).toBe(true)
+  expect(state.jar).toEqual(['gog.com'])
   await phone.getByRole('link', { name: 'Settings' }).click()
   await button(phone, 'Disconnect GOG').click()
   await expect.poll(() => textOf(files, 'ana')).toMatch(/"link gog":\{"on":false/)
   await page.reload()
   await expect(rowOf(page, 'GOG')).toHaveText('GOGConnect GOG')
-  expect(state.isSignedIn).toBe(false)
+  expect(state.jar).toEqual([])
   await other.close()
 })
 
@@ -194,7 +193,7 @@ test('a choice that another tab is busy with while somebody else comes is not th
 test('FKN is not told to keep the sign-in of the one before at a store for whoever is there now', async ({ page, context }) => {
   const { state } = await openFkn(context)
   const known = Promise.withResolvers<void>()
-  Object.assign(state, { person: 'ben', account: known.promise, isSignedIn: true })
+  Object.assign(state, { person: 'ben', account: known.promise, jar: ['gog.com'] })
   await page.addInitScript(hers => {
     if (localStorage.length) return
     localStorage.setItem('pipe.account', 'id-of-ana')
@@ -207,17 +206,17 @@ test('FKN is not told to keep the sign-in of the one before at a store for whoev
   known.resolve()
   await expect(rowOf(page, 'GOG')).toHaveText('GOGConnect GOG')
   await expect(accountOf(page)).toHaveText('AccountbenDisconnect FKN account')
-  expect(state).toMatchObject({ kept: [], isSignedIn: false })
+  expect(state).toMatchObject({ kept: [], jar: [] })
 })
 
 test('nobody is let in at a store as the one before whom FKN could not sign out', async ({ page, context }) => {
   const files: Files = new Map()
   const { state } = await openFkn(context, files)
   for (const person of ['ana', 'ben']) put(files, person, textWith(connected(true)))
-  Object.assign(state, { person: 'ana', comes: 'ben', isSignedIn: true })
+  Object.assign(state, { person: 'ana', comes: 'ben', jar: ['gog.com', 'itch.io'] })
   await page.goto('/settings')
   await expect(rowOf(page, 'GOG')).toHaveText('GOGanaDisconnect GOG')
-  state.isStuck = true
+  state.isStuck = () => true
   state.kept = []
   await press(page, 'Disconnect')
   await press(page, 'Connect')
@@ -227,7 +226,7 @@ test('nobody is let in at a store as the one before whom FKN could not sign out'
   await expect(page.getByRole('status')).toHaveText('Could not sign out of itch.io')
   expect(context.pages()).toHaveLength(1)
 
-  state.isStuck = false
+  state.isStuck = () => false
   await button(page, 'Retry GOG').click()
   await expect(rowOf(page, 'GOG')).toHaveText('GOGSign in GOGDisconnect GOG')
   const window = context.waitForEvent('page')
@@ -236,12 +235,12 @@ test('nobody is let in at a store as the one before whom FKN could not sign out'
   // While she is signed out there, and the window comes after that.
   expect(await connect.getAttribute('aria-disabled')).toBe('true')
   await (await window).close()
-  expect(state).toMatchObject({ isSignedIn: false, kept: [] })
+  expect(state).toMatchObject({ jar: [], kept: [] })
 })
 
 test('nobody signs in at a store before the one before is signed out there, however long that takes', async ({ page, context }) => {
   const { state, fillIn } = await openFkn(context)
-  Object.assign(state, { person: 'ana', comes: 'ben', isSignedIn: true })
+  Object.assign(state, { person: 'ana', comes: 'ben', jar: ['gog.com'] })
   await page.goto('/settings')
   await expect(accountOf(page)).toHaveText('AccountanaDisconnect FKN account')
   const out = Promise.withResolvers<void>()
@@ -252,17 +251,104 @@ test('nobody signs in at a store before the one before is signed out there, howe
   await button(page, 'Connect GOG').click()
   // Time enough for a second one, which would be quicker.
   await page.waitForTimeout(1_000)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  out.resolve()
-  const way = page.getByRole('button', { name: 'Email and password' })
-  await expect(way).toBeVisible()
-  // Once for each store, and not again for the press.
-  expect(state).toMatchObject({ isSignedIn: false, clears: 3 })
+  expect(context.pages()).toHaveLength(1)
   const window = context.waitForEvent('page')
-  await way.click()
+  out.resolve()
+  await window
+  // Once for each store, and not again for the press.
+  expect(state).toMatchObject({ jar: [], clears: 3 })
   await fillIn(await window, 'https://auth.gog.com/', 'https://www.gog.com/on_login_success')
   await expect(rowOf(page, 'GOG')).toHaveText('GOGanaDisconnect GOG')
-  expect(state.isSignedIn).toBe(true)
+  expect(state.jar).toEqual(['gog.com'])
+})
+
+test('until the one before is signed out of Steam a sign-out at GOG goes on to it, whatever the new one has connected', async ({ page, context }) => {
+  const { state } = await openFkn(context)
+  Object.assign(state, { person: 'ana', comes: 'ben', jar: ['gog.com', 'google.com', 'steampowered.com', 'steamcommunity.com', 'steam.tv'] })
+  await page.addInitScript(both => {
+    if (!localStorage.length) for (const [name, text] of Object.entries({ 'pipe.account': 'id-of-ana', 'pipe.choices id-of-ana': both, 'pipe.choices id-of-ben': both })) localStorage.setItem(name, text)
+  }, textWith({ ...connected(true), 'link steam': { on: true, at: 1 } }))
+  await page.goto('/settings')
+  await expect(rowOf(page, 'Steam')).toHaveText('SteamConnectedDisconnect Steam')
+  // GOG does not name this host of Steam's.
+  state.isStuck = domains => domains.includes('login.steampowered.com')
+  await press(page, 'Disconnect')
+  await press(page, 'Connect')
+  await expect(accountOf(page)).toHaveText('AccountbenDisconnect FKN account')
+  await expect(rowOf(page, 'GOG')).toHaveText('GOGSign in GOGDisconnect GOG')
+  await expect(rowOf(page, 'Steam')).toHaveText('SteamNo answerRetry SteamDisconnect Steam')
+  expect(state.jar).toEqual([])
+})
+
+test('a Steam that was connected on another device stays when GOG was disconnected there', async ({ page, context }) => {
+  const files: Files = new Map()
+  const { state } = await openFkn(context, files)
+  put(files, 'ana', textWith({ ...connected(false, 2), 'link steam': { on: true, at: 2 } }))
+  // FKN has brought the sign-in at Steam from there.
+  Object.assign(state, { person: 'ana', jar: ['gog.com', 'steampowered.com'] })
+  await page.addInitScript(mine => {
+    if (!localStorage.length) for (const [name, text] of Object.entries({ 'pipe.account': 'id-of-ana', 'pipe.choices id-of-ana': mine })) localStorage.setItem(name, text)
+  }, textWith(connected(true)))
+  await page.goto('/settings')
+  await expect(rowOf(page, 'GOG')).toHaveText('GOGConnect GOG')
+  await expect(rowOf(page, 'Steam')).toHaveText('SteamConnectedDisconnect Steam')
+  expect(state.jar).toEqual(['steampowered.com'])
+})
+
+const NAMED: [when: string, state: object][] = [
+  ['at once', {}], ['a moment later', { isEager: true }], ['only when asked again', { isUnsure: true }], ['once their key is there', { isLocked: true }],
+]
+for (const [when, late] of NAMED) {
+  test(`what a sign-in left here in the middle stays when somebody has connected that store on another device, and FKN names them ${when}`, async ({ page, context }) => {
+    const files: Files = new Map()
+    const { state } = await openFkn(context, files)
+    put(files, 'ana', textWith({ ...connected(true), 'link steam': { on: true, at: 1 } }))
+    Object.assign(state, { person: 'ana', jar: ['gog.com', 'steampowered.com'], ...late })
+    await page.addInitScript(() => { if (!localStorage.length) localStorage.setItem('pipe.begun gog', 'yes') })
+    await page.goto('/settings')
+    // Time enough for a sign-out.
+    await page.waitForTimeout(1_000)
+    Object.assign(state, { isUnsure: false, isLocked: false })
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(rowOf(page, 'GOG')).toHaveText('GOGanaDisconnect GOG')
+    await expect(rowOf(page, 'Steam')).toHaveText('SteamConnectedDisconnect Steam')
+    expect(state.jar).toEqual(['gog.com', 'steampowered.com'])
+  })
+}
+
+test('a tab of the one before that takes long to load anew signs the next person out of nothing', async ({ page, context }) => {
+  const { state, fillIn } = await openFkn(context)
+  Object.assign(state, { person: 'ana', comes: 'ben' })
+  await page.goto('/settings')
+  await expect(accountOf(page)).toHaveText('AccountanaDisconnect FKN account')
+  const gog = context.waitForEvent('page')
+  await button(page, 'Connect GOG').click()
+  const [startsAnew, loading] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  await page.route('**/settings', async route => {
+    startsAnew.resolve()
+    await loading.promise
+    await route.fallback()
+  })
+  const other = await context.newPage()
+  // Pipe waits half a minute for the sign-in of a tab that sleeps.
+  await other.addInitScript(() => {
+    const later = AbortSignal.timeout.bind(AbortSignal)
+    AbortSignal.timeout = ms => later(ms / 20)
+  })
+  await other.goto('/settings')
+  await press(other, 'Disconnect')
+  await press(other, 'Connect')
+  await startsAnew.promise
+  const steam = context.waitForEvent('page')
+  await button(other, 'Connect Steam').click()
+  await fillIn(await steam, 'https://store.steampowered.com/login/', 'https://store.steampowered.com/')
+  await expect(rowOf(other, 'Steam')).toHaveText('SteamConnectedDisconnect Steam')
+  await (await gog).close()
+  // Time enough for a sign-out.
+  await other.waitForTimeout(1_000)
+  expect(state.jar).toEqual(['steampowered.com'])
+  loading.resolve()
+  await expect(accountOf(page)).toHaveText('AccountbenDisconnect FKN account')
 })
 
 test('a late answer of Steam lets nobody in as the one before, also where the page that asked takes long to load anew', async ({ page, context }) => {
@@ -270,7 +356,7 @@ test('a late answer of Steam lets nobody in as the one before, also where the pa
   const { state } = await openFkn(context, files)
   for (const person of ['ana', 'ben']) put(files, person, textWith({ 'link steam': { on: true, at: 1 } }))
   const [nextDay, startsAnew, loading] = [Promise.withResolvers<void>(), Promise.withResolvers<void>(), Promise.withResolvers<void>()]
-  Object.assign(state, { person: 'ana', comes: 'ben', isSignedIn: true, isDayOver: true, nextDay: nextDay.promise })
+  Object.assign(state, { person: 'ana', comes: 'ben', jar: ['steampowered.com'], isDayOver: true, nextDay: nextDay.promise })
   await page.goto('/settings')
   await expect.poll(() => state.asked).toContain('store.steampowered.com/login/settoken')
   await page.route('**/settings', async route => {
@@ -294,7 +380,7 @@ test('a late answer of Steam lets nobody in as the one before, also where the pa
 
 test('whoever is back never sees the games that the one before owns', async ({ page, context }) => {
   const { state } = await openFkn(context)
-  Object.assign(state, { person: 'ana', comes: 'ben', isSignedIn: true })
+  Object.assign(state, { person: 'ana', comes: 'ben', jar: ['gog.com'] })
   await context.addInitScript(both => {
     if (!localStorage.length) for (const [name, text] of Object.entries({ 'pipe.account': 'id-of-ana', 'pipe.choices id-of-ana': both, 'pipe.choices id-of-ben': both })) localStorage.setItem(name, text)
     const seen: string[] = []
@@ -355,7 +441,6 @@ test('a store that was disconnected on another device while somebody signs in to
   await other.goto('/privacy')
   const window = context.waitForEvent('page')
   await button(page, 'Sign in GOG').click()
-  await page.getByRole('button', { name: 'Email and password' }).click()
   put(files, 'ana', textWith(connected(false, 2)))
   // They are in, and still read the card of FKN.
   state.isReading = true
@@ -369,7 +454,7 @@ test('a store that was disconnected on another device while somebody signs in to
   state.isReading = false
   await expect(rowOf(page, 'GOG')).toHaveText('GOGanaDisconnect GOG')
   await expect.poll(() => textOf(files, 'ana')).toContain('"link gog":{"on":true')
-  expect(state.isSignedIn).toBe(true)
+  expect(state.jar).toEqual(['gog.com'])
 })
 
 const NEW_DEVICES: [what: string, text: string, shown: (page: Page) => Locator][] = [
@@ -450,7 +535,7 @@ for (const [browser, takeAway] of LOCKLESS) {
 
 test('a tab that a phone has put to sleep in the middle of its turn, a sign-out or a renewal stops no other one', async ({ page, context }) => {
   const { state } = await openFkn(context)
-  Object.assign(state, { person: 'ana', isSignedIn: true })
+  Object.assign(state, { person: 'ana', jar: ['itch.io'] })
   await page.goto('/privacy')
   await page.evaluate(() => { for (const name of ['pipe.account', 'pipe.sign-in itch', 'pipe.renew itch']) void navigator.locks.request(name, () => new Promise(() => {})) })
   const other = await context.newPage()

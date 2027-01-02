@@ -74,15 +74,14 @@ export const createFknAccount = ({
     if (!theirs) throw Error('This Pipe cannot read the choices in the account')
     const here = parseKept(choices.read())
     const both = mergeKept(here, theirs)
+    const gone = stores.map(store => [store, `link ${store}`] as const).filter(([, link]) => here[link]?.on && !both[link]!.on)
+    // A sign-out spares another store that is connected, so what was connected on another device has to be known here before.
+    if (gone.length) await learnChoices(serializeKept({ ...both, ...Object.fromEntries(gone.map(([, link]) => [link, here[link]!])) }))
     // A store that was disconnected on another device stays connected here for as long as its sign-in could not be taken away.
-    await Promise.all(stores.map(async store => {
-      const link = `link ${store}`
-      if (!here[link]?.on || both[link]!.on) return
-      await signOutUnlessBusy(store).catch((error: unknown) => {
-        console.error(error)
-        both[link] = here[link]!
-      })
-    }))
+    await Promise.all(gone.map(([store, link]) => signOutUnlessBusy(store).catch((error: unknown) => {
+      console.error(error)
+      both[link] = here[link]!
+    })))
     const all = await learnChoices(serializeKept(both))
     stay()
     const next = serializeKept(mergeKept(parseKept(all), theirs))

@@ -5,7 +5,7 @@ import { devices, expect, test } from '@playwright/test'
 
 import { lookFaster, openFkn } from './fkn.ts'
 import { REAL } from './ports.ts'
-import { connectGog, openStores } from './stores.ts'
+import { openStores } from './stores.ts'
 
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
@@ -71,13 +71,12 @@ test('connecting a store that wants to look at somebody first leads there', asyn
 test('whoever is signed out at a connected store signs in again from the library', async ({ page }) => {
   await openStores(page, { library: [1] })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   await expect(page.locator('main').getByRole('link')).toHaveText([/Moon Garden/])
   await page.evaluate(() => localStorage.removeItem('fake.session.gog'))
   await page.reload()
   await expect(itemOf(page, 'GOG')).toHaveText('GOGSign in GOG')
   await itemOf(page, 'GOG').getByRole('button').click()
-  await page.getByRole('button', { name: 'Email and password' }).click()
   await expect(itemOf(page, 'GOG').getByRole('button')).toHaveCount(0)
   await expect(page.locator('main').getByRole('link')).toHaveText([/Moon Garden/])
 })
@@ -125,7 +124,7 @@ for (const [what, address] of [['who is signed in', 'userData.json'], ['what the
     let isDown = false
     await page.route(url => url.pathname === '/account' && url.search.includes(address), route => isDown ? route.fulfill({ status: 500, body: '' }) : route.fallback())
     await page.goto('/library')
-    await connectGog(page)
+    await page.getByRole('button', { name: 'Connect GOG' }).click()
     const games = page.locator('main').getByRole('link')
     await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
     isDown = true
@@ -141,7 +140,7 @@ for (const [what, address] of [['who is signed in', 'userData.json'], ['what the
 test('Get the extension in the library asks a store again that lets nobody in without it', async ({ page }) => {
   await openStores(page, { library: [1, 100] })
   await page.goto('/library')
-  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect GOG' }).click()
   const games = page.locator('main').getByRole('link')
   await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
   await lookAtFkn(page)
@@ -160,7 +159,6 @@ for (const name of ['GOG', 'Extension']) {
     await lookAtFkn(page)
     await page.goto('/settings')
     await itemOf(page, 'GOG').getByRole('button', { name: 'Connect' }).click()
-    await page.getByRole('button', { name: 'Email and password' }).click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(2)
     await itemOf(page, name).getByRole('button', { name: 'Get the extension' }).click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(0)
@@ -254,7 +252,7 @@ test.describe('on an iPhone, which can add no extension', () => {
       await page.goto('/library')
       const window = context.waitForEvent('page')
       await page.getByRole('button', { name: 'Connect itch.io' }).click()
-      await expect(page.getByRole('status')).toHaveText("itch.io's captcha failed")
+      await expect(page.getByRole('status')).toHaveText("itch.io's captcha did not pass")
       expect((await window).isClosed()).toBe(true)
       await expect(page.getByRole('button', { name: 'Connect itch.io' })).toBeEnabled()
     })

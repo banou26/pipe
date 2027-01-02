@@ -25,7 +25,7 @@ expose({
   shell: { isAppTab: () => false },
   frameConsent: { request: rows => ask('consent', { rows }) },
   cloud: {
-    fetch: (url, init = {}) => fetch('/relay', { method: 'POST', signal: init.signal, body: JSON.stringify({ url: String(url), method: init.method ?? 'GET' }) }),
+    fetch: (url, init = {}) => fetch('/relay', { method: 'POST', signal: init.signal, body: JSON.stringify({ url: String(url) }) }),
     fs: {
       availability: () => ask('availability'),
       encryption: () => ask('encryption'),

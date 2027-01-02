@@ -12,9 +12,9 @@ export const Privacy = () => {
       <h2>What stays on this device</h2>
       <p>
         Your browser keeps the games you follow, hide, join and separate, or once did, how you look at your library, the stores you
-        connected, a copy of your library at each of them, and the ID of your FKN account once one is connected. Disconnecting a store
-        removes its copy. Your choices and that ID stay here when you disconnect your FKN account. Somebody else who then connects theirs in
-        this browser does not see them.
+        connected or began to, a copy of your library at each of them, and the ID of your FKN account once one is connected. Disconnecting a
+        store removes its copy. Your choices and that ID stay here when you disconnect your FKN account. Somebody else who then connects
+        theirs in this browser does not see them.
       </p>
       <p>
         Clearing this site's data removes all of this. It does not sign you out of a store, and with an FKN account connected your choices
@@ -27,10 +27,10 @@ export const Privacy = () => {
         extension Pipe uses the session your browser already has.
       </p>
       <p>
-        Without the extension FKN keeps the cookies of your sign-in on this device. Disconnecting the store removes them, also those of a
-        site that you sign in through, unless that opened in a tab of its own. If you say yes to it, FKN also keeps the store's cookies
-        encrypted in your FKN account. They stay there after you disconnect, until you remove the sign-in on FKN's Account page under
-        Website sign-ins.
+        Without the extension FKN keeps the cookies of your sign-in on this device. Disconnecting the store removes its cookies and signs you
+        out of the site that you signed in through, unless that is a store you connected too. Other sites that a sign-in page reaches can
+        leave cookies of their own in FKN's storage, which stay. If you say yes to it, FKN also keeps the store's cookies encrypted in your
+        FKN account. They stay there after you disconnect, until you remove the sign-in on FKN's Account page under Website sign-ins.
       </p>
       <p>
         If you are signed in to FKN, Pipe connects that account by itself, until you disconnect it. With an FKN account connected, your
@@ -52,7 +52,8 @@ export const Privacy = () => {
       </p>
       <p>
         Your own browser asks these sites for lists, pictures, films, downloads, games that play here, and the games of itch.io that you look
-        at or follow. With FKN's extension it also asks them for searches, game pages and your library. They see your IP address:
+        at or follow. With FKN's extension it also asks them for searches, game pages, your library and the files you bought. They see your IP
+        address:
       </p>
       <ul>
         {Object.entries(HOSTS).map(([owner, { own, inside = [] }]) => <li key={owner}><b>{owner}</b> <span>{[...own, ...inside].join(', ')}</span></li>)}

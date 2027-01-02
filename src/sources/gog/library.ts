@@ -8,12 +8,13 @@ import { coversOf, entryOf, rowsOf, storeUrl, systemsOf } from './words.ts'
 
 export const account: Source['account'] = {
   signInUrl: 'https://auth.gog.com/auth?client_id=46755278331571209&response_type=code&redirect_uri=https%3A%2F%2Fwww.gog.com%2Fon_login_success%3FreturnTo%3D%2Fen%2Fgames',
-  domains: ['gog.com', 'www.gog.com', 'auth.gog.com', 'login.gog.com'],
-  // The ways in with Google, Steam, Discord and Xbox.
-  deadEnds: '.external-login-methods, .form__separator',
-  // GOG holds the button of its form until the captcha passes, and shows its message after three that failed.
+  domains: [
+    'gog.com', 'www.gog.com', 'auth.gog.com', 'login.gog.com',
+    // The ways in with Google, Steam, Discord and Xbox.
+    'accounts.google.com', 'www.youtube.com', 'steamcommunity.com', 'store.steampowered.com', 'steam.tv', 'discord.com', 'login.live.com',
+  ],
+  // The form holds its button back until its captcha has passed.
   captcha: '#login_login:disabled',
-  captchaFailed: '#error_turnstile_captcha_login:not(.is-hidden)',
   check: async context => {
     const { isLoggedIn, username } = await askAccount<{ isLoggedIn: boolean, username?: string }>('/userData.json', context)
     return isLoggedIn ? { name: username } : null

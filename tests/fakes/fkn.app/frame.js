@@ -7,9 +7,13 @@ const isWindow = location.pathname === '/attach-window'
 const app = isWindow ? opener : parent
 const start = query.get('blank') ?? query.get('url') ?? ''
 let site
+/** What ends each question that the site's document has not answered yet. */
+const unanswered = new Set()
 addEventListener('message', event => {
   // Each document of the site says so itself, also those it went to by its own link or redirect.
-  if (event.data?.loaded && event.source === site?.contentWindow) app.postMessage({ type: 'fkn-frame-message', attach: query.get('attach'), kind: 'document', origin: event.origin }, '*')
+  if (!event.data?.loaded || event.source !== site?.contentWindow) return
+  for (const end of unanswered) end(Error('frame: this frame no longer holds the document the app attached it to'))
+  app.postMessage({ type: 'fkn-frame-message', attach: query.get('attach'), kind: 'document', origin: event.origin }, '*')
 }, true)
 
 const tell = async (name, args = {}) => {
@@ -24,7 +28,12 @@ const load = async url => {
 }
 const inside = (source, arg) => new Promise((resolve, reject) => {
   const { port1, port2 } = new MessageChannel()
-  port1.onmessage = ({ data }) => data.error ? reject(Object.assign(Error(data.error.message), { name: data.error.name })) : resolve(data.value)
+  unanswered.add(reject)
+  port1.onmessage = ({ data }) => {
+    unanswered.delete(reject)
+    if (data.error) reject(Object.assign(Error(data.error.message), { name: data.error.name }))
+    else resolve(data.value)
+  }
   site.contentWindow.postMessage({ source, arg }, '*', [port2])
 })
 
@@ -44,13 +53,14 @@ expose({
       if (args[1]?.url?.endsWith('/login/settoken') && JSON.parse(answer.text).result === 1) await tell('take')
       return answer
     })
+    if (operation === 'addStyleTag') return inside("({ content }) => { document.head.append(Object.assign(document.createElement('style'), { textContent: content })) }", args[0])
     const [selector] = parts.at(-1).args
     if (operation === 'exists' && TELLS.test(selector)) throw Object.assign(Error(`exists: ${selector} needs a consent-gated operation`), { name: 'LocatorDeniedError' })
     if (operation === 'exists') return inside('selector => Boolean(document.querySelector(selector))', selector)
     throw Error(`This stand-in has no ${operation}`)
   },
   flushCookies: async options => { if (options?.signedIn) await tell('keep', { site: new URL(start).hostname }) },
-  clearCookies: () => tell('clear'),
+  clearCookies: () => tell('clear', { domains: query.get('domains').split(',') }),
   ping: () => {},
   sweepStorage: () => {},
   requestConsent: rows => tell('consent', { rows }),

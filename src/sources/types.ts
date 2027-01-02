@@ -1,5 +1,5 @@
 import type { Fetch } from '../../fanout/index.ts'
-import type { Download, Game, GamePageInput, Listing, Origin, SignInProcess } from '../generated/schema/types.generated.ts'
+import type { Download, Game, GamePageInput, Listing, Origin } from '../generated/schema/types.generated.ts'
 
 type Unknown<Type> = { [Field in keyof Type]?: Type[Field] | undefined }
 
@@ -43,12 +43,12 @@ export type GamePageQuestion = Omit<GamePageInput, 'pages' | 'origins'> & { page
 
 /**
  * Where a person signs in at a store. Their session is that of the site at its `origin.url`. `domains` are all hosts a
- * sign-in passes. `marker` finds, as CSS, what only somebody signed in sees there, for a store whose form stands at the same
- * site as its session. `deadEnds` finds what opens a window of its own, which leads nowhere without FKN's extension.
- * `captcha` finds one that has not let the person through yet, and `captchaFailed` what the store shows once it gave up on
- * it. FKN refuses to look for what a field holds, so none of them may name its `value`.
+ * sign-in passes, those of the sites that one signs in through too: FKN lets Pipe look only there, and a sign-out clears
+ * them. `marker` finds, as CSS, what only somebody signed in sees there, for a store whose form stands at the same site as
+ * its session. `captcha` finds one that has not let the person through yet, beside the form or on a page before it. FKN
+ * refuses to look for what a field holds, so neither may name its `value`.
  */
-export type SignIn = { signInUrl: string, domains: string[], marker?: string, deadEnds?: string, captcha?: string, captchaFailed?: string }
+export type SignIn = { signInUrl: string, domains: string[], marker?: string, captcha?: string }
 
 export type Source = {
   origin: Origin
@@ -68,8 +68,6 @@ export type Source = {
     /** Who is signed in, or null for nobody. */
     check: (context: SourceContext) => Promise<{ name?: string | undefined } | null>
   }
-  /** Signs in with one of `origin.providers`. Its last address counts for whoever was at the `signInUrl` of the account before. */
-  signInWith?: (provider: string, context: SourceContext) => AsyncIterable<SignInProcess>
   /**
    * Every game the person owns, page after page, with `listing.isOwned`. A product of theirs that the store does not name has
    * an empty title, and is asked for with `unnamed`.

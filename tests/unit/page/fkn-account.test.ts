@@ -656,6 +656,17 @@ test('a store that was disconnected elsewhere stays connected here until its sig
   expect(desk.signedOutOf()).toEqual(['gog', 'gog'])
 })
 
+test('what was connected elsewhere is known here before a store that was disconnected there is signed out of', async () => {
+  const fkn = createFkn()
+  const desk = createDevice(fkn, ANA)
+  await (await desk.open()).choose('link gog')
+  fkn.put(ANA, serializeKept({ ...said('link gog', false), ...said('link itch') }))
+  let during: string[] | undefined
+  desk.signOut.mockImplementationOnce(async () => { during = wordsOf(desk.tab().choices.read()) })
+  await desk.tab().sync()
+  expect([desk.signedOutOf(), during, await desk.words()]).toEqual([['gog'], ['link gog', 'link itch'], ['link itch']])
+})
+
 test('any number of choices made during a step wait for one more', async () => {
   const fkn = createFkn()
   const desk = createDevice(fkn, ANA)

@@ -3,6 +3,9 @@ import type { SignIn } from '../../../src/sources/types.ts'
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import { createSessions } from '../../../src/page/sessions.ts'
+import { gog } from '../../../src/sources/gog/index.ts'
+import { itch } from '../../../src/sources/itch/index.ts'
+import { steam } from '../../../src/sources/steam/index.ts'
 
 const NO = Error('Not now')
 const LATER_NO = Error('The user did not grant this')
@@ -33,7 +36,7 @@ afterEach(() => {
 })
 
 const STORE = 'https://store.test'
-const open = (more: Partial<SignIn> = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } })
+const open = (more: Partial<SignIn> = {}) => createSessions({ store: { url: STORE, signInUrl: 'https://login.test/', domains: ['store.test', 'login.test'], ...more } }, async () => false)
 /** What a promise came to, undefined while it is out. */
 const watch = <Value>(promise: Promise<Value>) => {
   const seen: { value?: Value, error?: unknown } = {}
@@ -58,26 +61,31 @@ test('with the extension the store opens in a window of the browser, and is done
   expect(extension.fetch).not.toHaveBeenCalled()
 })
 
+/** FKN's window as a stand-in, with what `has` finds in it. `say` tells what happens there. */
+const windowOf = (backend: string, has: (selector: string) => boolean) => {
+  const closed = Promise.withResolvers<void>()
+  const listeners = new Map<string, (event: object) => void>()
+  const frame = {
+    backend: () => backend, closed: closed.promise, close: async () => closed.resolve(), goto: async () => {},
+    on: (name: string, listener: (event: object) => void) => { listeners.set(name, listener) },
+    locator: (selector: string) => ({ exists: async () => has(selector), count: async () => Number(has(selector)) }),
+    addStyleTag: vi.fn(async () => {}),
+  }
+  return { closed, frame, say: (name: string, event: object) => listeners.get(name)!(event) }
+}
+
 /** A sign-in in a window that shows what `page` says, looked at once a second. `closed` is the person closing it. */
 const signingIn = (isNative: boolean, more: Partial<SignIn> = {}) => {
-  const closed = Promise.withResolvers<void>()
   const page = { origin: STORE, shows: [] as string[] }
-  const styles: string[] = []
-  const listeners = new Set<(event: { origin: string }) => void>()
-  const frame = {
-    backend: () => isNative ? 'extension' : 'cloud', closed: closed.promise, close: async () => closed.resolve(), goto: async () => {},
-    on: (_name: string, listener: (event: { origin: string }) => void) => listeners.add(listener),
-    addStyleTag: async ({ content }: { content: string }) => { styles.push(content) },
-    locator: (selector: string) => ({ exists: async () => page.shows.includes(selector) }),
-  }
+  const { closed, frame, say } = windowOf(isNative ? 'extension' : 'cloud', selector => page.shows.includes(selector))
   extension.isExtensionExposed.mockReturnValue(isNative)
   for (const { attachFrame } of [extension, cloud]) attachFrame.mockReset().mockResolvedValue(frame)
   const signing = watch(open({ marker: '#me', ...more }).signIn('store'))
   return {
-    signing, closed, styles,
+    signing, closed, say,
     show: async (shows: string[], origin = STORE) => {
       Object.assign(page, { origin, shows })
-      for (const listener of listeners) listener({ origin })
+      say('document', { origin })
       await vi.advanceTimersByTimeAsync(1_000)
     },
     leave: async () => { closed.resolve(); await vi.advanceTimersByTimeAsync(0) },
@@ -115,28 +123,16 @@ test.each([[true], [false]])('whoever closes the window after the form is gone m
   expect(back.signing).toEqual({ value: 'closed' })
 })
 
-test('ways in that lead nowhere without the extension are hidden on each page of the window, and stay with it', async () => {
-  const cloudWindow = signingIn(false, { deadEnds: '.others, .or' })
-  await vi.advanceTimersByTimeAsync(0)
-  await cloudWindow.show([FORM], 'https://login.test')
-  expect(cloudWindow.styles).toEqual(['.others, .or { display: none !important }'])
-  await cloudWindow.show([FORM], 'https://login.test')
-  expect(cloudWindow.styles).toHaveLength(2)
-  const nativeWindow = signingIn(true, { deadEnds: '.others, .or' })
-  await vi.advanceTimersByTimeAsync(0)
-  await nativeWindow.show([FORM], 'https://login.test')
-  expect(nativeWindow.styles).toEqual([])
-  const plain = signingIn(false)
-  await vi.advanceTimersByTimeAsync(0)
-  await plain.show([FORM], 'https://login.test')
-  expect(plain.styles).toEqual([])
-})
-
-/** Opens that window, and shows each of these for a number of looks. */
-const standingAt = async (isNative: boolean, more: Partial<SignIn>, ...shown: [looks: number, ...shows: string[]][]) => {
+type Shown = [looks: number, ...shows: string[]][]
+/** Shows each of these for a number of looks. */
+const look = async ({ show }: ReturnType<typeof signingIn>, shown: Shown) => {
+  for (const [looks, ...shows] of shown) for (let count = 0; count < looks; count++) await show(shows, 'https://login.test')
+}
+/** Opens that window, and shows them there. */
+const standingAt = async (isNative: boolean, more: Partial<SignIn>, ...shown: Shown) => {
   const window = signingIn(isNative, more)
   await vi.advanceTimersByTimeAsync(0)
-  for (const [looks, ...shows] of shown) for (let look = 0; look < looks; look++) await window.show(shows, 'https://login.test')
+  await look(window, shown)
   return window
 }
 
@@ -148,28 +144,57 @@ test('a window that stays at a captcha is closed after twenty seconds, also when
   expect(window.signing).toEqual({ value: 'stopped' })
   // It passed, and the store has a further one.
   expect((await standingAt(false, store, [19, '#check'], [1, FORM], [19, '#check'])).signing).toEqual({})
-  expect((await standingAt(true, store, [40, '#check'])).signing).toEqual({})
 })
 
-test('a window in which somebody may be writing stays open until the store says that its captcha failed', async () => {
-  const store = { captcha: '#held', captchaFailed: '#sorry' }
-  const window = await standingAt(false, store, [60, FORM, '#held'])
-  expect(window.signing).toEqual({})
-  await window.show([FORM, '#held', '#sorry'], 'https://login.test')
-  expect(window.signing).toEqual({ value: 'stopped' })
-  expect((await standingAt(false, store, [1, FORM, '#held', '#sorry'])).signing).toEqual({ value: 'stopped' })
-  expect((await standingAt(true, store, [1, FORM, '#held', '#sorry'])).signing).toEqual({})
-})
-
-test.each<[string, string, [number, ...string[]][]]>([
-  ['stopped', 'after ten seconds at the captcha', [[10, FORM, '#held']]],
-  ['closed', 'before', [[9, FORM, '#held']]],
-  ['closed', 'after the captcha passed', [[30, FORM, '#held'], [1, FORM]]],
-  ['closed', 'at a second question behind the form', [[30, FORM, '#held'], [1]]],
+test.each<[string, string, Shown]>([
+  ['stopped', 'after ten seconds at a captcha', [[10, '#check']]],
+  ['closed', 'before that', [[9, '#check']]],
+  ['closed', 'at the form behind it', [[19, '#check'], [1, FORM]]],
+  ['stopped', 'after ten seconds at a captcha beside the form, which Pipe leaves open', [[60, '#check', FORM]]],
+  ['closed', 'there before that', [[9, '#check', FORM]]],
+  ['closed', 'there once it has passed', [[60, '#check', FORM], [1, FORM]]],
+  ['closed', 'on the page behind that form', [[60, '#check', FORM], [1]]],
+  ['closed', 'at a further one as soon as it is there', [[60, '#check', FORM], [1, FORM], [1, '#check', FORM]]],
 ])('whoever closes the window is %s %s', async (value, _when, shown) => {
-  const window = await standingAt(false, { captcha: '#held', captchaFailed: '#sorry' }, ...shown)
+  const window = await standingAt(false, { captcha: '#check' }, ...shown)
+  // It stands until then.
+  expect(window.signing).toEqual({})
   await window.leave()
   expect(window.signing).toEqual({ value })
+})
+
+// The library tells of a second window only once its first page is there, so the first look beside it counts as well. When it closes
+// GOG lets go of its button for a moment, which one look may see.
+test.each<[string, string, number, Shown]>([
+  ['closed', 'was not at the captcha for long', 7, [[1, FORM], [1, '#check', FORM]]],
+  ['stopped', 'was there for long enough before', 10, [[1, FORM], [1, '#check', FORM]]],
+  ['stopped', 'waits there again after it', 5, [[6, '#check', FORM]]],
+  ['closed', 'then gets past the captcha', 10, [[2, FORM]]],
+  ['closed', 'then gets past the form', 10, [[1]]],
+])('somebody is %s who %s, whatever time they spend in a second window, where Google has help', async (value, _who, before, after) => {
+  const window = await standingAt(false, { captcha: '#check' }, [before, '#check', FORM])
+  const beside = windowOf('cloud', () => false)
+  window.say('popup', { popup: beside.frame })
+  beside.say('document', { origin: 'https://accounts.google.com' })
+  await look(window, [[30, '#check', FORM]])
+  beside.closed.resolve()
+  await look(window, after)
+  expect(beside.frame.addStyleTag).toHaveBeenCalledTimes(1)
+  expect(window.signing).toEqual({})
+  await window.leave()
+  expect(window.signing).toEqual({ value })
+})
+
+test('a page of the form that loads anew while it is looked at closes no window', async () => {
+  const window = await standingAt(false, { captcha: '#check' }, [60, '#check', FORM], [1, '#check'], [60, '#check', FORM])
+  expect(window.signing).toEqual({})
+})
+
+test('in a window of the browser itself no captcha is looked for', async () => {
+  const window = await standingAt(true, { captcha: '#check' }, [40, '#check'])
+  expect(window.signing).toEqual({})
+  await window.leave()
+  expect(window.signing).toEqual({ value: 'closed' })
 })
 
 test('a captcha that comes after the form, on the store\'s own site, is told as one', async () => {
@@ -186,10 +211,13 @@ test('a captcha that comes after the form, on the store\'s own site, is told as 
   }
 })
 
-test('whoever is in right after a while at the captcha is in', async () => {
-  const window = await standingAt(false, { captcha: '#check', marker: '.who' }, [12, '#check'])
-  await window.show(['.who'])
-  expect(window.signing).toEqual({ value: 'authed' })
+test('whoever comes in after a while at the captcha, or past one beside the form, is in', async () => {
+  // Pipe has to leave the window open on the way from that form to the store.
+  for (const shown of [[[12, '#check']], [[60, '#check', FORM], [1]]] as Shown[]) {
+    const window = await standingAt(false, { captcha: '#check', marker: '.who' }, ...shown)
+    await window.show(['.who'])
+    expect(window.signing).toEqual({ value: 'authed' })
+  }
 })
 
 test('a no to the sheet of the extension is told as one', async () => {
@@ -320,21 +348,35 @@ test('a sign-out clears every site that the window of the sign-in reaches, and n
   expect(clearCookies.mock.calls).toEqual([[]])
 })
 
+test('a sign-out at GOG goes on to the sites that it lets people in through, and leaves Steam to whoever is signed in there', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  cloud.attachFrame.mockReset().mockResolvedValue({ clearCookies: async () => {} })
+  const inUse = new Set<string>()
+  const stores = Object.fromEntries([gog, steam, itch].map(({ origin, account }) => [origin.id, { ...account!, url: origin.url }]))
+  const sessions = createSessions(stores, async store => inUse.has(store))
+  /** FKN clears all of a site, whichever host of it is named. */
+  const sitesOf = async (store: string) => {
+    cloud.attachFrame.mockClear()
+    await sessions.signOut(store)
+    return [...new Set(cloud.attachFrame.mock.calls[0]![0].domains.map(host => host.split('.').slice(-2).join('.')))].sort()
+  }
+  const steams = ['steam.tv', 'steamcommunity.com', 'steampowered.com']
+  expect(await sitesOf('gog')).toEqual(['discord.com', 'gog.com', 'google.com', 'live.com', ...steams, 'youtube.com'])
+  for (const store in stores) inUse.add(store)
+  expect(await sitesOf('gog')).toEqual(['discord.com', 'gog.com', 'google.com', 'live.com', 'youtube.com'])
+  expect(await sitesOf('steam')).toEqual(steams)
+  // Pipe gives up on its captcha by itself, and GOG's window may be at Google's sign-in then.
+  expect(await sitesOf('itch')).toEqual(['cloudflare.com', 'github.com', 'itch.io'])
+})
+
 test('after a sign-in a new hidden page asks, on its cookies, and after none the older one stays, whose card may be up', async () => {
   extension.isExtensionExposed.mockReturnValue(false)
-  /** Whether somebody gets in, in a window or without one. */
   let isIn = false
   cloud.attachFrame.mockReset().mockImplementation(async ({ blank }) => {
     if (blank) return { requestPermissions: async () => [{ allow: true }], evaluate: async () => ({ status: 200, isCheck: false, type: 'application/json', text: '{}' }) }
-    const listeners = new Set<(event: { origin: string }) => void>()
-    const closed = Promise.withResolvers<void>()
+    const { closed, frame, say } = windowOf('cloud', () => isIn)
     if (!isIn) setTimeout(closed.resolve, 500)
-    return {
-      backend: () => 'cloud', closed: closed.promise, close: async () => closed.resolve(), flushCookies: async () => {},
-      goto: async () => { if (isIn) for (const listener of listeners) listener({ origin: STORE }) },
-      on: (_name: string, listener: (event: { origin: string }) => void) => listeners.add(listener),
-      locator: () => ({ exists: async () => isIn }),
-    }
+    return { ...frame, goto: async () => { if (isIn) say('document', { origin: STORE }) } }
   })
   const sessions = open()
   const ask = async () => {
@@ -342,72 +384,15 @@ test('after a sign-in a new hidden page asks, on its cookies, and after none the
     await vi.advanceTimersByTimeAsync(0)
     return cloud.attachFrame.mock.calls.filter(([{ blank }]) => blank).length
   }
-  const end = async (signingIn: Promise<string>) => {
-    const signing = watch(signingIn)
+  const end = async () => {
+    const signing = watch(sessions.signIn('store'))
     await vi.advanceTimersByTimeAsync(10_000)
     return [signing.value, await ask()]
   }
   expect([await ask(), await ask()]).toEqual([1, 1])
-  expect(await end(sessions.signIn('store'))).toEqual(['closed', 1])
-  expect(await end(sessions.signInAt('store', 'https://login.test/in'))).toEqual(['unknown', 1])
+  expect(await end()).toEqual(['closed', 1])
   isIn = true
-  expect(await end(sessions.signIn('store'))).toEqual(['authed', 2])
-  expect(await end(sessions.signInAt('store', 'https://login.test/in'))).toEqual(['authed', 3])
-})
-
-/** A sign-in at an address that the store made, in a page that nobody sees. `at` is the page going somewhere. */
-const signingInAt = (steps: { goto?: (url: string) => Promise<void> } = {}) => {
-  const did: string[] = []
-  const listeners = new Set<(event: { origin: string }) => void>()
-  vi.stubGlobal('document', {
-    createElement: () => ({ style: {}, setAttribute: () => {}, remove: () => did.push('removed') }),
-    body: { append: () => did.push('added') },
-  })
-  extension.isExtensionExposed.mockReturnValue(false)
-  cloud.attachFrame.mockReset().mockResolvedValue({
-    goto: async (url: string, { waitUntil = 'load' } = {}) => { did.push(`${waitUntil} ${url}`); await steps.goto?.(url) },
-    on: (_name: string, listener: (event: { origin: string }) => void) => listeners.add(listener),
-    flushCookies: async (options?: object) => { did.push(`kept${options ? ' and told' : ''}`) },
-  })
-  const signing = watch(open().signInAt('store', 'https://login.test/in?token=1'))
-  return { did, signing, at: (origin: string) => { for (const listener of listeners) listener({ origin }) } }
-}
-
-test('an address that the store made signs in without a window, on the cookies of one, and after the sign-in page', async () => {
-  const { did, signing, at } = signingInAt()
-  await vi.advanceTimersByTimeAsync(0)
-  expect(cloud.attachFrame.mock.calls).toMatchObject([[{ cookies: 'synced', domains: ['store.test', 'login.test'] }]])
-  const gone = ['added', 'commit https://login.test/', 'commit https://login.test/in?token=1']
-  expect(did).toEqual(gone)
-  // The store goes on by a script, and what it gives there has to reach the jar before the page goes.
-  at('https://login.test')
-  await vi.advanceTimersByTimeAsync(5_000)
-  expect([did, signing]).toEqual([gone, {}])
-  at(STORE)
-  await vi.advanceTimersByTimeAsync(0)
-  expect(did).toEqual([...gone, 'kept', 'removed'])
-  expect(signing).toEqual({ value: 'authed' })
-})
-
-test('a store that leads nobody home knows no account for them, and one that does not come has failed', async () => {
-  const nobody = signingInAt()
-  nobody.at('https://login.test')
-  await vi.advanceTimersByTimeAsync(9_900)
-  expect(nobody.signing).toEqual({})
-  await vi.advanceTimersByTimeAsync(100)
-  expect(nobody.signing).toEqual({ value: 'unknown' })
-  // Nothing of it is kept for their other devices.
-  expect(nobody.did.slice(-2)).toEqual(['commit https://login.test/in?token=1', 'removed'])
-
-  const down = signingInAt({ goto: async () => { throw Error('the site did not answer') } })
-  await vi.advanceTimersByTimeAsync(0)
-  expect(down.signing).toEqual({ value: 'failed' })
-  expect(down.did).toEqual(['added', 'commit https://login.test/', 'removed'])
-
-  cloud.attachFrame.mockReset().mockReturnValue(new Promise(() => {}))
-  const silent = watch(open().signInAt('store', 'https://login.test/in'))
-  await vi.advanceTimersByTimeAsync(30_000)
-  expect(silent).toEqual({ value: 'failed' })
+  expect(await end()).toEqual(['authed', 2])
 })
 
 test('somebody may take their time over the card of FKN', async () => {

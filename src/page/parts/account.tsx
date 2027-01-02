@@ -1,5 +1,4 @@
 import type { AccountsSubscription, AnswerState } from '../../generated/graphql.ts'
-import type { Problem, SigningIn } from './sign-in-dialog.tsx'
 
 import { useState } from 'preact/hooks'
 
@@ -10,8 +9,8 @@ import { addExtension, isExtensionHere } from '../fkn.ts'
 import { ask, askAgain, useLive } from '../live.ts'
 import { usePlaces } from '../places.ts'
 import { ACCOUNTS, CONNECT, DISCONNECT } from '../questions.ts'
+import { Dialog } from './dialog.tsx'
 import { Outward } from './outward.tsx'
-import { openSignIn } from './sign-in-dialog.tsx'
 import { StoreMark } from './store-mark.tsx'
 import { say } from './toast.tsx'
 
@@ -28,56 +27,65 @@ export const getExtension = async () => {
   return isAdded
 }
 
+let show = (_title: string) => {}
+
+/** What helps where a captcha lets nobody in. It stands in the app, since the button that was pressed can be gone by then. */
+export const SignIns = () => {
+  const [title, setTitle] = useState<string>()
+  show = setTitle
+  return title ? (
+    <Dialog title={title} look="dialog-sign-in" onClose={() => setTitle(undefined)}>
+      <p class="buttons">
+        {canAddExtension() && <button onClick={getExtension}>Get the extension</button>}
+        {canGetDesktop() && <Outward class="button" href="https://www.fkn.app/desktop/">Get FKN Desktop</Outward>}
+      </p>
+    </Dialog>
+  ) : null
+}
+
 /** The newest sign-in of each store. Nobody is told how an older one ends, such as a window they left open. */
 const newest = new Map<string, object>()
 
 /**
  * Links the account of whoever is signed in there, once `signingIn` is over where that is still to come. Somebody who closed
- * its window at the form is asked nothing more. `onCard` comes before FKN's card does.
+ * its window at the form is asked nothing more.
  */
-const enter = async ({ origin }: Account, signingIn?: SigningIn, onCard?: () => void) => {
+const enter = async (origin: string, signingIn?: ReturnType<typeof signIn>) => {
   const turn = {}
   newest.set(origin, turn)
+  // Its cookies are those of the browser then. Looked at now, since the extension can come while the window stands.
+  const isNative = isExtensionHere()
   const { status, found } = await whileSigningIn(origin, async () => {
+    // Not before a sign-out of the one before is over, which ends with taking this note away.
+    if (signingIn && !isNative) choices.begin(origin)
     const status = signingIn ? await signingIn : 'authed'
-    if (status !== 'authed') return { status }
-    onCard?.()
-    return { status, found: (await ask(CONNECT, { origin })).connect }
+    return { status, found: status === 'authed' ? (await ask(CONNECT, { origin })).connect : undefined }
   })
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
-  if (status !== 'blocked' && !found?.isLinked && !choices.isConnected(origin) && !isExtensionHere()) await signOutUnlessBusy(origin).catch(() => {})
+  if (status !== 'blocked' && !isNative && !choices.isConnected(origin)) await signOutUnlessBusy(origin).catch(() => {})
   return { status, found, isNewest: newest.get(origin) === turn }
 }
 
 export const ConnectButton = ({ account, isBig = false }: { account: Account, isBig?: boolean }) => {
   const { origin, state, isLinked } = account
-  const { nameOf, providersOf } = usePlaces()
-  const name = nameOf(origin)
+  const name = usePlaces().nameOf(origin)
   const [isBusy, setBusy] = useState(false)
-  const hasOtherWays = providersOf(origin).length > 0
   const needsExtension = state === 'NEEDS_EXTENSION' && canAddExtension() && !isExtensionHere()
   /** Somebody is signed in there, so asking again takes no window. */
   const isIn = isLinked && state !== 'SIGNED_OUT'
-  const connect = async (signingIn?: SigningIn, provider?: string, closeDialog?: () => void) => {
+  const connect = async (signingIn?: ReturnType<typeof signIn>) => {
     setBusy(true)
     const at = Date.now()
     try {
-      const { status, found, isNewest } = await enter(account, signingIn, closeDialog)
-      // Without a card it stood until here, and what went wrong takes its place.
-      closeDialog?.()
-      const problem: Problem | undefined = !isNewest ? undefined : status === 'stopped' ? { title: `${name}'s captcha failed`, isCaptcha: true }
-        : status === 'failed' || status === 'unsupported' ? { title: `No answer from ${name}` }
-          : provider && (status === 'unknown' || found?.state === 'SIGNED_OUT') ? { title: `No ${name} account with ${provider}`, provider }
-            : undefined
+      const { status, found, isNewest } = await enter(origin, signingIn)
+      const canHelp = !isExtensionHere() && (canAddExtension() || canGetDesktop())
       if (status === 'blocked') say('Your browser blocked the window')
-      // Whoever goes by a tab of their own may still be there, where they would miss a line that is soon gone.
-      if (problem && (provider || (problem.isCaptcha && (hasOtherWays || canAddExtension() || canGetDesktop())))) offer(problem)
-      else if (problem) say(problem.title)
+      if (isNewest && status === 'stopped') (canHelp ? show : say)(`${name}'s captcha did not pass`)
+      if (isNewest && (status === 'failed' || status === 'unsupported')) say(`No answer from ${name}`)
       // For ten seconds after a no FKN gives it again by itself, faster than anybody reads the question.
       if (state === 'NOT_ALLOWED' && found?.state === state && Date.now() - at < 1_000) say('Try again in a few seconds')
     } finally { setBusy(false) }
   }
-  const offer = (problem?: Problem) => openSignIn({ origin, problem, onSignIn: connect, onExtension: getExtension })
   /** Whoever was here before is still signed in there. */
   const makeWay = async () => {
     setBusy(true)
@@ -91,7 +99,6 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
     if (needsExtension) void getExtension()
     else if (choices.isLeaving(origin)) void makeWay()
     else if (isIn) void connect()
-    else if (hasOtherWays && !isExtensionHere()) offer()
     // Nothing is awaited before the window, which a browser opens for a press alone.
     else void connect(signIn(origin))
   }

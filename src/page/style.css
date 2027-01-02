@@ -163,9 +163,6 @@ html:has(dialog[open]) { overflow: hidden; }
 .dialog-inside > footer { justify-content: end; }
 .dialog-sign-in { width: min(400px, 100vw - 32px); }
 .dialog-sign-in h2 { white-space: normal; }
-.dialog-sign-in :is(button:not(.square), .button) { height: 44px; }
-.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
-.ways > :is(h3, .wide) { grid-column: 1 / -1; }
 .dialog-play, .dialog-picture { width: max-content; max-width: calc(100vw - 32px); }
 .dialog iframe, .dialog video { display: block; border: 0; border-radius: 6px; background: #000; --width: 1280; --height: 720; width: min(var(--width) * 1px, 100vw - 74px, (100dvh - 142px) * var(--width) / var(--height)); aspect-ratio: var(--width) / var(--height); }
 .dialog-picture img { width: min(1600px, 100vw - 74px, (100dvh - 142px) * 16 / 9); aspect-ratio: 16 / 9; object-fit: scale-down; border-radius: 6px; }

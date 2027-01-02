@@ -20,14 +20,6 @@ const keep = (key: number, answer: unknown) => {
   if (answers.size > KEPT) answers.delete([...answers.keys()].find(old => !asked.has(old))!)
 }
 
-/** Tells each answer to a live question as it comes, and keeps none. Gives back what ends it. */
-export const listen = <Data, Variables extends AnyVariables>(
-  query: TypedDocumentNode<Data, Variables>, variables: Variables, hear: (answer: { data?: Data | undefined, error?: Error | undefined }) => void,
-) => {
-  const subscription = client.subscription(query, variables).subscribe(hear)
-  return () => subscription.unsubscribe()
-}
-
 let round = 0
 /** Asks every question on the page anew, those that failed too. */
 export const askAgain = () => {
@@ -49,12 +41,13 @@ export const useLive = <Data, Variables extends AnyVariables>(query: TypedDocume
   }, [key])
   useEffect(() => {
     if (!isAsked) return
-    return listen(query, variables, ({ data, error }) => {
+    const subscription = client.subscription(query, variables).subscribe(({ data, error }) => {
       if (error) console.error(error)
       if (!data) return
       keep(key, data)
       redraw()
     })
+    return () => subscription.unsubscribe()
   }, [key, round, isAsked])
   const answer = answers.get(key) as Data | undefined
   if (answer) last.current = answer
