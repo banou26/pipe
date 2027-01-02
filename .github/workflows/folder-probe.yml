@@ -1,0 +1,58 @@
+name: Folder check
+
+on:
+  push:
+    branches: ['probe-folder-**']
+
+permissions:
+  contents: read
+
+env:
+  CHROME: C:\Program Files\Google\Chrome\Application\chrome.exe
+
+defaults:
+  run:
+    shell: pwsh
+    working-directory: probe
+
+jobs:
+  same-games:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: the games of the first measurement, by a script alone
+        timeout-minutes: 14
+        run: node fetch.mjs theirs.json theirs
+      - name: and its other files
+        if: always()
+        run: |
+          Invoke-WebRequest https://demo.smartscreen.msft.net/download/unknown/freevideo.exe -OutFile theirs/freevideo.exe
+          Invoke-WebRequest https://webinstallers.gog-statics.com/download/GOG_Galaxy_2.0.exe -OutFile theirs/GOG_Galaxy_2.0.exe
+          Invoke-WebRequest https://cdn.fastly.steamstatic.com/client/installer/SteamSetup.exe -OutFile theirs/SteamSetup.exe
+          powershell -NoProfile -ExecutionPolicy Bypass -File new.ps1 -To theirs
+          'a plain text' | Set-Content theirs/notes.txt
+          Get-ChildItem theirs | ForEach-Object { "$($_.Name) $($_.Length)" }
+      - name: the same files with one thing changed, the address of the page
+        if: always()
+        timeout-minutes: 10
+        run: node check.mjs $env:CHROME theirs check-theirs.json folder+quiet+clean+plain+first folder+quiet+here+plain folder+quiet+example+plain folder+quiet+below+plain folder+quiet+clean+plain+again folder+press+here+plain
+      - name: those that were refused, as today's download from the store
+        if: always()
+        timeout-minutes: 8
+        run: |
+          node refused.mjs theirs.json refused.json check-theirs.json
+          node today.mjs $env:CHROME refused.json today today-refused.json
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}
+          path: |
+            probe/*.json
+            probe/pictures
+          retention-days: 1
