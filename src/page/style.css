@@ -111,7 +111,9 @@ button:is(:disabled, [aria-disabled=true]) { color: var(--text-3); border-color:
 .shelf > header { display: flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 10px; }
 .shelf .quiet { margin: 0 auto 0 8px; }
 /* What is hidden in a cell stands in the row, or it would make the page as wide as all cells. */
-.shelf-row { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: var(--shelf-cell); justify-content: start; gap: var(--gap); margin: -6px calc(-1 * var(--side)); padding: 6px var(--side); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 var(--side); scrollbar-width: none; }
+.shelf-row { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: var(--shelf-cell); justify-content: start; gap: var(--gap); margin: -6px calc(-1 * var(--side)); padding: 6px var(--side); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 0 var(--side); scrollbar-width: none; }
+/* Only under the pointer: a row that snaps moves along with its first game when others come before that one. */
+.shelf:hover .shelf-row { scroll-snap-type: x proximity; }
 .shelf-row > * { scroll-snap-align: start; }
 .shelf > .buttons { min-height: 52px; }
 .note { display: flex; align-items: center; gap: 12px; width: max-content; color: var(--text-2); }

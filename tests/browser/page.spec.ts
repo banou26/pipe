@@ -302,6 +302,21 @@ test('a shelf stands where it was when one comes back, and one with room to spar
   for (const [index, shelf] of [popular, fresh].entries()) await expect.poll(() => left(shelf)).toBe(before[index])
 })
 
+test('a shelf begins with its first game, also when that one comes last', async ({ page }) => {
+  const abbey = { id: 7, title: 'Abbey', maker: 'Tin Kestrel', steam: [5] as [number] }
+  const { release } = await openStores(page, { library: Array.from({ length: 20 }, (_, index) => 100 + index), steam: [9007], more: [abbey], hold: /dynamicstore/ })
+  await page.goto('/settings')
+  await connectGog(page)
+  await page.getByRole('button', { name: 'Connect Steam' }).click()
+  await page.getByRole('link', { name: 'Home' }).click()
+  const own = page.getByRole('region', { name: 'Your games' })
+  await expect(own.getByRole('link', { name: /^Knight 1 / })).toBeInViewport()
+  // Where the pointer is a shelf snaps.
+  await page.mouse.move(0, 0)
+  release()
+  await expect(own.getByRole('link', { name: 'Abbey' })).toBeInViewport({ ratio: 1 })
+})
+
 test('a shelf has arrows only where its window cuts it off', async ({ page }) => {
   await openStores(page, { library: [1, 100, 101, 102, 103, 104] })
   await page.goto('/library')
