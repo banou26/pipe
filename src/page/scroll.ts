@@ -26,7 +26,10 @@ export const useScrollMemory = () => {
     addEventListener('keydown', ({ key, target }) => { if (key === 'Enter') links.set(entry(), (target as Element).closest('a')?.getAttribute('href') ?? null) }, { capture: true })
     addEventListener('pointerdown', () => links.delete(entry()), { capture: true })
     // Comes before a reload, and before a browser puts a tab away.
-    document.addEventListener('visibilitychange', () => keep(TOPS, JSON.stringify([...tops]), 'sessionStorage'))
+    document.addEventListener('visibilitychange', () => {
+      note()
+      keep(TOPS, JSON.stringify([...tops]), 'sessionStorage')
+    })
   }, [])
   useLayoutEffect(() => {
     const link = links.get(entry())

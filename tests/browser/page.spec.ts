@@ -366,7 +366,11 @@ test('a list that is loaded again stands where it was, and another one at the sa
   await expect(cells).toHaveCount(71)
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   await expect(cells).toHaveCount(122)
-  await page.evaluate(() => scrollTo(0, 3_000))
+  // Whoever loads the page again right after they scrolled is faster than the event of it.
+  await page.evaluate(() => {
+    addEventListener('scroll', event => event.stopImmediatePropagation(), { capture: true })
+    scrollTo(0, 3_000)
+  })
   await expect.poll(top).toBe(3_000)
   await page.reload()
   await expect(cells).toHaveCount(122)
