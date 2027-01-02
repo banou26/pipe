@@ -14,7 +14,9 @@
   "files": [
     "build",
     "!build/_headers",
-    "!build/index.html"
+    "!build/index.html",
+    "fkn.json",
+    "store"
   ],
   "keywords": [
     "fkn",
@@ -23,7 +25,18 @@
     "pipe"
   ],
   "fkn": {
+    "app": "fkn:app:1mkw7ihbl7hpdw3fu5ektxnrsvojb5qformls4b7tbhgtt3wxzh7q",
+    "signed": true,
     "url": "https://pipe.fkn.app/",
+    "cover": "store/cover.webp",
+    "background": "store/background.webp",
+    "screenshots": [
+      "store/library.webp",
+      "store/game.webp",
+      "store/home.webp",
+      "store/browse.webp",
+      "store/phone.webp"
+    ],
     "network": [
       "*.gog-statics.com",
       "*.itch.io",

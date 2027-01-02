@@ -1,0 +1,85 @@
+# npm trusts this repository together with the name of this file (npmjs.com, "Trusted publisher"), so neither may change.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  decide:
+    name: a version that npm does not have yet
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: decide
+        run: |
+          version=$(jq -r .version package.json)
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@banou%2fpipe/$version")
+          case $status in
+            200) echo "npm has $version" ;;
+            404) echo "version=$version" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::npm answers $status"; exit 1 ;;
+          esac
+
+  test:
+    needs: decide
+    if: needs.decide.outputs.version
+    uses: ./.github/workflows/test.yml
+
+  # Nothing of node_modules runs here, where the key is: the tests hand over what they built.
+  publish:
+    name: sign and publish
+    needs: [decide, test]
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Without `registry-url`: that leaves an empty token, and npm then never asks GitHub for a real one.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: build
+      - run: npm install -g npm@12.2.2 @fkn/sign@0.0.25
+      - run: curl -fsS "https://api.fkn.app/v1/apps/$(jq -r .fkn.app package.json)/keys" | jq -e .list > "$RUNNER_TEMP/keys.json"
+      - run: fkn-sign release . --npm --list "$RUNNER_TEMP/keys.json"
+        env:
+          FKN_RELEASE_KEY: ${{ secrets.FKN_RELEASE_KEY }}
+      # Only the loud log says why npm refuses somebody it does not trust.
+      - run: npm publish --access public --loglevel verbose
+      # As a device does it. npm keeps a new version back for minutes, at times for an hour: 2 stands for "not there yet".
+      - run: |
+          until fkn-sign verify "npm:@banou/pipe@$VERSION" --list "$RUNNER_TEMP/keys.json"; do
+            [ $? = 2 ]
+            sleep 30
+          done
+        env:
+          VERSION: ${{ needs.decide.outputs.version }}
