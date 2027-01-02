@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.stubGlobal('document', { createElement: () => ({ style: {}, setAttribute: () => {}, remove: () => {} }), body: { append: () => {}, appendChild: () => {} } })
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -215,6 +216,48 @@ test('after a no to the card the same hidden page asks again, once for all that 
   expect((await ask()).status).toBe(200)
   expect(requestPermissions).toHaveBeenCalledTimes(3)
   expect(cloud.attachFrame).toHaveBeenCalledTimes(1)
+})
+
+test('the one hidden page of a store asks for everything, and sends a form from Firefox too', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  const requestPermissions = vi.fn(async () => [{ allow: true }])
+  const evaluate = vi.fn<(run: unknown, question: object) => Promise<object>>(async () => ({ status: 200, isCheck: false, type: 'application/json', text: '{}' }))
+  cloud.attachFrame.mockReset().mockResolvedValue({ requestPermissions, evaluate })
+  // Firefox knows no such thing.
+  vi.spyOn(Request.prototype, 'body', 'get').mockReturnValue(undefined as never)
+  const sessions = open()
+  await sessions.accountFetch('store', `${STORE}/me`)
+  await sessions.accountFetch('store', 'https://login.test/renew', { method: 'POST', body: 'a=1' })
+  expect(cloud.attachFrame.mock.calls).toMatchObject([[{ blank: { url: STORE }, domains: ['store.test'] }]])
+  expect(requestPermissions).toHaveBeenCalledTimes(1)
+  expect(evaluate.mock.calls.map(([, question]) => question)).toMatchObject([{ url: `${STORE}/me`, method: 'GET', body: undefined }, { url: 'https://login.test/renew', method: 'POST', body: 'a=1' }])
+})
+
+test('what is called off ends at once, and the hidden page goes with all that it still asks', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  const remove = vi.fn<() => void>()
+  vi.stubGlobal('document', { createElement: () => ({ style: {}, setAttribute: () => {}, remove }), body: { append: () => {} } })
+  const evaluate = vi.fn<() => Promise<object>>().mockResolvedValueOnce({ status: 200, isCheck: false, type: 'application/json', text: '{}' }).mockReturnValue(new Promise(() => {}))
+  cloud.attachFrame.mockReset().mockResolvedValue({ requestPermissions: async () => [{ allow: true }], evaluate })
+  const sessions = open()
+  const [answered, unanswered] = [new AbortController(), new AbortController()]
+  await sessions.accountFetch('store', `${STORE}/me`, { signal: answered.signal })
+  const asking = watch(sessions.accountFetch('store', `${STORE}/me`, { signal: unanswered.signal }))
+  answered.abort()
+  await vi.advanceTimersByTimeAsync(0)
+  expect([evaluate.mock.calls.length, remove.mock.calls.length, asking]).toEqual([2, 0, {}])
+  unanswered.abort()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(asking.error).toMatchObject({ name: 'AbortError' })
+  expect([cloud.attachFrame.mock.calls.length, remove.mock.calls.length]).toEqual([1, 1])
+})
+
+test('the extension gets the headers that a request of a page cannot have', async () => {
+  extension.isExtensionExposed.mockReturnValue(true)
+  extension.fetch.mockReset().mockResolvedValue(new Response('{}'))
+  const headers = { origin: STORE, referer: `${STORE}/` }
+  await open().accountFetch('store', 'https://login.test/renew', { method: 'POST', body: 'a=1', headers })
+  expect(extension.fetch.mock.calls).toMatchObject([['https://login.test/renew', { method: 'POST', body: 'a=1', headers, credentials: 'include' }]])
 })
 
 test('with the extension a store that wants to look at somebody first is a refusal of its own', async () => {

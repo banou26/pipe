@@ -4,6 +4,7 @@ import type { PageFunctions } from './worker/server.ts'
 
 import { expose } from 'osra'
 
+import { holding } from './locks.ts'
 import { choices } from './page/choices.ts'
 import { createFknAccount } from './page/fkn-account.ts'
 import { account, loadFiles, ownFetch, relayFetch } from './page/fkn.ts'
@@ -31,15 +32,6 @@ const functions: PageFunctions = {
   },
 }
 
-/**
- * Runs `work` once it has the lock. A browser that keeps nothing for a site has no locks for it either, and a tab that a phone has put
- * to sleep keeps its own for ever. So then, or where the time is over, it runs without one.
- */
-const holding = async <Value>(name: string, options: LockOptions, work: (lock?: Lock | null) => Promise<Value>) => {
-  let working: Promise<Value> | undefined
-  const start = (lock?: Lock | null) => working ??= work(lock)
-  try { return await navigator.locks.request(name, options, start) } catch { return start() }
-}
 /** Nothing that this page knows may be kept again, also not in the moment before it is gone. */
 const startAnew = () => {
   worker.terminate()

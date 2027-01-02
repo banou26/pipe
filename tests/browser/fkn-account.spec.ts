@@ -421,11 +421,11 @@ for (const [browser, takeAway] of LOCKLESS) {
   })
 }
 
-test('a tab that a phone has put to sleep in the middle of its turn or of a sign-out stops no other one', async ({ page, context }) => {
+test('a tab that a phone has put to sleep in the middle of its turn, a sign-out or a renewal stops no other one', async ({ page, context }) => {
   const { state } = await openFkn(context)
   Object.assign(state, { person: 'ana', isSignedIn: true })
   await page.goto('/privacy')
-  await page.evaluate(() => { for (const name of ['pipe.account', 'pipe.sign-in itch']) void navigator.locks.request(name, () => new Promise(() => {})) })
+  await page.evaluate(() => { for (const name of ['pipe.account', 'pipe.sign-in itch', 'pipe.renew itch']) void navigator.locks.request(name, () => new Promise(() => {})) })
   const other = await context.newPage()
   await other.addInitScript(() => {
     const later = AbortSignal.timeout.bind(AbortSignal)
@@ -434,7 +434,8 @@ test('a tab that a phone has put to sleep in the middle of its turn or of a sign
   await other.goto('/settings')
   await expect(accountOf(other)).toHaveText('AccountanaDisconnect FKN account')
   await button(other, 'Connect itch.io').click()
-  await expect(rowOf(other, 'itch.io')).toContainText('Disconnect itch.io')
+  await button(other, 'Disconnect itch.io').click()
+  await expect(button(other, 'Connect itch.io')).toBeVisible()
 })
 
 test('a Disconnect that FKN does not hear of is told after ten seconds', async ({ page, context }) => {

@@ -69,6 +69,16 @@ test('Steam, whose form also stands beside its library, brings the games of whoe
   await expect.poll(() => state.kept).toEqual(['store.steampowered.com'])
 })
 
+test('Steam, whose store forgets everybody after a day, lets them in again without a press and without a further card', async ({ page, context }) => {
+  const { state, press, fillIn } = await start(page, context)
+  await fillIn(await press('Connect Steam'), 'https://store.steampowered.com/login/', 'https://store.steampowered.com/subscriber_agreement/english/')
+  await expect(owned(page)).toHaveText([/Lanterns/, /Moon Garden/])
+  state.isDayOver = true
+  await page.goto('/settings')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Steam' })).toHaveText('SteamConnectedDisconnect Steam')
+  expect(state).toMatchObject({ isDayOver: false, cards: [{ hosts: ['store.steampowered.com'] }] })
+})
+
 test('after a no to the card the store stays connected, and Allow asks again', async ({ page, context }) => {
   const { state, press, fillIn } = await start(page, context)
   const allow = page.getByRole('button', { name: 'Allow' })

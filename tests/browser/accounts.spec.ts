@@ -78,6 +78,50 @@ test('a sign-out that FKN could not do is told, and the store stays connected', 
   await expect(disconnect(page)).toBeEnabled()
 })
 
+/** A tab in which Steam is just letting somebody in again, and does not before `answer`. */
+const startRenewal = async (page: Page, context: BrowserContext) => {
+  const { state } = await openFkn(context)
+  const nextDay = Promise.withResolvers<void>()
+  Object.assign(state, { isSignedIn: true, isDayOver: true, nextDay: nextDay.promise })
+  await page.goto('/privacy')
+  await page.evaluate(() => localStorage.setItem('pipe.choices', '{"version":1,"choices":{"link steam":{"on":true,"at":1}}}'))
+  await page.goto('/settings')
+  await expect.poll(() => state.asked).toContain('store.steampowered.com/login/settoken')
+  return { state, answer: nextDay.resolve }
+}
+
+test('Disconnect ends what the store is still asked in this tab, and a late answer lets nobody in', async ({ page, context }) => {
+  const { state, answer } = await startRenewal(page, context)
+  await disconnect(page).click()
+  await expect(disconnect(page)).toHaveCount(0)
+  answer()
+  await page.waitForTimeout(500)
+  expect(state).toMatchObject({ isSignedIn: false, clears: 1 })
+})
+
+test('a store that is disconnected in another tab is asked nothing more in this one, and a late answer lets nobody in', async ({ page, context }) => {
+  const { state, answer } = await startRenewal(page, context)
+  const other = await context.newPage()
+  await other.goto('/privacy')
+  await other.evaluate(() => localStorage.setItem('pipe.choices', '{"version":1,"choices":{"link steam":{"on":false,"at":2}}}'))
+  await expect(page.getByRole('button', { name: 'Connect Steam' })).toBeVisible()
+  answer()
+  await page.waitForTimeout(500)
+  expect(state.isDayOver).toBe(true)
+})
+
+test('Disconnect waits for another tab in which Steam is just letting somebody in again, and then nobody is', async ({ page, context }) => {
+  const { state, answer } = await startRenewal(page, context)
+  const other = await context.newPage()
+  await other.goto('/settings')
+  await disconnect(other).click()
+  await other.waitForTimeout(1_000)
+  expect(state.clears).toBe(0)
+  answer()
+  await expect(disconnect(other)).toHaveCount(0)
+  expect(state).toMatchObject({ isSignedIn: false, clears: 1 })
+})
+
 test('Disconnect asks nothing, and signs out also whoever said no to the card of FKN', async ({ page, context }) => {
   await connect(page, context)
   // The next day the yes is over, FKN still has the sign-in, and this time it is a no.
@@ -97,6 +141,8 @@ test('Disconnect signs out at FKN also when the extension came later', async ({ 
   await page.goto('/settings')
   await expect(page.getByText('Installed')).toBeVisible()
   expect(state.isSignedIn).toBe(true)
+  // A renewal waits for an answer to FKN's card there, and nobody has to wait for that.
+  await page.evaluate(() => { void navigator.locks.request('pipe.renew gog', () => new Promise(() => {})) })
   await disconnect(page).click()
   await expect(disconnect(page)).toHaveCount(0)
   expect(state.isSignedIn).toBe(false)

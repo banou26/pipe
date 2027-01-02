@@ -1,8 +1,9 @@
 import type { Answer, Answers } from './context.ts'
 
 import { readFileSync } from 'node:fs'
-import { expect, test } from 'vite-plus/test'
+import { expect, test, vi } from 'vite-plus/test'
 
+import { isNamed } from '../../../src/page/hosts.ts'
 import { gog } from '../../../src/sources/gog/index.ts'
 import { all, parseHtml } from '../../../src/sources/html.ts'
 import { steam } from '../../../src/sources/steam/index.ts'
@@ -16,7 +17,9 @@ import { CARD, entry, ITEMS, JAPAN, questionOf, REFUSED, setup, STOPS, TAGS } fr
 const DETAILS = 'store.steampowered.com/api/appuserdetails/'
 const OWNED = 'store.steampowered.com/dynamicstore/userdata/'
 const owning = (apps: number[], packages: number[] = [1]) => ({ rgWishlist: [], rgOwnedPackages: packages, rgOwnedApps: apps, rgFollowedApps: [] })
-const NOBODY = { [DETAILS]: { 440: { success: false } }, [OWNED]: owning([], []) }
+const RENEWAL = 'login.steampowered.com/jwt/ajaxrefresh'
+const SET = 'store.steampowered.com/login/settoken'
+const NOBODY = { [DETAILS]: { 440: { success: false } }, [OWNED]: owning([], []), [RENEWAL]: { success: false, error: 21 } }
 
 /** Steam's answer for any numbers, each of them a game unless `entries` has it. */
 const games = (...entries: { id: number }[]) => (url: URL) => {
@@ -32,13 +35,49 @@ test.for([
   ['who has details of a game', { [DETAILS]: { 440: { success: true, data: { is_owned: true } } } }, {}, 1],
   ['who owns games', { [OWNED]: owning([440]) }, {}, 2],
   ['who owns no more than a pack', { [OWNED]: owning([], [469]) }, {}, 2],
-  ['nobody', {}, null, 2],
+  ['nobody', {}, null, 3],
 ] as const)('Steam tells %s from anybody else', async ([, answers, found, questions]) => {
   const { context, askedSignedIn } = setup({ ...NOBODY, ...answers })
   expect(await steam.account!.check(context)).toEqual(found)
   expect(askedSignedIn.map(({ url }) => url)).toEqual([
     'https://store.steampowered.com/api/appuserdetails/?appids=440', 'https://store.steampowered.com/dynamicstore/userdata/',
+    'https://login.steampowered.com/jwt/ajaxrefresh',
   ].slice(0, questions))
+})
+
+/** As Steam gave it on January 2, 2027, with other values. */
+const NEXT = { success: true, login_url: `https://${SET}`, steamID: '76561190000000000', nonce: 'a+b/c=', redir: 'https://store.steampowered.com/', auth: 'd&e' }
+
+test('whoever signed in more than a day ago is let in again, the way a script on the pages of Steam\'s store does it', async () => {
+  const { context, askedSignedIn } = setup({ ...NOBODY, [RENEWAL]: NEXT, [SET]: { result: 1, rtExpiry: 1_800_000_000 } })
+  expect(await steam.account!.check(context)).toEqual({})
+  const [renewal, set, ...more] = askedSignedIn.slice(2)
+  expect(more).toEqual([])
+  const formOf = async (request: Request) => [request.method, request.url, Object.fromEntries(new URLSearchParams(await request.text()))]
+  expect(await formOf(renewal!)).toEqual(['POST', `https://${RENEWAL}`, { redir: 'https://store.steampowered.com/' }])
+  expect(await formOf(set!)).toEqual(['POST', NEXT.login_url, { ...NEXT, success: 'true' }])
+  for (const { url, headers } of [renewal!, set!]) {
+    // It is the store's own page that asks, by these also where FKN's extension asks for it.
+    expect(Object.fromEntries(headers)).toEqual({ 'content-type': 'application/x-www-form-urlencoded', origin: 'https://store.steampowered.com', referer: 'https://store.steampowered.com/' })
+    // Then it comes from the person's own browser, so the privacy page has both sites.
+    expect(isNamed(url)).toBe(true)
+  }
+})
+
+test.for<[string, Answers]>([
+  ['the next one is refused', { [RENEWAL]: NEXT, [SET]: { result: 8 } }],
+  ['Steam is down in the middle of it', { [RENEWAL]: NEXT, [SET]: 'Something went wrong' }],
+  ['its sign-in does not answer', { [RENEWAL]: () => { throw Error('down') } }],
+])('where %s, a person signs in again', async ([, answers]) => {
+  expect(await steam.account!.check(setup({ ...NOBODY, ...answers }).context)).toBe(null)
+})
+
+test('a renewal that no sign-out would wait for is left out', async () => {
+  const waiting = vi.spyOn(navigator.locks, 'request').mockRejectedValue(new DOMException('The time is over', 'TimeoutError'))
+  const { context, askedSignedIn } = setup({ ...NOBODY, [RENEWAL]: NEXT, [SET]: { result: 1 } })
+  expect(await steam.account!.check(context)).toBe(null)
+  expect(askedSignedIn).toHaveLength(2)
+  waiting.mockRestore()
 })
 
 test('an account that Steam gives no answer about is no sign of nobody', async () => {

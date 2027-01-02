@@ -10,6 +10,7 @@ import {
   attachFrame as attachNativeFrame, fetch as extensionFetch, isExtensionExposed, isLocatorDenied, isLocatorInvalid, isLocatorUnsupported, isPermissionDenied,
 } from '@fkn/lib/extension'
 
+import { renewing } from '../locks.ts'
 import { refusal } from '../sources/types.ts'
 import { letIn } from './extension.ts'
 import { hasExtension } from './fkn.ts'
@@ -27,6 +28,9 @@ const HOMECOMING = 10_000
 
 /** Without an end to the wait, a store whose hidden page never comes would be looked at for ever. */
 const tooLate = () => new Promise<never>((_resolve, reject) => { setTimeout(() => reject(Error('FKN did not answer')), 30_000) })
+
+/** Rejects once nobody waits for the answer any more. */
+const calledOff = (signal?: AbortSignal | null) => new Promise<never>((_resolve, reject) => { signal?.addEventListener('abort', () => reject(signal.reason)) })
 
 type Question = { url: string, method: string, headers: [string, string][], body?: string | undefined }
 type Answer = { status: number, isCheck: boolean, type: string, text: string }
@@ -68,34 +72,38 @@ const hiddenIframe = (title: string) => {
 }
 
 export const createSessions = (places: Readonly<Record<string, SignIn & { url: string }>>) => {
-  /** The hidden pages of each store, by the site they stand at. */
-  const pages = new Map<string, Map<string, Page>>(Object.keys(places).map(origin => [origin, new Map()]))
+  const homeOf = (origin: string) => new URL(places[origin]!.url).origin
+  /** The hidden page of each store, at the store's own site. */
+  const pages = new Map<string, Page>()
 
-  const openPage = (origin: string, site: string) => {
+  const openPage = (origin: string) => {
+    const home = homeOf(origin)
     const iframe = hiddenIframe(origin)
     const close = () => {
       iframe.remove()
-      if (pages.get(origin)!.get(site) === page) pages.get(origin)!.delete(site)
+      if (pages.get(origin) === page) pages.delete(origin)
     }
-    // FKN's card names every domain, so there is none but the one that is asked.
-    const frame = Promise.race([attachCloudFrame({ iframe, blank: { url: site }, cookies: 'synced', domains: [new URL(site).hostname], onClose: close }), tooLate()])
+    // FKN's card names every domain, so there is none but the one that asks.
+    const frame = Promise.race([attachCloudFrame({ iframe, blank: { url: home }, cookies: 'synced', domains: [new URL(home).hostname], onClose: close }), tooLate()])
     const page: Page = { frame, close }
-    pages.get(origin)!.set(site, page)
+    pages.set(origin, page)
     return page
   }
-  const pageOf = (origin: string, site = homeOf(origin)) => pages.get(origin)!.get(site) ?? openPage(origin, site)
-  /** After a sign-in, so that new ones start with its cookies. Any other time the card of one may be up, which goes with it. */
-  const closePages = (origin: string) => { for (const page of pages.get(origin)!.values()) page.close() }
-  const homeOf = (origin: string) => new URL(places[origin]!.url).origin
+  const pageOf = (origin: string) => pages.get(origin) ?? openPage(origin)
+  /** After a sign-in, so that the next one starts with its cookies. Any other time its card may be up, which goes with it. */
+  const closePage = (origin: string) => pages.get(origin)?.close()
 
   const accountFetch: PageFunctions['accountFetch'] = async (origin, input, init) => {
     init?.signal?.throwIfAborted()
     let page: Page | undefined
     try {
       if (await hasExtension()) return letIn(await extensionFetch(input, { ...init, credentials: 'include', cache: 'no-store', reason: REASON }))
-      const { url, method, headers, body } = new Request(input, init)
-      page = pageOf(origin, new URL(url).origin)
-      const { status, isCheck, type, text } = await (await allowed(page)).evaluate(inPage, { url, method, headers: [...headers], body: body ? await new Response(body).text() : undefined })
+      const request = new Request(input, init)
+      const { url, method, headers } = request
+      page = pageOf(origin)
+      const asking = allowed(page).then(async frame => frame.evaluate(inPage, { url, method, headers: [...headers], body: await request.text() || undefined }))
+      // Somebody may have disconnected the store in another tab, and what comes later would let them in again. So the page goes then too.
+      const { status, isCheck, type, text } = await Promise.race([asking, calledOff(init?.signal)])
       // The store wants to look at its visitor on a page of its own. Pipe stops there, and with the extension the person goes on in their own browser.
       if (isCheck) throw refusal('NeedsExtension')
       return new Response(text, { status, headers: { 'content-type': type } })
@@ -151,7 +159,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
       if (status === 'closed' && (givingUp.signal.aborted || atCaptcha >= STOPPED_AFTER)) return 'stopped'
       // They may be in although the marker was not seen: a store can change its head, and somebody can be quicker than the look.
       if (status !== 'authed' && !(status === 'closed' && isPastForm)) return status
-      closePages(origin)
+      closePage(origin)
       return 'authed'
     },
     /**
@@ -169,7 +177,7 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
         await frame.goto(address, { waitUntil: 'commit' })
         if (!await Promise.race([isHome, new Promise(resolve => { setTimeout(resolve, HOMECOMING) })])) return 'unknown'
         await frame.flushCookies()
-        closePages(origin)
+        closePage(origin)
         return 'authed'
       } catch {
         return 'failed'
@@ -183,6 +191,12 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
      * On this device, with the sites that one signs in through, and never out of the browser's own session. Rejects when
      * somebody is still signed in.
      */
-    signOut: (origin: string) => Promise.race([clearThirdPartyCookies({ client, domains: places[origin]!.domains, cookies: 'synced', throwOnError: true }), tooLate()]),
+    signOut: (origin: string) => {
+      const signingOut = () => Promise.race([clearThirdPartyCookies({ client, domains: places[origin]!.domains, cookies: 'synced', throwOnError: true }), tooLate()])
+      // An answer that comes later would let them in again, so nothing that the page still asks goes on.
+      closePage(origin)
+      // With the extension a store renews the browser's own session, which stays, and FKN's card may be up in the middle of it.
+      return isExtensionExposed() ? signingOut() : renewing(origin, signingOut)
+    },
   }
 }

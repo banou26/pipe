@@ -2,13 +2,16 @@ import type { GameRow, Source, SourceContext } from '../types.ts'
 import type { Tables } from './ask.ts'
 import type { Item } from './entry.ts'
 
+import { renewing } from '../../locks.ts'
 import { askSteamGame } from '../gamesdb.ts'
 import { refusal } from '../types.ts'
 import { askItems, askTables, CARD, MOST_ITEMS } from './ask.ts'
 import { entryOf, launcherOf, rowOf, shown } from './entry.ts'
 
+const STORE = 'https://store.steampowered.com'
+
 const askStore = async <Answer>(path: string, { accountFetch }: SourceContext) => {
-  const response = await accountFetch(`https://store.steampowered.com/${path}`)
+  const response = await accountFetch(`${STORE}/${path}`)
   if (!response.ok) throw Error(`store.steampowered.com answered ${response.status}`)
   return await response.json() as Answer
 }
@@ -22,6 +25,21 @@ const askOwned = async (context: SourceContext) => {
   return rgOwnedApps.length || rgOwnedPackages.length ? rgOwnedApps : undefined
 }
 
+/**
+ * What tells Steam's store who somebody is ends after a day, and their sign-in after seven months. A script on the store's pages
+ * gets the next one in time. Pipe's own page there has no script, so this does the same.
+ */
+const renew = ({ accountFetch }: SourceContext) => renewing('steam', async lock => {
+  // No sign-out would wait for it.
+  if (!lock) return false
+  const send = async <Answer>(url: string, form: object) => {
+    const headers = { 'content-type': 'application/x-www-form-urlencoded', origin: STORE, referer: `${STORE}/` }
+    return await (await accountFetch(url, { method: 'POST', headers, body: String(new URLSearchParams(Object.entries(form))) })).json() as Answer
+  }
+  const next = await send<{ success: boolean, login_url: string }>('https://login.steampowered.com/jwt/ajaxrefresh', { redir: `${STORE}/` })
+  return next.success && (await send<{ result: number }>(next.login_url, next)).result === 1
+}).catch(() => false)
+
 export const account: Source['account'] = {
   signInUrl: 'https://store.steampowered.com/login/?redir=subscriber_agreement%2Fenglish%2F',
   domains: [
@@ -30,7 +48,8 @@ export const account: Source['account'] = {
   ],
   // The person's name and picture in the head of a page. That the link to sign in is missing would also be true of half a page.
   marker: '#account_pulldown, #account_dropdown, #global_actions .user_avatar',
-  check: async context => await isSignedIn(context) || await askOwned(context) ? {} : null,
+  // Where the renewal fails they sign in again, and a window of Steam's does it then.
+  check: async context => await isSignedIn(context) || await askOwned(context) || await renew(context) ? {} : null,
 }
 
 const nameRow = (item: Pick<Item, 'appid' | 'name'>): GameRow => {

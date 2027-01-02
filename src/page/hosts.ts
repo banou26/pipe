@@ -8,7 +8,7 @@ export const HOSTS: Readonly<Record<string, { own: readonly string[], inside?: r
     own: ['itch.io', '*.itch.io', 'img.itch.zone', 'static.itch.io'],
     inside: ['html.itch.zone', 'html-classic.itch.zone', 'www.googletagmanager.com', 'itchio-mirror.cb031a832f44726753d6267436f3b414.r2.cloudflarestorage.com'],
   },
-  Steam: { own: ['shared.fastly.steamstatic.com', 'video.fastly.steamstatic.com', 'store.steampowered.com'] },
+  Steam: { own: ['shared.fastly.steamstatic.com', 'video.fastly.steamstatic.com', 'store.steampowered.com', 'login.steampowered.com'] },
   YouTube: {
     own: ['www.youtube-nocookie.com', 'i.ytimg.com'],
     inside: ['*.googlevideo.com', '*.gstatic.com', 'www.google.com', 'jnn-pa.googleapis.com', 'yt3.ggpht.com'],

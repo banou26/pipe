@@ -78,6 +78,9 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
     /** Where a sign-in stands that has a captcha before it. */
     captcha: undefined as Captcha | undefined,
     isSignedIn: false,
+    /** Whether Steam's store has forgotten whoever is signed in there, as it does after a day, and when it lets them in again. */
+    isDayOver: false,
+    nextDay: Promise.resolve(),
     /** Whether FKN cannot sign anybody out at a store, how often it was asked to, and what the next times wait for, one each. */
     isStuck: false,
     clears: 0,
@@ -224,8 +227,23 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
     state.asked.push(url.hostname + url.pathname)
     if (state.isChecked) return route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
     if (url.pathname === '/userData.json') return route.fulfill({ json: state.isSignedIn ? { isLoggedIn: true, username: 'ana' } : { isLoggedIn: false } })
-    if (url.pathname === '/api/appuserdetails/') return route.fulfill({ json: { 440: { success: state.isSignedIn } } })
-    if (url.pathname === '/dynamicstore/userdata/') return route.fulfill({ json: state.isSignedIn ? { rgOwnedApps: [9001, 9003], rgOwnedPackages: [1] } : { rgOwnedApps: [], rgOwnedPackages: [] } })
+    const form = new URLSearchParams(route.request().postData() ?? '')
+    if (url.hostname === 'login.steampowered.com') {
+      const headers = { 'access-control-allow-origin': 'https://store.steampowered.com', 'access-control-allow-credentials': 'true' }
+      const error = !form.has('redir') ? 8 : !state.isSignedIn ? 21 : undefined
+      return route.fulfill({ headers, json: error ? { success: false, error } : { success: true, login_url: 'https://store.steampowered.com/login/settoken', nonce: 'a' } })
+    }
+    if (url.pathname === '/login/settoken') {
+      if (form.get('nonce') !== 'a') return route.fulfill({ json: { result: 8 } })
+      await state.nextDay
+      // FKN's page takes the cookie in itself, so nothing comes of an answer once that page is gone.
+      if (route.request().frame().isDetached()) return
+      Object.assign(state, { isSignedIn: true, isDayOver: false })
+      return route.fulfill({ json: { result: 1 } })
+    }
+    const isAtSteam = state.isSignedIn && !state.isDayOver
+    if (url.pathname === '/api/appuserdetails/') return route.fulfill({ json: { 440: { success: isAtSteam } } })
+    if (url.pathname === '/dynamicstore/userdata/') return route.fulfill({ json: isAtSteam ? { rgOwnedApps: [9001, 9003], rgOwnedPackages: [1] } : { rgOwnedApps: [], rgOwnedPackages: [] } })
     if (url.pathname === '/my-purchases') return route.fulfill(state.isSignedIn ? { json: { num_items: 0, content: '' } } : { status: 403, json: { errors: ['Please log in to continue'], login_url: 'https://itch.io/login' } })
     return route.fulfill(state.isSignedIn ? storeAnswer(url.href, [1, 100]) : { status: 403, json: {} })
   })

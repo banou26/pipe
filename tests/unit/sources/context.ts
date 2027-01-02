@@ -31,7 +31,8 @@ export const fakeContext = (answers: Answers, country = 'JP') => {
     },
     ownFetch: () => Promise.reject(Error('It answers the relay')),
     accountFetch: (input, init) => {
-      const request = new Request(input, init)
+      // In a browser any word is an address, below that of the page.
+      const request = new Request(new URL(String(input), 'https://pipe.test'), init)
       askedSignedIn.push(request)
       return answer(new URL(request.url))
     },

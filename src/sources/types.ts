@@ -33,7 +33,7 @@ export type SourceContext = {
   /** Where the person is, ISO 3166, for the prices they would pay. */
   country: string
   /**
-   * As the person signed in at this source, inside a page of its `account`. Throws a `SignedOut` refusal without one, and a
+   * As the person signed in at this source, from a page at its `origin.url`. Throws a `SignedOut` refusal without one, and a
    * `NotAllowed` one when they said no to FKN's question for it.
    */
   accountFetch: Fetch
