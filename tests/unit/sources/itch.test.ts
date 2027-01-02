@@ -259,7 +259,7 @@ test('there a file is known by its place, and by its name when that has another'
   expect(await chosen(2, WINDOWS, sameNames)).toBe(`${ADDRESS}=3185018`)
   expect(await chosen(3, WINDOWS)).toBe(`${ADDRESS}=3300671`)
   expect(await chosen(9, MAC)).toBe(`${ADDRESS}=3185018`)
-  expect(await chosen(1, 'Gone since')).toBeUndefined()
+  expect(await chosen(1, 'Gone since')).toBe(FUNKIN)
 })
 
 test('a file kept elsewhere gives that address, which may be a page', async () => {
@@ -267,10 +267,51 @@ test('a file kept elsewhere gives that address, which may be a page', async () =
   expect(await itch.download!('itch:gbpatch.our-life/5829933', '5829933', context)).toEqual({ url: 'https://drive.test/one', isPage: true })
 })
 
-test('a file that has to be bought is had on the page of its game', async () => {
-  const { context, asked } = funkin({ errors: ['you must buy this game to download'] }, saved('files-funkin.html'))
-  expect(await itch.download!('itch:ninja-muffin24.funkin/n1', WINDOWS, context)).toEqual({ url: FUNKIN, isPage: true })
-  expect(asked).toHaveLength(1)
+/** As somebody saw it who has the game, on January 2, 2027. Without the sign-in the same key is refused. */
+const BANNER = `<div class="purchase_banner above_game_banner"><div class="purchase_banner_inner above_game_banner_inner"><h2>You own this game</h2><div class="key_row">
+  <a href="${FUNKIN}/download/Key1" class="button">Download</a><span class="ownership_reason">Claimed <span class="own_date">54 seconds ago</span></span></div></div></div>`
+const bought = (page: string | Error, more = {}) => fakeContext({
+  'own ninja-muffin24.itch.io/funkin/download_url': { errors: ['you must buy this game to download'] },
+  'account ninja-muffin24.itch.io/funkin': page,
+  'account ninja-muffin24.itch.io/funkin/download/Key1': saved('files-funkin.html'),
+  'account ninja-muffin24.itch.io/funkin/file/3185018': { url: ADDRESS, external: false },
+  ...more,
+})
+const WITHOUT_MAC = saved('files-funkin.html').replaceAll(MAC, 'Another')
+
+test('a file that somebody bought comes from the page of their purchase, with its key', async () => {
+  const { context, asked } = bought(BANNER + saved('page-funkin.html'))
+  expect(await itch.download!('itch:ninja-muffin24.funkin/n2', MAC, context)).toEqual({ url: ADDRESS, isPage: false })
+  expect(asks(asked)).toEqual([
+    `POST ${FUNKIN}/download_url?source=view_game`, `GET ${FUNKIN}`, `GET ${FUNKIN}/download/Key1`,
+    `POST ${FUNKIN}/file/3185018?source=game_download&key=Key1`,
+  ])
+})
+
+test.each([
+  ['a game that is given away for a while', '<div class="claim_to_download_box"></div>'],
+  ['a file with a price of its own', WITHOUT_MAC],
+])('%s is missing where somebody pays nothing, and comes from the page of the purchase too', async (_what, free) => {
+  const { context } = bought(BANNER, { 'own ninja-muffin24.itch.io/funkin/download_url': LIST, 'own ninja-muffin24.itch.io/funkin/download/key': free })
+  expect(await itch.download!('itch:ninja-muffin24.funkin/n2', MAC, context)).toEqual({ url: ADDRESS, isPage: false })
+})
+
+test.each([
+  ['lacks the file', { '/download/Key1': WITHOUT_MAC }],
+  ['does not answer', { '/download/Key1': 503 }],
+  ['is for somebody else', { '/file/3185018': { errors: ['key is owned'] } }],
+  ['wants to look at its visitor first', { '/file/3185018': refusal('NeedsVisit') }],
+])('a purchase that %s leads to the page of its game', async (_what, answers) => {
+  const { context } = bought(BANNER, Object.fromEntries(Object.entries(answers).map(([path, answer]) => [`account ninja-muffin24.itch.io/funkin${path}`, answer])))
+  expect(await itch.download!('itch:ninja-muffin24.funkin/n2', MAC, context)).toEqual({ url: FUNKIN, isPage: true })
+})
+
+test('a file that has to be bought, or that somebody does not let Pipe fetch, is had on the page of its game', async () => {
+  for (const page of [saved('page-funkin.html'), refusal('NotAllowed')]) {
+    const { context, asked } = bought(page)
+    expect(await itch.download!('itch:ninja-muffin24.funkin/n1', WINDOWS, context)).toEqual({ url: FUNKIN, isPage: true })
+    expect(asked).toHaveLength(2)
+  }
 })
 
 test('a file that itch.io holds back gives no address', async () => {
@@ -282,7 +323,7 @@ test('a file that itch.io holds back gives no address', async () => {
   await expect(itch.download!('itch:gbpatch.our-life/5829933', '5829933', without.context)).rejects.toMatchObject({ name: 'NeedsExtension' })
 })
 
-// Written after what other programs read of them. The one real account so far, on January 1, 2027, had no purchases.
+// As the list of a real account showed a game on January 2, 2027.
 const cell = (game: string, id: number, title: string) =>
   `<div class="game_cell" data-game_id="${id}"><a class="title game_link" href="https://${game}/download/key">${title}</a></div>`
 const PURCHASES = 'account itch.io/my-purchases'

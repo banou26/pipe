@@ -1,4 +1,5 @@
 import type { Document } from 'domhandler'
+import type { Fetch } from '../../../fanout/index.ts'
 import type { Download, GameFile, WebPlayer } from '../../generated/schema/types.generated.ts'
 import type { Element } from '../html.ts'
 import type { SourceContext } from '../types.ts'
@@ -51,23 +52,37 @@ export const playerOf = (page: Document): WebPlayer | undefined => {
   } : undefined
 }
 
-export const download = async (file: string, part: string, { ownFetch }: SourceContext): Promise<Download | null> => {
-  const ask = async (path: string) => {
-    const response = await ownFetch(`${addressOf(file)}/${path}?source=view_game`, { method: 'POST' })
+/** Where the files of a game stand for who bought it, as the game's own page tells them. The key at its end works for their account alone. */
+const purchaseOf = async (game: string, { accountFetch }: SourceContext) =>
+  attribute(one('.purchase_banner [href*="/download/"]', parseHtml(await textAt(accountFetch, game) ?? '')), 'href')
+
+export const download = async (file: string, part: string, context: SourceContext): Promise<Download | null> => {
+  const [game, place = ''] = [addressOf(file)!, file.split('/')[1]]
+  const ask = async (fetch: Fetch, path: string, from = 'source=view_game') => {
+    const response = await fetch(`${game}/${path}?${from}`, { method: 'POST' })
     if (!response.ok) throw Error(`itch.io answered ${response.status}`)
-    return await response.json() as { url?: string, external?: boolean }
+    const { url, external } = await response.json() as { url?: string, external?: boolean }
+    return url ? { url, isPage: external } : null
   }
-  let id = file.split('/')[1]
-  if (id?.startsWith('n')) {
-    // itch.io first asks a buyer who names the price. This is its way on for somebody who pays nothing, to a page whose address lives for 10 seconds.
-    const { url } = await ask('download_url')
-    // There is none for a game that costs something. Whoever bought it finds the files on its page.
-    if (!url) return { url: addressOf(file)!, isPage: true }
-    const uploads = all('.upload', parseHtml(await textAt(ownFetch, url) ?? ''))
+  if (!place.startsWith('n')) return ask(context.ownFetch, `file/${place}`)
+
+  /** The file as the page at `address` lists it. */
+  const listed = async (fetch: Fetch, address?: string, from?: string) => {
+    if (!address) return null
+    const uploads = all('.upload', parseHtml(await textAt(fetch, address) ?? ''))
     // Two files can have one name.
-    const upload = [uploads[Number(id.slice(1)) - 1], ...uploads].find(upload => upload && nameOf(upload) === part)
-    id = upload && idOf(upload)
+    const upload = [uploads[Number(place.slice(1)) - 1], ...uploads].find(upload => upload && nameOf(upload) === part)
+    const id = upload && idOf(upload)
+    return id ? ask(fetch, `file/${id}`, from) : null
   }
-  const kept = id ? await ask(`file/${id}`) : undefined
-  return kept?.url ? { url: kept.url, isPage: kept.external } : null
+  const bought = async () => {
+    const address = await purchaseOf(game, context)
+    return listed(context.accountFetch, address, `source=game_download&key=${address?.split('/').at(-1)}`)
+  }
+  // itch.io first asks a buyer who names the price. This is its way on for somebody who pays nothing, to a page whose address lives for 10 seconds.
+  return await listed(context.ownFetch, (await ask(context.ownFetch, 'download_url'))?.url)
+    // That page leaves out what costs something, also while it is given away to whoever claims it.
+    ?? await bought().catch(() => null)
+    // Whoever says no to FKN's question for it, or paid less than the file costs, goes on at the game's page.
+    ?? { url: game, isPage: true }
 }

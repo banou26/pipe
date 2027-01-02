@@ -58,13 +58,15 @@ test('somebody who is not signed in at GOG meets its sign-in beside Pipe', async
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Harbor')
 })
 
-test('a game bought at itch.io is had on its page there, beside Pipe', async ({ page, context }) => {
+/** Celeste, bought at itch.io. `onPage` is what its page shows its owner above the rest. */
+const openBought = async (page: Page, context: BrowserContext, onPage: string) => {
   const celeste = 'https://maddymakesgamesinc.itch.io/celeste'
   await openStores(page)
   await page.addInitScript(() => { for (const name of ['extension', 'session.itch']) localStorage.setItem(`fake.${name}`, 'yes') })
   await page.route(askedFor('account', 'https://itch.io/my-purchases'), route => route.fulfill({ json: decodeURIComponent(route.request().url()).includes('page=1')
     ? { num_items: 1, content: `<div class="game_cell" data-game_id="216996"><a class="title game_link" href="${celeste}/download/key">Celeste</a></div>` }
     : { num_items: 0, content: '' } }))
+  await page.route(askedFor('account', celeste), route => route.fulfill({ contentType: 'text/html', body: onPage + fixture('itch/page-celeste.html') }))
   await page.route(askedFor('own', celeste), route => route.fulfill({ contentType: 'text/html', body: fixture('itch/page-celeste.html') }))
   await page.route(askedFor('own', `${celeste}/download_url`), route => route.fulfill({ json: { errors: ['you must buy this game to download'] } }))
   await page.route(`${celeste}/data.json`, route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: JSON.parse(fixture('itch/data.json')).celeste }))
@@ -73,6 +75,24 @@ test('a game bought at itch.io is had on its page there, beside Pipe', async ({ 
   await page.getByRole('button', { name: 'Connect itch.io' }).click()
   await page.locator('main').getByRole('link', { name: 'Celeste' }).click()
   await expect(page.locator('.cost')).toHaveText('Owned')
+  return celeste
+}
+
+test('a game bought at itch.io is downloaded from the page of the purchase', async ({ page, context }) => {
+  const celeste = await openBought(page, context, '<div class="purchase_banner"><a href="https://maddymakesgamesinc.itch.io/celeste/download/key" class="button">Download</a></div>')
+  await page.route(askedFor('account', `${celeste}/download/key`), route => route.fulfill({ contentType: 'text/html', body: ['Linux', 'OSX', 'Windows (XNA)']
+    .map((name, id) => `<div class="upload"><a data-upload_id="${id}" class="button download_btn">Download</a><strong class="name">Celeste ${name}</strong></div>`).join('') }))
+  await page.route(askedFor('account', `${celeste}/file/`), route => {
+    const { pathname, search } = new URL(decodeURIComponent(new URL(route.request().url()).search.slice(1)))
+    return route.fulfill({ json: { url: `https://files.test/${pathname.split('/').at(-1)}.zip${search}`, external: false } })
+  })
+  await context.route('https://files.test/**', route => route.fulfill({ headers: { 'content-disposition': 'attachment' }, body: 'a file' }))
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.acts').getByRole('button', { name: 'Download' }).click()])
+  expect(download.url()).toBe('https://files.test/0.zip?source=game_download&key=key')
+})
+
+test('where itch.io shows no purchase, a game that was bought there is had on its page, beside Pipe', async ({ page, context }) => {
+  const celeste = await openBought(page, context, '')
   const beside = page.waitForEvent('popup')
   await page.locator('.acts').getByRole('button', { name: 'Download' }).click()
   await expect(await beside).toHaveURL(celeste)
