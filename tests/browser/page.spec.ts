@@ -178,6 +178,23 @@ test('the keyboard comes back to where it was after a menu and a window', async 
   await expect(more(page)).toBeFocused()
 })
 
+test('whoever goes on at once after a window keeps the keyboard where they went', async ({ page }) => {
+  await page.clock.install({ time: '2027-01-02T12:00:00Z' })
+  await openStores(page)
+  await page.goto('/game/gog:2')
+  await more(page).click()
+  await page.getByRole('button', { name: 'Join with' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  // As on a slow device, where it takes long until the page is drawn again.
+  await page.clock.pauseAt('2027-01-02T12:05:00Z')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog')).toHaveCount(0)
+  for (const key of ['Enter', 'Tab']) await page.keyboard.press(key)
+  await expect(page.getByRole('button', { name: 'Hide' })).toBeFocused()
+  await page.clock.runFor(1_000)
+  await expect(page.getByRole('button', { name: 'Hide' })).toBeFocused()
+})
+
 test('whoever leaves the field of a window at once keeps the keyboard where they went', async ({ page }) => {
   await openStores(page)
   await page.goto('/game/gog:2')

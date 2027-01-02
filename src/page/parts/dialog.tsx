@@ -19,7 +19,8 @@ export const Dialog = ({ title, look = '', extra, closedby = 'any', onClose, chi
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     dialog.current!.showModal()
-    return () => before?.focus()
+    // Preact calls this once the page is drawn without the window. The browser has given the keyboard back by then, and it may be further on.
+    return () => { if (document.activeElement === document.body) before?.focus() }
   }, [])
   return (
     <dialog ref={dialog} class={`dialog ${look}`} aria-label={title} onClose={onClose} closedby={closedby}>
