@@ -75,8 +75,10 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
   const homeOf = (origin: string) => new URL(places[origin]!.url).origin
   /** The hidden page of each store, at the store's own site. */
   const pages = new Map<string, Page>()
+  let isOver = false
 
   const openPage = (origin: string) => {
+    if (isOver) throw Error('This page is about to go')
     const home = homeOf(origin)
     const iframe = hiddenIframe(origin)
     const close = () => {
@@ -118,6 +120,11 @@ export const createSessions = (places: Readonly<Record<string, SignIn & { url: s
 
   return {
     accountFetch,
+    /** For a page that is about to go: an answer to what a store is still asked could let in whoever was here before. */
+    end: () => {
+      isOver = true
+      for (const page of pages.values()) page.close()
+    },
     /**
      * Shows the store's own sign-in in a window, until it is done or closed, or `stopped` by a captcha that does not pass.
      * Call it first thing in a click: a window opens only then. FKN would draw a card into it for all but a look whether

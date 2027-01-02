@@ -252,6 +252,22 @@ test('what is called off ends at once, and the hidden page goes with all that it
   expect([cloud.attachFrame.mock.calls.length, remove.mock.calls.length]).toEqual([1, 1])
 })
 
+test('a page that is about to go ends what a store is still asked, and asks nothing more', async () => {
+  extension.isExtensionExposed.mockReturnValue(false)
+  const remove = vi.fn<() => void>()
+  vi.stubGlobal('document', { createElement: () => ({ style: {}, setAttribute: () => {}, remove }), body: { append: () => {} } })
+  cloud.attachFrame.mockReset().mockResolvedValue({ requestPermissions: async () => [{ allow: true }], evaluate: () => new Promise(() => {}) })
+  const sessions = open()
+  const ask = () => sessions.accountFetch('store', `${STORE}/me`)
+  void watch(ask())
+  await vi.advanceTimersByTimeAsync(0)
+  expect(remove).not.toHaveBeenCalled()
+  sessions.end()
+  expect(remove).toHaveBeenCalledTimes(1)
+  await expect(ask()).rejects.toThrow('This page is about to go')
+  expect(cloud.attachFrame).toHaveBeenCalledTimes(1)
+})
+
 test('the extension gets the headers that a request of a page cannot have', async () => {
   extension.isExtensionExposed.mockReturnValue(true)
   extension.fetch.mockReset().mockResolvedValue(new Response('{}'))

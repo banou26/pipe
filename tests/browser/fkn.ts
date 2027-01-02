@@ -162,6 +162,7 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
       return words
     },
     keep: ({ site }) => { state.kept.push(site!) },
+    take: () => { Object.assign(state, { isSignedIn: true, isDayOver: false }) },
     // It takes the real FKN about as long.
     clear: async () => {
       state.clears++
@@ -234,12 +235,8 @@ export const openFkn = async (context: BrowserContext, files: Files = new Map())
       return route.fulfill({ headers, json: error ? { success: false, error } : { success: true, login_url: 'https://store.steampowered.com/login/settoken', nonce: 'a' } })
     }
     if (url.pathname === '/login/settoken') {
-      if (form.get('nonce') !== 'a') return route.fulfill({ json: { result: 8 } })
       await state.nextDay
-      // FKN's page takes the cookie in itself, so nothing comes of an answer once that page is gone.
-      if (route.request().frame().isDetached()) return
-      Object.assign(state, { isSignedIn: true, isDayOver: false })
-      return route.fulfill({ json: { result: 1 } })
+      return route.fulfill({ json: { result: form.get('nonce') === 'a' ? 1 : 8 } })
     }
     const isAtSteam = state.isSignedIn && !state.isDayOver
     if (url.pathname === '/api/appuserdetails/') return route.fulfill({ json: { 440: { success: isAtSteam } } })

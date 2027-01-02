@@ -39,7 +39,11 @@ expose({
   documentHost: async () => site ? new URL(await inside('() => location.href')).hostname : '',
   goto: load,
   executeLocator: (parts, operation, args) => {
-    if (operation === 'evaluate') return inside(args[0], args[1])
+    if (operation === 'evaluate') return inside(args[0], args[1]).then(async answer => {
+      // FKN's page takes the cookies of an answer in itself, so nothing comes of one once that page is gone.
+      if (args[1]?.url?.endsWith('/login/settoken') && JSON.parse(answer.text).result === 1) await tell('take')
+      return answer
+    })
     const [selector] = parts.at(-1).args
     if (operation === 'exists' && TELLS.test(selector)) throw Object.assign(Error(`exists: ${selector} needs a consent-gated operation`), { name: 'LocatorDeniedError' })
     if (operation === 'exists') return inside('selector => Boolean(document.querySelector(selector))', selector)

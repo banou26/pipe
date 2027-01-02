@@ -265,6 +265,33 @@ test('nobody signs in at a store before the one before is signed out there, howe
   expect(state.isSignedIn).toBe(true)
 })
 
+test('a late answer of Steam lets nobody in as the one before, also where the page that asked takes long to load anew', async ({ page, context }) => {
+  const files: Files = new Map()
+  const { state } = await openFkn(context, files)
+  for (const person of ['ana', 'ben']) put(files, person, textWith({ 'link steam': { on: true, at: 1 } }))
+  const [nextDay, startsAnew, loading] = [Promise.withResolvers<void>(), Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  Object.assign(state, { person: 'ana', comes: 'ben', isSignedIn: true, isDayOver: true, nextDay: nextDay.promise })
+  await page.goto('/settings')
+  await expect.poll(() => state.asked).toContain('store.steampowered.com/login/settoken')
+  await page.route('**/settings', async route => {
+    startsAnew.resolve()
+    await loading.promise
+    await route.fallback()
+  })
+  const other = await context.newPage()
+  await other.goto('/settings')
+  await press(other, 'Disconnect')
+  await press(other, 'Connect')
+  await startsAnew.promise
+  nextDay.resolve()
+  // Time enough for the answer to come in, which would let ana in again.
+  await other.waitForTimeout(500)
+  expect(state.isDayOver).toBe(true)
+  loading.resolve()
+  await expect(accountOf(page)).toHaveText('AccountbenDisconnect FKN account')
+  await expect(rowOf(page, 'Steam')).toHaveText('SteamSign in SteamDisconnect Steam')
+})
+
 test('whoever is back never sees the games that the one before owns', async ({ page, context }) => {
   const { state } = await openFkn(context)
   Object.assign(state, { person: 'ana', comes: 'ben', isSignedIn: true })

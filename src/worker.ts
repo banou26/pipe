@@ -32,9 +32,10 @@ const functions: PageFunctions = {
   },
 }
 
-/** Nothing that this page knows may be kept again, also not in the moment before it is gone. */
+/** Nothing that this page knows may be kept again, and nothing that it asks may let somebody in, also not in the moment before it is gone. */
 const startAnew = () => {
   worker.terminate()
+  sessions.end()
   location.reload()
 }
 

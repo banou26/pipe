@@ -15,6 +15,7 @@ export const createSessions: typeof real = () => ({
     if (!isExtensionHere() && answer.headers.has('cf-mitigated')) throw refusal('NeedsExtension')
     return letIn(answer)
   },
+  end: () => {},
   signIn: async origin => {
     const captcha = localStorage.getItem('fake.captcha')
     if (captcha) {
