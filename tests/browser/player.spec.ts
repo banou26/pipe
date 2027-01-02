@@ -54,8 +54,14 @@ test('a game keeps its scores and opens its links beside Pipe, and cannot go els
     <a href="https://elsewhere.test/" target="_blank">Community</a>
     <button onclick="try { top.location = 'https://elsewhere.test/' } catch { this.textContent = 'Still here' }">Leave</button>`)
   await expect(game.locator('p')).toHaveText('https://itch.io 7')
+  const link = game.getByRole('link', { name: 'Community' })
+  // Until the frame of another site has drawn, a browser gives a press there to the page around it.
+  await expect(async () => {
+    await link.hover()
+    expect(await link.evaluate(one => one.matches(':hover'))).toBe(true)
+  }).toPass()
   const beside = page.waitForEvent('popup')
-  await game.getByRole('link', { name: 'Community' }).click()
+  await link.click()
   await expect((await beside).locator('body')).toHaveText('Elsewhere')
   await game.getByRole('button', { name: 'Leave' }).click()
   await expect(game.getByRole('button', { name: 'Still here' })).toBeVisible()
