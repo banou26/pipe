@@ -1,6 +1,6 @@
 {
   "name": "@banou/pipe",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Your games from Steam, GOG and itch.io in one place, one page per game.",
   "type": "module",
   "license": "MIT",
