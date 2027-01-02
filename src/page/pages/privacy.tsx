@@ -11,9 +11,14 @@ export const Privacy = () => {
 
       <h2>What stays on this device</h2>
       <p>
-        Your browser keeps the games you follow, hide, join and separate, how you look at your library, the stores you connected, and a copy
-        of your library at each of them. Disconnecting a store removes its copy. Clearing this site's data removes all of this, and does not
-        sign you out of a store: disconnect it first.
+        Your browser keeps the games you follow, hide, join and separate, or once did, how you look at your library, the stores you
+        connected, a copy of your library at each of them, and the ID of your FKN account once one is connected. Disconnecting a store
+        removes its copy. Your choices and that ID stay here when you disconnect your FKN account. Somebody else who then connects theirs in
+        this browser does not see them.
+      </p>
+      <p>
+        Clearing this site's data removes all of this. It does not sign you out of a store, and with an FKN account connected your choices
+        come back, so disconnect your FKN account first, and then your stores.
       </p>
 
       <h2>Your accounts</h2>
@@ -26,6 +31,16 @@ export const Privacy = () => {
         site that you sign in through, unless that opened in a tab of its own. If you say yes to it, FKN also keeps the store's cookies
         encrypted in your FKN account. They stay there after you disconnect, until you remove the sign-in on FKN's Account page under
         Website sign-ins.
+      </p>
+      <p>
+        If you are signed in to FKN, Pipe connects that account by itself, until you disconnect it. With an FKN account connected, your
+        choices and the stores you connected are kept there too for your other devices, encrypted by your browser first. A store that you
+        disconnect then is disconnected on all of them. The first account that is connected in a browser also gets what was chosen there
+        before.
+      </p>
+      <p>
+        All of it stays in the account after you disconnect it. To remove it, disconnect your FKN account in Pipe on each of your devices,
+        then press Delete FKN data for Pipe on fkn.app. It stays in your Trash there for 30 days.
       </p>
 
       <h2>Who is asked</h2>

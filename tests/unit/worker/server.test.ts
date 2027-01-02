@@ -25,7 +25,7 @@ const setup = (...sources: Source[]) => {
     ownFetch: vi.fn(async () => new Response('own')),
     accountFetch: vi.fn(async (origin: string) => new Response(`account of ${origin}`)),
     keepSession: vi.fn(async (_origin: string) => {}),
-    keepChoices: vi.fn(async (_text: string) => {}),
+    keepChoices: vi.fn(async (_text: string, _isNew?: boolean) => {}),
   }
   const browserFetch = vi.fn(async () => new Response('browser'))
   const server = createServer({ sources, page, browserFetch, copies: { read: async () => [], write: async () => {} } })
@@ -155,6 +155,32 @@ test('an old copy of the choices undoes nothing that was chosen since', async ()
   await server.learnChoices('')
   await change('hide(uri: "gog:1", on: true)')
   await once(() => expect(answers.at(-1)?.game?.game).toMatchObject({ isFollowed: false, isHidden: true }))
+})
+
+test('what was chosen on another device is kept on this one too, and only a choice made here counts as new', async () => {
+  const { server, page, change } = setup(shop('gog'))
+  const [here, there] = ['hide gog:1', 'hide gog:2'].map(word => JSON.stringify({ version: 1, choices: { [word]: { on: true, at: 1 } } })) as [string, string]
+  // Nothing, and what only a newer Pipe can read, which stays in the browser as it is.
+  for (const text of ['', here.replace('1', '2')]) expect(await server.learnChoices(text)).toBe('')
+  expect(page.keepChoices).not.toHaveBeenCalled()
+  for (const _time of [1, 2]) expect(await server.learnChoices(there, false)).toBe(there)
+  expect(page.keepChoices.mock.calls).toEqual([[there]])
+  const both = await server.learnChoices(here)
+  expect(Object.keys((JSON.parse(both) as { choices: object }).choices)).toEqual(['hide gog:1', 'hide gog:2'])
+  await server.learnChoices(both)
+  expect(page.keepChoices.mock.calls).toEqual([[there], [both]])
+  await change('disconnect(origin: "gog")')
+  expect(page.keepChoices).toHaveBeenLastCalledWith(expect.stringContaining('link gog'), true)
+})
+
+test('whoever is back finds what they chose here before in the library at once, beside what was chosen since', async () => {
+  const { server, watch } = setup(shop('gog'))
+  const [hers, since] = ['gog:1', 'gog:2'].map(uri => JSON.stringify({ version: 1, choices: { [`follow ${uri}`]: { on: true, at: 1, row: row(uri) } } })) as [string, string]
+  await server.learnChoices(since)
+  const { answers } = watch(`subscription { library { games { ${GAME} } } }`)
+  await once(() => expect(answers.at(-1)?.library?.games).toHaveLength(1))
+  await server.adoptChoices(hers)
+  await once(() => expect(answers.at(-1)?.library?.games.map(({ uri }) => uri)).toEqual(['gog:2', 'gog:1']))
 })
 
 test('two tabs that choose at the same moment end with both choices, and then stop writing', async () => {

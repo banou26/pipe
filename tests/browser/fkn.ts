@@ -43,8 +43,30 @@ export const lookFaster = (page: Page) => page.addInitScript(() => {
 
 const pause = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
 
-export const openFkn = async (context: BrowserContext) => {
+/** What people keep at FKN, each file under its person and its path. */
+export type Files = Map<string, { text: string, stamp: string }>
+type Asked = { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }
+  & { path: string, accountPin: string, ifUpdatedAt: string | null, text: string }
+
+/** One browser. Those with the same `files` are devices that the same people use. */
+export const openFkn = async (context: BrowserContext, files: Files = new Map()) => {
   const state = {
+    /** Who is signed in to FKN, and who signs in at its card. */
+    person: undefined as string | undefined,
+    comes: 'ana',
+    /** Whether this browser has no key to what they keep there. */
+    isLocked: false,
+    /** Whether FKN itself cannot tell who is there. */
+    isUnsure: false,
+    /** Whether FKN tells of a change as soon as Pipe listens, as it may when it connects somebody by itself. */
+    isEager: false,
+    /** Whether the key does not come, whatever one presses. */
+    isKeyless: false,
+    /** FKN says who is there, and what stands in a file, once these are over. */
+    account: Promise.resolve(),
+    file: Promise.resolve(),
+    /** Every time that somebody's file was asked for. */
+    reads: [] as string[],
     /** Whether the person says yes to FKN's cards. */
     allows: true,
     /** Whether the person still reads a card that came. */
@@ -56,6 +78,10 @@ export const openFkn = async (context: BrowserContext) => {
     /** Where a sign-in stands that has a captcha before it. */
     captcha: undefined as Captcha | undefined,
     isSignedIn: false,
+    /** Whether FKN cannot sign anybody out at a store, how often it was asked to, and what the next times wait for, one each. */
+    isStuck: false,
+    clears: 0,
+    clearsAfter: [] as Promise<void>[],
     cards: [] as Card[],
     /** The sites whose sign-in FKN was told to keep. */
     kept: [] as string[],
@@ -75,7 +101,49 @@ export const openFkn = async (context: BrowserContext) => {
   const isPressed = () => pipe()?.evaluate(() => Date.now() - ((window as { pressedAt?: number }).pressedAt ?? 0) < 5_000).catch(() => false)
   /** FKN's card stands under an open dialog of the page, where nobody reaches it. */
   const isCovered = () => pipe()?.evaluate(() => Boolean(document.querySelector('dialog[open]'))).catch(() => false)
-  const answers: Record<string, (args: { isWindow?: boolean, rows?: { hosts: string[] }[], site?: string }) => unknown> = {
+  /** A file is that of whoever it was asked for. Without the key FKN shows its card. */
+  const fileOf = ({ accountPin, path }: Asked) => {
+    if (accountPin !== state.person) throw Error('fkn:account-changed')
+    if (state.isLocked) {
+      state.cards.push({ isWindow: false, hosts: [] })
+      throw Error('fkn:e2e-locked')
+    }
+    return `${accountPin} ${path}`
+  }
+  const answers: Record<string, (args: Asked) => unknown> = {
+    info: async () => {
+      await state.account
+      const { person, isUnsure } = state
+      return person && !isUnsure ? { id: `id-of-${person}`, name: person, image: null, premium: false, premiumUntil: null } : null
+    },
+    login: () => {
+      state.person = state.comes
+      return true
+    },
+    logout: () => { state.person = undefined },
+    isEager: () => state.isEager,
+    availability: () => state.isUnsure ? 'unknown' : state.person ? 'connected' : 'disconnected',
+    encryption: () => ({ unlocked: !state.isLocked, enrolled: true, keyEpoch: 1 }),
+    unlock: () => {
+      if (state.isKeyless) throw Error('The key did not come')
+      state.isLocked = false
+      return true
+    },
+    pin: () => state.person,
+    read: async asked => {
+      state.reads.push(asked.accountPin)
+      await state.file
+      const file = files.get(fileOf(asked))
+      if (!file) throw Error('Not found')
+      return file
+    },
+    write: asked => {
+      const name = fileOf(asked)
+      if (asked.ifUpdatedAt !== (files.get(name)?.stamp ?? null)) throw Error('Concurrent update, retry')
+      const stamp = crypto.randomUUID()
+      files.set(name, { text: asked.text, stamp })
+      return stamp
+    },
     // A yes counts for the host from then on, without a further card. So does a no, but for a question within a press.
     consent: async ({ isWindow = false, rows = [] }) => {
       while (await isCovered()) await pause(100)
@@ -93,7 +161,9 @@ export const openFkn = async (context: BrowserContext) => {
     keep: ({ site }) => { state.kept.push(site!) },
     // It takes the real FKN about as long.
     clear: async () => {
-      await pause(300)
+      state.clears++
+      await (state.clearsAfter.shift() ?? pause(300))
+      if (state.isStuck) throw Error('frame.clearCookies: the frame is gone')
       state.isSignedIn = false
       hasBegun = false
     },
@@ -137,7 +207,11 @@ export const openFkn = async (context: BrowserContext) => {
     if (url.hostname === 'fkn.app') {
       if (url.pathname === '/osra.js') return route.fulfill({ path: file('../node_modules/osra/build/index.js') })
       if (/^\/(broker|frame)\.js$/.test(url.pathname)) return route.fulfill({ path: file(`fakes/fkn.app${url.pathname}`) })
-      if (url.pathname === '/state') return route.fulfill({ json: { value: await answers[request.postDataJSON().name]!(request.postDataJSON()) ?? null } })
+      if (url.pathname === '/state') {
+        const asked = request.postDataJSON() as Asked & { name: string }
+        const answer = async () => ({ value: await answers[asked.name]!(asked) ?? null })
+        return route.fulfill({ json: await answer().catch(({ message }: Error) => ({ error: message })) })
+      }
       if (url.pathname === '/relay') return route.fulfill(relay(request.postDataJSON().url, request.postDataJSON().method))
       if (url.pathname === '/attach-window' || url.searchParams.get('page') === 'attach-frame') return html('<body><script type="module" src="/frame.js"></script>')
       return html(url.searchParams.get('page') ? '' : '<body><script type="module" src="/broker.js"></script>')

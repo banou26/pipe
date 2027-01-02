@@ -12,7 +12,7 @@ import { typeDefs } from '../generated/schema/typeDefs.generated.ts'
 import { GENRES } from '../sources/genres.ts'
 import { createAccounts } from './accounts.ts'
 import { isUrl } from './check.ts'
-import { choicesOf, join, link, mark, mergeKept, parseKept, serializeKept, split } from './choices.ts'
+import { adopt, choicesOf, join, link, mark, mergeKept, parseKept, serializeKept, split } from './choices.ts'
 import { viewerCountry } from './country.ts'
 import { readKnownIds } from './known-ids.ts'
 import { createLibrary, deviceCopies } from './library.ts'
@@ -26,7 +26,8 @@ export type PageFunctions = {
   accountFetch: (origin: string, ...request: Parameters<Fetch>) => Promise<Response>
   /** Somebody was found signed in there. */
   keepSession: (origin: string) => Promise<void>
-  keepChoices: (text: string) => Promise<void>
+  /** `isNew` says that the person has just chosen something here. */
+  keepChoices: (text: string, isNew?: boolean) => Promise<void>
 }
 
 type Context = { request: Request }
@@ -65,12 +66,26 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
     store.changed()
     for (const { origin } of sources) accounts.link(origin.id, choices.links.has(origin.id))
   }
-  /** Takes in choices from the page's storage, or from another tab or device, and gives back what that copy lacks. */
-  const learnChoices = async (text: string) => {
-    take(mergeKept(kept, parseKept(text)))
+  /** With the cards of games that came from elsewhere. */
+  const takeAll = (next: Kept) => {
+    take(next)
     for (const source of sources) store.recall(source, choices.rows.filter(({ uri }) => sourceOf(uri) === source))
-    if (Object.keys(kept).length && serializeKept(kept) !== text) await page.keepChoices(serializeKept(kept))
+    return serializeKept(kept)
   }
+  /**
+   * Takes in choices and answers with all there are. The page's storage gets what it lacks: `text` stands there, whichever tab wrote
+   * it, unless `isStored` is false and it comes from another device.
+   */
+  const learnChoices = async (text: string, isStored = true) => {
+    const stored = isStored ? text : serializeKept(kept)
+    const all = takeAll(mergeKept(kept, parseKept(text)))
+    if (all && all !== stored) await page.keepChoices(all)
+    return all
+  }
+  /** Makes nobody's those of a person who chose `text` here, and answers with all there are, which the page then keeps as theirs. */
+  const adoptChoices = async (text: string) => takeAll(adopt(kept, parseKept(text)))
+  /** Empties the copies on this device, when somebody else comes. */
+  const forgetLibraries = async (origins: readonly string[]) => { await Promise.all(origins.map(origin => copies.write(origin, []))) }
   /** Takes in the table of ids, which need not be there for the first page. */
   const learnIds = (table: string) => {
     knownIds = readKnownIds(table)
@@ -78,7 +93,7 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
   }
   const choose = async (next: Kept) => {
     take(next)
-    await page.keepChoices(serializeKept(kept))
+    await page.keepChoices(serializeKept(kept), true)
     return true
   }
 
@@ -133,6 +148,8 @@ export const createServer = ({ sources, page, browserFetch = (...request) => fet
   return {
     handleRequest: async (input: RequestInfo | URL, init?: RequestInit) => yoga.handleRequest(new Request(input, init), {}),
     learnChoices,
+    adoptChoices,
+    forgetLibraries,
     learnIds,
     /** Each store that has accounts, and where a person signs in there. */
     places: Object.fromEntries(sources.flatMap(({ origin, account }): [string, SignIn & { url: string }][] => {

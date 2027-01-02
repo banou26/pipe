@@ -412,7 +412,7 @@ test('a captcha that fails while somebody is elsewhere in Pipe is told there', a
   await page.reload()
   await page.getByRole('button', { name: 'Connect itch.io' }).click()
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(page.getByRole('button', { name: 'Connect itch.io' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: "itch.io's captcha failed" })).toBeVisible()
 })
 

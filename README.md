@@ -6,6 +6,8 @@ Your games from GOG, Steam and itch.io in one place, with one page per game: [pi
 - **One entry per game.** A game that several stores have is one page with one row for each store: price, version, size, rating and files.
   When Pipe is wrong, **Separate** and **Join with** put it right.
 - **Your library.** Connect a store in Settings and the games you own there stand in the Library, together with the ones you follow.
+- **The same on every device.** With your FKN account connected, what you follow, hide, join and separate goes with you, and so do the
+  stores you connected. Your browser encrypts it first.
 - **Browse and search all stores at once**, by popularity, price, system and genre.
 - **Get it from there.** Pipe opens GOG's own downloads, downloads the files of itch.io, plays the browser games of itch.io in the page, and
   starts Steam's games through Steam. The search and the pages of itch.io open in your own browser, which needs FKN's extension.

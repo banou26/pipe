@@ -21,20 +21,27 @@ const isSaid = (value: unknown): value is Said => {
   return typeof on === 'boolean' && Number.isFinite(at)
 }
 
-/** Kinds of choices that a newer version of Pipe added stay, or two tabs would write them in and out for ever. */
-export const parseKept = (text: string): Kept => {
+/**
+ * Undefined for a text that this version of Pipe cannot read. Kinds of choices that a newer one added stay, or two tabs would
+ * write them in and out for ever.
+ */
+export const readKept = (text: string): Kept | undefined => {
+  if (!text) return {}
   try {
     const file = JSON.parse(text) as { version?: unknown, choices?: Record<string, unknown> } | null
-    if (file?.version !== 1) return {}
+    if (file?.version !== 1) return undefined
     return Object.fromEntries(Object.entries(file.choices ?? {}).filter((entry): entry is [string, Said] => isSaid(entry[1])))
   } catch {
-    return {}
+    return undefined
   }
 }
+export const parseKept = (text: string) => readKept(text) ?? {}
 
-/** The same text for the same choices, whatever order they came in, so that two tabs can tell when they agree. */
-export const serializeKept = (kept: Kept) =>
-  JSON.stringify({ version: 1, choices: Object.fromEntries(Object.entries(kept).sort(([one], [other]) => one < other ? -1 : 1)) })
+/** The same text for the same choices, whatever order they came in, so that two tabs can tell when they agree. Empty without any. */
+export const serializeKept = (kept: Kept) => {
+  const choices = Object.entries(kept).sort(([one], [other]) => one < other ? -1 : 1)
+  return choices.length ? JSON.stringify({ version: 1, choices: Object.fromEntries(choices) }) : ''
+}
 
 /** Two that spoke at the same moment have to agree on one of their words, whichever. */
 const isLater = (said: Said, before: Said) => said.at > before.at || said.at === before.at && JSON.stringify(said) > JSON.stringify(before)
@@ -74,6 +81,16 @@ export const mark = (kept: Kept, what: 'follow' | 'hide', entries: readonly Row[
 
 /** Whether what the person owns at this store belongs in their library. */
 export const link = (kept: Kept, origin: string, on: boolean, now = Date.now()) => say(kept, { [`link ${origin}`]: { on } }, now)
+
+/**
+ * Nobody's choices together with those that the person who takes them over has made here. Of a store only that person's word counts,
+ * or one that was just tried here would be disconnected on their other devices. But one that is connected here stays so.
+ */
+export const adopt = (nobodys: Kept, theirs: Kept, now = Date.now()) => {
+  const connected = Object.keys(nobodys).filter(key => key.startsWith('link ') && nobodys[key]!.on && !theirs[key])
+  const others = Object.entries(nobodys).filter(([key]) => !key.startsWith('link '))
+  return say(mergeKept(theirs, Object.fromEntries(others)), Object.fromEntries(connected.map(key => [key, { on: true }])), now)
+}
 
 /** These entries are one game, whatever was said of any two of them. Every pair is said, so that one can leave alone. */
 export const join = (kept: Kept, uris: readonly string[], now = Date.now()) =>

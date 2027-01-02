@@ -9,6 +9,11 @@ import { withBackoff } from '../../fanout/index.ts'
 import { refusal } from '../sources/types.ts'
 import { letIn } from './extension.ts'
 
+/** The person's FKN account. */
+export * as account from '@fkn/lib/account'
+/** What they keep there. It is large, and the first page does without it. */
+export const loadFiles = () => import('@fkn/lib/cloud/fs')
+
 // FKN's card for its extension comes with a press of our own button, and never by itself.
 setMissingExtensionHandler(null)
 /** Settles once the extension has shown itself, or after two seconds without one. */

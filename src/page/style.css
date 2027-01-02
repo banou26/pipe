@@ -133,7 +133,7 @@ button:is(:disabled, [aria-disabled=true]) { color: var(--text-3); border-color:
 .tabs :focus-visible { outline-offset: -3px; }
 .notes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 12px; min-height: 52px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .notes span { color: var(--text-2); }
-.notes li > span { margin-right: auto; }
+.notes li > span { max-width: calc(100% - 100px); margin-right: auto; overflow-wrap: anywhere; }
 .remedy { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: end; gap: 4px 12px; }
 .remedy > span { color: var(--text-2); }
 /* A store that answers needs no line. */

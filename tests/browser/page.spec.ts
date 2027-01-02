@@ -521,9 +521,9 @@ test('Settings offers no Connect for a connected store while it is looked at', a
   await page.route(url => url.pathname === '/account', async route => { await held.promise; return route.fallback() })
   await page.goto('/settings')
   const store = page.getByRole('listitem').filter({ hasText: 'GOG' })
-  await expect(store).toHaveText('GOGDisconnect')
+  await expect(store).toHaveText('GOGDisconnect GOG')
   held.resolve()
-  await expect(store).toHaveText('GOGanaDisconnect')
+  await expect(store).toHaveText('GOGanaDisconnect GOG')
 })
 
 test('the library shows the games of one store alone, and a page the needs of one system', async ({ page }) => {
@@ -547,7 +547,7 @@ test('the library shows the games of one store alone, and a page the needs of on
 
 test('no page is wider than its window', async ({ page }) => {
   await openStores(page, { more: many('Bargain', 500, 30, () => ({ itch: [1, 2] })) })
-  const pages = { '/': 'Bargain 12', '/browse?price=on_sale': 'Bargain 30', '/game/gog:2': 'Requirements', '/library': 'Connect GOG', '/settings': 'Connect', '/privacy': 'Who is asked' }
+  const pages = { '/': 'Bargain 12', '/browse?price=on_sale': 'Bargain 30', '/game/gog:2': 'Requirements', '/library': 'Connect GOG', '/settings': 'Connect GOG', '/privacy': 'Who is asked' }
   for (const [path, text] of Object.entries(pages)) {
     await page.goto(path)
     await expect(page.getByText(text, { exact: true }).first()).toBeAttached()

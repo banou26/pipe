@@ -12,7 +12,11 @@ addEventListener('message', event => {
   if (event.data?.loaded && event.source === site?.contentWindow) app.postMessage({ type: 'fkn-frame-message', attach: query.get('attach'), kind: 'document', origin: event.origin }, '*')
 }, true)
 
-const tell = async (name, args = {}) => (await (await fetch('/state', { method: 'POST', body: JSON.stringify({ name, isWindow, ...args }) })).json()).value
+const tell = async (name, args = {}) => {
+  const { value, error } = await (await fetch('/state', { method: 'POST', body: JSON.stringify({ name, isWindow, ...args }) })).json()
+  if (error) throw Error(error)
+  return value
+}
 const load = async url => {
   const next = document.createElement('iframe')
   next.src = url

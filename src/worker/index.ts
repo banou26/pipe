@@ -16,7 +16,7 @@ const { learnIds, ...functions } = createServer({
     ownFetch: async (...request) => (await page).ownFetch(...request),
     accountFetch: async (...request) => (await page).accountFetch(...request),
     keepSession: async origin => (await page).keepSession(origin),
-    keepChoices: async text => (await page).keepChoices(text),
+    keepChoices: async (...choices) => (await page).keepChoices(...choices),
   },
 })
 

@@ -58,13 +58,14 @@ test('of two windows of one store the second can close, and whoever came in by t
   expect(state.isSignedIn).toBe(true)
 })
 
-test('a window that the browser does not open is told', async ({ page, context }) => {
-  await openFkn(context)
+test('a window that the browser does not open is told, and signs nobody out', async ({ page, context }) => {
+  const { state } = await openFkn(context)
   await page.addInitScript(() => { window.open = () => null })
   await page.goto('/library')
   await connectGog(page)
   await expect(page.getByRole('status')).toHaveText('Your browser blocked the window')
   await expect(page.getByRole('button', { name: 'Connect GOG' })).toBeEnabled()
+  expect(state.clears).toBe(0)
 })
 
 test('a sign-out that FKN could not do is told, and the store stays connected', async ({ page, context }) => {

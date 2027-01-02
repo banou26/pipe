@@ -3,8 +3,8 @@ import type { Problem, SigningIn } from './sign-in-dialog.tsx'
 
 import { useState } from 'preact/hooks'
 
-import { signIn, signOut } from '../../worker.ts'
-import { isConnected } from '../choices.ts'
+import { leave, signIn, signOut, signOutUnlessBusy, whileSigningIn } from '../../worker.ts'
+import { choices } from '../choices.ts'
 import { canAddExtension, canGetDesktop } from '../extension.ts'
 import { addExtension, isExtensionHere } from '../fkn.ts'
 import { ask, askAgain, useLive } from '../live.ts'
@@ -30,27 +30,22 @@ export const getExtension = async () => {
 
 /** The newest sign-in of each store. Nobody is told how an older one ends, such as a window they left open. */
 const newest = new Map<string, object>()
-/** Those that are not over yet. All of a store share its cookies. */
-const underWay = new Set<{ origin: string }>()
 
 /**
  * Links the account of whoever is signed in there, once `signingIn` is over where that is still to come. Somebody who closed
  * its window at the form is asked nothing more. `onCard` comes before FKN's card does.
  */
 const enter = async ({ origin }: Account, signingIn?: SigningIn, onCard?: () => void) => {
-  const turn = { origin }
+  const turn = {}
   newest.set(origin, turn)
-  underWay.add(turn)
-  const entering = async () => {
+  const { status, found } = await whileSigningIn(origin, async () => {
     const status = signingIn ? await signingIn : 'authed'
     if (status !== 'authed') return { status }
     onCard?.()
     return { status, found: (await ask(CONNECT, { origin })).connect }
-  }
-  const { status, found } = await entering().finally(() => { underWay.delete(turn) })
-  const isLast = ![...underWay].some(other => other.origin === origin)
+  })
   // Only a connected store has a Disconnect, so nothing stays of a sign-in that did not connect one.
-  if (isLast && !found?.isLinked && !isConnected(origin) && !isExtensionHere()) await signOut(origin).catch(() => {})
+  if (status !== 'blocked' && !found?.isLinked && !choices.isConnected(origin) && !isExtensionHere()) await signOutUnlessBusy(origin).catch(() => {})
   return { status, found, isNewest: newest.get(origin) === turn }
 }
 
@@ -83,9 +78,18 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
     } finally { setBusy(false) }
   }
   const offer = (problem?: Problem) => openSignIn({ origin, problem, onSignIn: connect, onExtension: getExtension })
+  /** Whoever was here before is still signed in there. */
+  const makeWay = async () => {
+    setBusy(true)
+    const isFree = await leave(origin).then(() => true, () => false)
+    setBusy(false)
+    if (isFree) press()
+    else say(`Could not sign out of ${name}`)
+  }
   const press = () => {
     if (isBusy) return
     if (needsExtension) void getExtension()
+    else if (choices.isLeaving(origin)) void makeWay()
     else if (isIn) void connect()
     else if (hasOtherWays && !isExtensionHere()) offer()
     // Nothing is awaited before the window, which a browser opens for a press alone.
@@ -95,7 +99,7 @@ export const ConnectButton = ({ account, isBig = false }: { account: Account, is
   return (
     // Not `disabled`, which would take the keyboard away from it, and then nothing could give it back.
     <button class={isBig ? 'connect' : undefined} aria-disabled={isBusy} onClick={press}>
-      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig && ` ${name}`}
+      {isBig && <StoreMark origin={origin} size={20} />}{does}{isBig ? ` ${name}` : <span class="unseen"> {name}</span>}
     </button>
   )
 }
@@ -119,7 +123,7 @@ export const DisconnectButton = ({ origin }: { origin: string }) => {
       say(`Could not sign out of ${nameOf(origin)}`)
     } finally { setBusy(false) }
   }
-  return <button disabled={isBusy} onClick={() => void disconnect()}>Disconnect</button>
+  return <button disabled={isBusy} onClick={() => void disconnect()}>Disconnect<span class="unseen"> {nameOf(origin)}</span></button>
 }
 
 /** What to do about a store that keeps something back, where there is anything. `page` is the store's own for the one game it is about. */

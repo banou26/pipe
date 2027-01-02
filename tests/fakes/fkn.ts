@@ -24,3 +24,7 @@ export const ownFetch: Fetch = async (...request) => {
   if (!await hasExtension()) throw refusal('NeedsExtension')
   return letIn(await asked('own')(...request))
 }
+
+/** Nobody is signed in to FKN here. */
+export const account = { info: async () => null, login: async () => false, logout: async () => {}, onChange: async () => () => {} }
+export const loadFiles = async () => ({ availability: async () => 'disconnected' })

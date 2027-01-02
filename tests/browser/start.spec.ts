@@ -66,7 +66,7 @@ test('Settings has nothing to choose before the worker has named the stores', as
   await page.goto('/settings')
   await expect(page.locator('main')).toHaveText('Settings')
   release()
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Stores', 'Extension'])
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Stores', 'FKN'])
 })
 
 test('a worker that does not come is told, with a way to try again', async ({ page }) => {

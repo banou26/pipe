@@ -10,7 +10,7 @@ import { connectGog, openStores } from './stores.ts'
 test.beforeEach(({ page }) => { page.on('pageerror', error => { throw error }) })
 
 const keep = (page: Page, name: string) => page.addInitScript(name => localStorage.setItem(name, 'yes'), name)
-const itemOf = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
+const itemOf = (page: Page, name: string) => page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })
 const remedy = (page: Page) => page.locator('.store-rows .remedy')
 const look = (route: Route) => route.fulfill({ status: 403, headers: { 'cf-mitigated': 'challenge' }, contentType: 'text/html', body: '<title>Just a moment...</title>' })
 
@@ -25,7 +25,7 @@ test('what one lacks without the extension stands before the button for it', asy
   await page.goto('/game/itch:pixel-works.pixel-1')
   await expect(remedy(page)).toHaveText('Files not shownGet the extension')
   await page.goto('/settings')
-  await expect(itemOf(page, 'FKN')).toHaveText('FKNNot installedGet the extension')
+  await expect(itemOf(page, 'Extension')).toHaveText('ExtensionNot installedGet the extension')
 })
 
 test('a store that wants to look at somebody first is opened beside Pipe, and asked again', async ({ page, context }) => {
@@ -65,7 +65,7 @@ test('connecting a store that wants to look at somebody first leads there', asyn
   await page.getByRole('link', { name: 'Open itch.io' }).click()
   await expect(await beside).toHaveURL('https://itch.io/')
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNeeds a visitRetryDisconnect')
+  await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNeeds a visitRetry itch.ioDisconnect itch.io')
 })
 
 test('whoever is signed out at a connected store signs in again from the library', async ({ page }) => {
@@ -75,7 +75,7 @@ test('whoever is signed out at a connected store signs in again from the library
   await expect(page.locator('main').getByRole('link')).toHaveText([/Moon Garden/])
   await page.evaluate(() => localStorage.removeItem('fake.session.gog'))
   await page.reload()
-  await expect(itemOf(page, 'GOG')).toHaveText('GOGSign in')
+  await expect(itemOf(page, 'GOG')).toHaveText('GOGSign in GOG')
   await itemOf(page, 'GOG').getByRole('button').click()
   await page.getByRole('button', { name: 'Email and password' }).click()
   await expect(itemOf(page, 'GOG').getByRole('button')).toHaveCount(0)
@@ -153,8 +153,8 @@ test('Get the extension in the library asks a store again that lets nobody in wi
   await expect(games).toHaveText([/Knight 1/, /Moon Garden/])
 })
 
-for (const name of ['GOG', 'FKN']) {
-  test(`in Settings the extension that somebody gets at ${name} is there for every row`, async ({ page }) => {
+for (const name of ['GOG', 'Extension']) {
+  test(`in Settings the extension that somebody gets in the row ${name} is there for every row`, async ({ page }) => {
     await openStores(page)
     await keep(page, 'fake.session.gog')
     await lookAtFkn(page)
@@ -164,7 +164,7 @@ for (const name of ['GOG', 'FKN']) {
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(2)
     await itemOf(page, name).getByRole('button', { name: 'Get the extension' }).click()
     await expect(page.getByRole('button', { name: 'Get the extension' })).toHaveCount(0)
-    await expect(itemOf(page, 'FKN')).toHaveText('FKNInstalled')
+    await expect(itemOf(page, 'Extension')).toHaveText('ExtensionInstalled')
   })
 }
 
@@ -228,7 +228,8 @@ test.describe('on an iPhone, which can add no extension', () => {
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
     await expect(remedy(page)).toHaveCount(0)
     await page.goto('/settings')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Stores'])
+    await expect(itemOf(page, 'Account')).toBeVisible()
+    await expect(itemOf(page, 'Extension')).toHaveCount(0)
   })
 
   test.describe('with FKN itself', () => {
@@ -243,7 +244,7 @@ test.describe('on an iPhone, which can add no extension', () => {
       await fillIn(await window, 'https://itch.io/login', 'https://itch.io/my-feed')
       await expect(page.locator('main > .notes')).toHaveText('itch.ioNo accessOpen itch.io')
       await page.getByRole('link', { name: 'Settings' }).click()
-      await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNo accessRetryDisconnect')
+      await expect(itemOf(page, 'itch.io')).toHaveText('itch.ioNo accessRetry itch.ioDisconnect itch.io')
     })
 
     test('a captcha that does not pass is told', async ({ page, context }) => {

@@ -3,7 +3,7 @@ import type { Row } from '../../../src/worker/clusters.ts'
 
 import { expect, test } from 'vite-plus/test'
 
-import { choicesOf, join, mark, mergeKept, parseKept, serializeKept, split } from '../../../src/worker/choices.ts'
+import { adopt, choicesOf, join, mark, mergeKept, parseKept, readKept, serializeKept, split } from '../../../src/worker/choices.ts'
 
 const row = (uri: string): Row => ({ uri, origin: uri.split(':')[0]!, isStore: true, title: uri })
 const card = (uri: string) => ({ uri, title: uri })
@@ -58,10 +58,23 @@ test('joining and splitting undo each other', () => {
   expect(pairs(split(joined, ['itch:a.b', 'epic:2'], ['gog:1'], 2))).toEqual({ joined: [['epic:2', 'itch:a.b']], apart: [['gog:1', 'itch:a.b'], ['epic:2', 'gog:1']] })
 })
 
+test('of a store the word of whoever takes nobody\'s choices over counts, but one that is connected here stays so', () => {
+  const nobodys = { 'hide gog:1': { on: true, at: 5 }, 'link gog': { on: true, at: 3 }, 'link itch': { on: false, at: 9 } }
+  const connected = { on: true, at: 10 }
+  expect(adopt(nobodys, {}, 10)).toEqual({ 'hide gog:1': { on: true, at: 5 }, 'link gog': connected })
+  const theirs = { 'hide gog:1': { on: false, at: 2 }, 'hide gog:2': { on: true, at: 1 }, 'link gog': { on: false, at: 1 }, 'link itch': { on: true, at: 2 } }
+  expect(adopt({ ...nobodys, 'link steam': { on: true, at: 4 } }, theirs, 10)).toEqual({ ...theirs, 'hide gog:1': { on: true, at: 5 }, 'link steam': connected })
+})
+
 test('the file comes back as it was, with kinds of choices that only a newer version knows, and without what is none', () => {
   const kept = join(mark({}, 'follow', [row('gog:1')], true, 1), ['gog:1', 'itch:a.b'], 2)
   expect(parseKept(serializeKept(kept))).toEqual(kept)
   expect(parseKept(JSON.stringify({ version: 1, choices: { 'follow gog:1': { on: true, at: 1 }, 'follow gog:2': { on: 'yes', at: 1 }, 'follow gog:3': null, 'rate gog:1': { on: true, at: 1, stars: 5 } } })))
     .toEqual({ 'follow gog:1': { on: true, at: 1 }, 'rate gog:1': { on: true, at: 1, stars: 5 } })
   for (const text of ['', 'null', '[]', '{"version":2,"choices":{"hide gog:1":{"on":true,"at":1}}}']) expect(parseKept(text)).toEqual({})
+})
+
+test('a file that this Pipe cannot read is told from one without choices, and nobody without any has a file', () => {
+  expect(['', 'null', '{"version":1', '{"version":2,"choices":{}}', '{"version":1}'].map(readKept)).toEqual([{}, undefined, undefined, undefined, {}])
+  expect(serializeKept({})).toBe('')
 })

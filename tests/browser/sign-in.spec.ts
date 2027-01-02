@@ -75,7 +75,7 @@ test('after a no to the card the store stays connected, and Allow asks again', a
   state.allows = false
   const window = await press('Connect GOG')
   await fillIn(window, ...GOG)
-  await expect(page.locator('main > .notes')).toHaveText('GOGNo accessAllow')
+  await expect(page.locator('main > .notes')).toHaveText('GOGNo accessAllow GOG')
   expect(window.isClosed()).toBe(true)
   state.isResting = true
   await allow.click()
@@ -112,5 +112,5 @@ test('a store that wants to look at its visitor first asks for the extension', a
   await fillIn(await press('Connect itch.io'), ...ITCH)
   await expect(page.locator('main > .notes')).toHaveText('itch.ioNo accessGet the extension')
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'itch.io' })).toHaveText('itch.ioNo accessGet the extensionDisconnect')
+  await expect(page.getByRole('listitem').filter({ hasText: 'itch.io' })).toHaveText('itch.ioNo accessGet the extension itch.ioDisconnect itch.io')
 })
